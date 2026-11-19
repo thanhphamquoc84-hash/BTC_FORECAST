@@ -92,7 +92,7 @@ def features(P: pd.DataFrame, m: dict, sig) -> pd.DataFrame:
     cols = [s for s in P.columns if s != MARKET and bool(el.get(s, False))]
     if not cols:
         return pd.DataFrame()
-    lp = np.log(P.loc[[tP, tL, t], cols + [MARKET]])
+    lp = np.log(P.loc[sorted({tP, tL, t}), cols + [MARKET]])   # LAVITA 20/11: dinh/day/tin hieu trung gio -> nhan lap -> loi (2, n)
     dd = lp.loc[tL] - lp.loc[tP]
     bo = lp.loc[t] - lp.loc[tL]
     beta = m["beta"].loc[t, cols]
