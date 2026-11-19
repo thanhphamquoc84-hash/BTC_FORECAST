@@ -1,0 +1,23 @@
+# Lịch sự kiện vĩ mô — giờ UTC.
+# FOMC: giờ công bố lãi suất (14:00 giờ Mỹ). Nguồn: federalreserve.gov/monetarypolicy/fomccalendars.htm
+# CPI: cập nhật từ bls.gov/schedule/news_release/cpi.htm (08:30 giờ Mỹ = 12:30 UTC mùa hè, 13:30 UTC mùa đông)
+# Đáo hạn quyền chọn tháng (thứ Sáu cuối tháng, 08:00 UTC) được tính tự động, không cần nhập.
+
+fomc:
+  - "2026-01-28 19:00"
+  - "2026-03-18 18:00"
+  - "2026-04-29 18:00"
+  - "2026-06-17 18:00"
+  - "2026-07-29 18:00"
+  - "2026-09-16 18:00"
+  - "2026-10-28 18:00"
+  - "2026-12-09 19:00"
+
+cpi: []
+  # Ví dụ:
+  # - "2026-11-12 13:30"
+
+# Sự kiện khác bạn muốn được nhắc (không đưa vào mô hình)
+other: []
+  # - name: "Hạn chót luật Clarity Act"
+  #   time: "2026-11-30 00:00"

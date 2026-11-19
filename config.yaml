@@ -1,0 +1,57 @@
+# Cấu hình Crypto Forecast v1.5 — sửa xong khởi động lại daemon.
+
+# Coin theo dõi chi tiết: báo cáo đủ 4 khung + cảnh báo phá vùng. BTC luôn được thêm tự động.
+watchlist: [BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT]
+
+# Dự báo thêm N coin vốn hóa lớn nhất (CoinGecko, có cặp USDT trên Binance, bỏ stablecoin/token bọc).
+# Hiện trong một bảng gọn. 0 = chỉ watchlist. Danh sách làm mới mỗi Chủ nhật.
+universe_size: 50
+
+history_start: "2019-09-01"     # lịch sử tải lần đầu (coin niêm yết sau thì tải từ ngày niêm yết)
+timezone: Asia/Ho_Chi_Minh
+
+# Nguồn dữ liệu phụ (tắt nếu mạng chặn)
+use_deribit: true               # DVOL, Put/Call, max pain — chỉ BTC, ETH
+use_etf: true                   # dòng tiền ETF BTC, ETH (farside.co.uk)
+use_onchain: true               # hash rate, số giao dịch, địa chỉ BTC (blockchain.info)
+
+# Trộn độ biến động nền: GARCH (lịch sử) và IV (kỳ vọng thị trường quyền chọn).
+# Coin không có IV (trừ BTC, ETH) dùng GARCH 100%.
+weight_garch: 0.5
+weight_iv: 0.5
+
+# Số ngày gần nhất dùng để kiểm định + hiệu chỉnh vùng dự báo cho từng khung
+# (coin lịch sử ngắn tự co lại; khung nào thiếu dữ liệu thì bỏ qua)
+calib_days: {"1h": 60, "1d": 120, "1w": 365, "1m": 540}
+
+# Telegram (token và chat_id đặt trong file .env)
+daily_report_time: "07:00"      # giờ gửi báo cáo tổng hợp mỗi ngày
+notify_hourly: false            # true = gửi dự báo watchlist mỗi giờ (nhiều tin)
+alert_band: "90"                # "90" hoặc "70": phá vùng nào thì cảnh báo
+alert_horizons: ["1h", "1d"]    # khung dùng để canh phá vùng (chỉ coin trong watchlist)
+event_reminder_hours: [24, 1]   # nhắc trước sự kiện bao nhiêu giờ
+
+# Bản đồ thanh lý ước lượng (v1.2) — dùng làm đặc trưng cho mô hình và cho lệnh liqstudy
+use_liq_map: true
+liq_symbols: [watchlist]        # hoặc liệt kê: [BTCUSDT, ETHUSDT]
+liq_leverage: {5: 0.15, 10: 0.30, 25: 0.30, 50: 0.15, 100: 0.10}   # tỷ trọng giả định theo đòn bẩy
+liq_mm: 0.005                   # ký quỹ duy trì
+liq_half_life_h: 168            # vị thế đóng dần, bán rã 7 ngày
+
+# Xu hướng (v1.3): khung nào gửi Telegram khi đổi trạng thái hoặc gãy cấu trúc (khung giờ rất nhiễu nên mặc định tắt)
+trend_alert_tfs: ["1d", "1w", "1m"]
+
+# Mạnh/yếu so với BTC (v1.4): xếp hạng top N theo thanh khoản 30 ngày, 4 khung 1h · 24h · 7 ngày · 30 ngày
+rs_top_n: 0                     # 0 = bằng universe_size
+rs_daily: true                  # thêm bảng top/bottom vào báo cáo 07:00 và dòng "So với BTC" cho từng coin
+
+# Chọn coin khi BTC hồi từ đáy 24 giờ (v1.5) — cảnh báo Telegram ngay khi nến giờ đóng có tín hiệu
+rebound_alert: true
+rebound_levels: [1, 2]          # 1 = dấu hiệu sớm (lấy lại ≥ 25% nhịp giảm), 2 = xác nhận (≥ 45%, trên EMA20)
+rebound_dd_min: 0.03            # nhịp giảm tối thiểu 3% ...
+rebound_dd_sigma: 1.5           # ... và ≥ 1,5 lần biến động ngày của BTC
+rebound_retr_early: 0.25
+rebound_retr_confirm: 0.45
+rebound_top_k: 10               # số coin trong danh sách chọn
+rebound_strategy: auto          # auto = cách đã kiểm định thắng; hoặc beta / ben / dau / sau / rs / tonghop
+rebound_cost: 0.002             # phí + trượt giá khứ hồi khi tính lợi nhuận tuyệt đối

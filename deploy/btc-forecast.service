@@ -1,0 +1,19 @@
+# Linux (Ubuntu/Debian): chạy 24/7 bằng systemd
+# 1) Sửa User và đường dẫn bên dưới cho đúng máy
+# 2) sudo cp deploy/btc-forecast.service /etc/systemd/system/
+# 3) sudo systemctl daemon-reload && sudo systemctl enable --now btc-forecast
+# 4) Xem log: journalctl -u btc-forecast -f
+[Unit]
+Description=Crypto Forecast daemon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=thanh
+WorkingDirectory=/opt/btc_forecast
+ExecStart=/opt/btc_forecast/.venv/bin/python run.py daemon
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

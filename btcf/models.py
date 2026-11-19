@@ -1,0 +1,235 @@
+"""Mô hình dự báo vùng giá.
+
+Cho mỗi khung h (1h, 1d, 1w, 1m):
+  1. Độ biến động nền sigma_h = trộn GARCH(1,1)-Student-t (trên lợi nhuận theo giờ) với IV ngầm định (DVOL).
+  2. Chuẩn hóa lợi nhuận tương lai: z = log(P[t+h]/P[t]) / sigma_h.
+  3. Gradient boosting phân vị dự báo các phân vị 5/15/50/85/95% của z từ đặc trưng thị trường.
+  4. Hiệu chỉnh conformal (CQR) trên giai đoạn gần nhất để vùng 70%/90% trúng đúng tỷ lệ.
+  5. So với mô hình nền (phân vị cố định của z). Nếu học máy không tốt hơn -> dùng mô hình nền.
+  6. Xác suất tăng: bộ phân loại + co về tỷ lệ gốc theo hệ số k chọn trên giai đoạn kiểm định.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import time
+from dataclasses import dataclass, field
+
+import joblib
+import numpy as np
+import pandas as pd
+from arch import arch_model
+from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
+
+from .config import HORIZONS, Config
+from .features import HOURS_PER_YEAR, feature_columns
+
+log = logging.getLogger("btcf.models")
+QS = [0.05, 0.15, 0.5, 0.85, 0.95]
+STRIDE = {"1h": 1, "1d": 2, "1w": 6, "1m": 24}
+GB_PARAMS = dict(max_iter=300, learning_rate=0.05, max_leaf_nodes=15, min_samples_leaf=200,
+                 l2_regularization=1.0, random_state=42)
+
+
+# ======================= GARCH =======================
+def fit_garch(r: pd.Series) -> dict:
+    x = (r.dropna() * 100).clip(-15, 15)          # % theo giờ, cắt đuôi cực đoan
+    am = arch_model(x, mean="Constant", vol="GARCH", p=1, q=1, dist="t", rescale=False)
+    res = am.fit(disp="off", show_warning=False)
+    p = res.params
+    return {"mu": float(p["mu"]), "omega": float(p["omega"]), "alpha": float(p["alpha[1]"]),
+            "beta": float(p["beta[1]"]), "nu": float(p["nu"])}
+
+
+def garch_next_var(r: pd.Series, g: dict) -> pd.Series:
+    """sigma^2_{t+1|t} (đơn vị %^2) cho từng t."""
+    x = ((r.fillna(0) * 100).clip(-15, 15) - g["mu"]).values
+    w, a, b = g["omega"], g["alpha"], g["beta"]
+    v = np.empty(len(x))
+    s2 = np.var(x[:min(len(x), 2000)]) if len(x) else 1.0
+    for i, e in enumerate(x):
+        s2 = w + a * e * e + b * s2
+        v[i] = s2
+    return pd.Series(v, index=r.index)
+
+
+def garch_h_var(next_var: pd.Series, g: dict, h: int) -> pd.Series:
+    """Tổng phương sai h bước tới, đổi sang đơn vị log-return^2."""
+    p = g["alpha"] + g["beta"]
+    if 1 - p < 1e-4:
+        tot = next_var * h
+    else:
+        vbar = g["omega"] / (1 - p)
+        tot = h * vbar + (next_var - vbar) * (1 - p ** h) / (1 - p)
+    return tot / 1e4
+
+
+def base_sigma(feat: pd.DataFrame, gvar_h: pd.Series, h: int, cfg: Config) -> pd.Series:
+    iv_var = (feat["dvol"] / 100) ** 2 * h / HOURS_PER_YEAR
+    wg, wi = cfg.weight_garch, cfg.weight_iv
+    has_iv = iv_var.notna()
+    var = gvar_h.copy()
+    var[has_iv] = (wg * gvar_h[has_iv] + wi * iv_var[has_iv]) / (wg + wi)
+    return np.sqrt(var)
+
+
+# ======================= tiện ích =======================
+def interval_score(lo, hi, y, alpha):
+    return np.mean((hi - lo) + 2 / alpha * np.clip(lo - y, 0, None) + 2 / alpha * np.clip(y - hi, 0, None))
+
+
+def cqr_adjust(lo, hi, y, alpha):
+    e = np.maximum(lo - y, y - hi)
+    n = len(e)
+    level = min(1.0, (1 - alpha) * (1 + 1 / n))
+    return float(np.quantile(e, level))
+
+
+def _monotone(q: np.ndarray) -> np.ndarray:
+    return np.sort(q, axis=-1)
+
+
+@dataclass
+class HorizonModel:
+    horizon: str
+    h: int
+    features: list
+    garch: dict
+    qmodels: dict | None
+    clf: HistGradientBoostingClassifier | None
+    base_q: list                   # phân vị cố định của z (mô hình nền)
+    adj: dict                      # {"ml": {"90": Q, "70": Q}, "base": {...}}
+    use_ml_bands: bool
+    k_up: float
+    base_rate: float
+    metrics: dict = field(default_factory=dict)
+    trained_at: float = field(default_factory=time.time)
+
+    # ---------- dự báo ----------
+    def z_quantiles(self, X: pd.DataFrame) -> np.ndarray:
+        if self.use_ml_bands:
+            raw = np.column_stack([self.qmodels[q].predict(X[self.features]) for q in QS])
+            a = self.adj["ml"]
+        else:
+            raw = np.tile(self.base_q, (len(X), 1))
+            a = self.adj["base"]
+        raw = _monotone(raw)
+        out = raw.copy()
+        out[:, 0] -= a["90"]; out[:, 4] += a["90"]
+        out[:, 1] -= a["70"]; out[:, 3] += a["70"]
+        out[:, 0] = np.minimum(out[:, 0], out[:, 1])
+        out[:, 4] = np.maximum(out[:, 4], out[:, 3])
+        return out
+
+    def p_up(self, X: pd.DataFrame) -> np.ndarray:
+        if self.clf is None or self.k_up == 0:
+            return np.full(len(X), self.base_rate)
+        p = self.clf.predict_proba(X[self.features])[:, 1]
+        return np.clip(self.base_rate + self.k_up * (p - self.base_rate), 0.01, 0.99)
+
+
+# ======================= huấn luyện =======================
+def train_horizon(feat: pd.DataFrame, horizon: str, cfg: Config) -> HorizonModel:
+    h = HORIZONS[horizon]
+    cols = feature_columns(feat)
+    t0 = time.time()
+
+    n = len(feat)
+    # Giai đoạn hiệu chỉnh: theo cấu hình, nhưng co lại với coin lịch sử ngắn (tối đa 30% dữ liệu);
+    # luôn giữ ít nhất 8 cửa sổ độc lập của khung và 30 ngày.
+    cal_hours = max(min(cfg.calib_days[horizon] * 24, int(0.3 * n)), 8 * h, 24 * 30)
+    cal_start = n - cal_hours - h               # các dòng còn biết được giá trị tương lai
+    train_end = cal_start - h                    # khoảng trống h giờ chống rò rỉ
+    if train_end < 2000:
+        need = (2000 + cal_hours + 2 * h) / 24
+        raise RuntimeError(f"chưa đủ lịch sử cho khung {horizon} (có {n / 24:.0f} ngày, cần ~{need:.0f})")
+
+    g = fit_garch(feat["r1"].iloc[:train_end])
+    nv = garch_next_var(feat["r1"], g)
+    sig = base_sigma(feat, garch_h_var(nv, g, h), h, cfg)
+    fwd = np.log(feat["close"].shift(-h) / feat["close"])
+    z = fwd / sig
+
+    X = feat[cols]
+    tr = np.arange(0, train_end, STRIDE[horizon])
+    tr = tr[np.isfinite(z.iloc[tr].values)]
+    ca = np.arange(cal_start, n - h)
+    ca = ca[np.isfinite(z.iloc[ca].values)]
+    Xtr, ztr = X.iloc[tr], z.iloc[tr].values
+    Xca, zca = X.iloc[ca], z.iloc[ca].values
+
+    # bỏ đặc trưng gần như trống trong tập huấn luyện
+    keep = [c for c in cols if Xtr[c].notna().mean() > 0.05]
+    Xtr, Xca = Xtr[keep], Xca[keep]
+
+    # --- mô hình nền
+    base_q = np.quantile(ztr, QS).tolist()
+    bq = np.tile(base_q, (len(zca), 1))
+    adj_base = {"90": cqr_adjust(bq[:, 0], bq[:, 4], zca, 0.10),
+                "70": cqr_adjust(bq[:, 1], bq[:, 3], zca, 0.30)}
+
+    # --- học máy phân vị
+    qmodels = {q: HistGradientBoostingRegressor(loss="quantile", quantile=q, **GB_PARAMS).fit(Xtr, ztr)
+               for q in QS}
+    mq = _monotone(np.column_stack([qmodels[q].predict(Xca) for q in QS]))
+    adj_ml = {"90": cqr_adjust(mq[:, 0], mq[:, 4], zca, 0.10),
+              "70": cqr_adjust(mq[:, 1], mq[:, 3], zca, 0.30)}
+
+    def score(q, a):
+        return (interval_score(q[:, 0] - a["90"], q[:, 4] + a["90"], zca, 0.10)
+                + interval_score(q[:, 1] - a["70"], q[:, 3] + a["70"], zca, 0.30))
+
+    s_ml, s_base = score(mq, adj_ml), score(bq, adj_base)
+    use_ml = s_ml < s_base * 0.99           # phải tốt hơn ít nhất 1%
+
+    # --- xác suất tăng
+    ytr = (ztr > 0).astype(int)
+    yca = (zca > 0).astype(int)
+    base_rate = float(ytr.mean())
+    clf = HistGradientBoostingClassifier(**GB_PARAMS).fit(Xtr, ytr)
+    pca = clf.predict_proba(Xca)[:, 1]
+    best_k, best_b = 0.0, np.mean((base_rate - yca) ** 2)
+    brier_base = best_b
+    for k in np.linspace(0.1, 1.0, 10):
+        b = np.mean((base_rate + k * (pca - base_rate) - yca) ** 2)
+        if b < best_b:
+            best_k, best_b = float(k), b
+
+    metrics = {
+        "rows_train": int(len(tr)), "rows_cal": int(len(ca)),
+        "cal_from": str(feat.index[cal_start]), "cal_to": str(feat.index[n - h - 1]),
+        "interval_score_ml": round(float(s_ml), 4), "interval_score_base": round(float(s_base), 4),
+        "bands_model": "ml" if use_ml else "base",
+        "brier_base": round(float(brier_base), 4), "brier_model": round(float(best_b), 4), "k_up": best_k,
+        "garch": {k: round(v, 5) for k, v in g.items()},
+        "seconds": round(time.time() - t0, 1),
+    }
+    log.debug("Khung %s: %s", horizon, json.dumps(metrics, ensure_ascii=False))
+    return HorizonModel(horizon, h, keep, g, qmodels, clf, base_q,
+                        {"ml": adj_ml, "base": adj_base}, use_ml, best_k, base_rate, metrics)
+
+
+def train_all(feat: pd.DataFrame, cfg: Config, symbol: str, horizons=None) -> dict:
+    d = cfg.model_dir / symbol
+    d.mkdir(parents=True, exist_ok=True)
+    out = {}
+    for hz in horizons or HORIZONS:
+        p = d / f"model_{hz}.joblib"
+        try:
+            m = train_horizon(feat, hz, cfg)
+            joblib.dump(m, p)
+            out[hz] = m.metrics
+        except Exception as e:
+            log.warning("%s khung %s: %s", symbol, hz, e)
+            out[hz] = {"error": str(e)}
+            if p.exists():
+                p.unlink()          # không giữ mô hình cũ khi không huấn luyện lại được
+    (d / "metrics.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    return out
+
+
+def load_model(cfg: Config, symbol: str, horizon: str) -> HorizonModel | None:
+    p = cfg.model_dir / symbol / f"model_{horizon}.joblib"
+    if not p.exists() and symbol == "BTCUSDT":          # mô hình v1.0 nằm ngay trong models/
+        p = cfg.model_dir / f"model_{horizon}.joblib"
+    return joblib.load(p) if p.exists() else None
