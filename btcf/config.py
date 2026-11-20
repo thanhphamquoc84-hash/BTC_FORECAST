@@ -16,8 +16,8 @@ except Exception:  # dotenv là tùy chọn
     pass
 
 # Các khung dự báo: tên -> số giờ
-HORIZONS = {"1h": 1, "1d": 24, "1w": 168, "1m": 720}
-HORIZON_VN = {"1h": "1 giờ", "1d": "1 ngày", "1w": "1 tuần", "1m": "1 tháng"}
+HORIZONS = {"1h": 1, "4h": 4, "8h": 8, "1d": 24, "1w": 168, "1m": 720}      # 4h, 8h them 20/11/2026
+HORIZON_VN = {"1h": "1 giờ", "4h": "4 giờ", "8h": "8 giờ", "1d": "1 ngày", "1w": "1 tuần", "1m": "1 tháng"}
 MARKET = "BTCUSDT"           # coin dẫn dắt thị trường, dùng làm đặc trưng cho altcoin
 
 
@@ -45,7 +45,7 @@ class Config:
     use_deribit: bool = True
     weight_garch: float = 0.5
     weight_iv: float = 0.5
-    calib_days: dict = field(default_factory=lambda: {"1h": 60, "1d": 120, "1w": 365, "1m": 540})
+    calib_days: dict = field(default_factory=lambda: {"1h": 60, "4h": 60, "8h": 90, "1d": 120, "1w": 365, "1m": 540})
     daily_report_time: str = "07:00"
     notify_hourly: bool = False
     alert_band: str = "90"           # phá vùng 70 hay 90 thì cảnh báo
@@ -97,6 +97,8 @@ def load_config(path: str | Path | None = None) -> Config:
         if hasattr(cfg, k) and v is not None:
             if k in ("db_path", "model_dir"):
                 v = (ROOT / v) if not Path(v).is_absolute() else Path(v)
+            if k == "calib_days" and isinstance(v, dict):      # config.yaml cu chua co khung moi -> giu mac dinh
+                v = {**Config().calib_days, **v}
             setattr(cfg, k, v)
     if cfg.symbol and "watchlist" not in raw:          # cấu hình v1.0
         cfg.watchlist = [cfg.symbol]

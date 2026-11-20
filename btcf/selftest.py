@@ -162,7 +162,7 @@ def run_selftest() -> None:
         rows[s] = run_forecast(cfg, db, s, feat)
         for r in rows[s]:
             assert r["q05"] <= r["q15"] <= r["q50"] <= r["q85"] <= r["q95"], r
-    assert len(rows["SOLUSDT"]) == 3
+    assert len(rows["SOLUSDT"]) == len(HORIZONS) - 1, len(rows["SOLUSDT"])      # SOL lich su ngan: khong co khung 1 thang
     print("   gộp:", {k: {kk: round(vv, 2) for kk, vv in v.items()} for k, v in score_summary(db).items()})
 
     print("5) Báo cáo (watchlist chi tiết + bảng top N) ...")

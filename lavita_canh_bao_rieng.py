@@ -23,7 +23,7 @@ import urllib.request
 GOC = os.path.dirname(os.path.abspath(__file__))
 LOAI = {'gia_tren': 'Giá lên tới', 'gia_duoi': 'Giá xuống tới', 'ngoai_vung': 'Ra ngoài vùng dự báo',
         'bien_dong_24h': 'Biến động 24 giờ ≥', 'btc_hoi': 'BTC hồi từ đáy 24 giờ'}
-KHUNG = {'1h': '1 giờ', '1d': '1 ngày', '1w': '1 tuần', '1m': '1 tháng'}
+KHUNG = {'1h': '1 giờ', '4h': '4 giờ', '8h': '8 giờ', '1d': '1 ngày', '1w': '1 tuần', '1m': '1 tháng'}
 _KHOA = threading.Lock()
 
 

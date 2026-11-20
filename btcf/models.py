@@ -26,7 +26,7 @@ from .features import HOURS_PER_YEAR, feature_columns
 
 log = logging.getLogger("btcf.models")
 QS = [0.05, 0.15, 0.5, 0.85, 0.95]
-STRIDE = {"1h": 1, "1d": 2, "1w": 6, "1m": 24}
+STRIDE = {"1h": 1, "4h": 1, "8h": 1, "1d": 2, "1w": 6, "1m": 24}
 GB_PARAMS = dict(max_iter=300, learning_rate=0.05, max_leaf_nodes=15, min_samples_leaf=200,
                  l2_regularization=1.0, random_state=42)
 
@@ -224,6 +224,11 @@ def train_all(feat: pd.DataFrame, cfg: Config, symbol: str, horizons=None) -> di
             out[hz] = {"error": str(e)}
             if p.exists():
                 p.unlink()          # không giữ mô hình cũ khi không huấn luyện lại được
+    if horizons:                    # huan luyen 1 so khung -> giu chi so cac khung khac
+        try:
+            out = {**json.loads((d / "metrics.json").read_text(encoding="utf-8")), **out}
+        except (OSError, ValueError):
+            pass
     (d / "metrics.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     return out
 

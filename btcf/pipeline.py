@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import time
 
-from .config import MARKET, Config, coin
+from .config import HORIZONS, MARKET, Config, coin
 from .db import DB
 from .features import build_features
 from .forecast import run_forecast, score_forecasts
@@ -101,7 +101,7 @@ def train(cfg: Config, db: DB, universe: list[dict], only: list[str] | None = No
             continue
         out[s] = train_all(feat, cfg, s)
         ok = sum("error" not in v for v in out[s].values())
-        log.info("Huấn luyện %s: %d/4 khung (%.0fs)", s, ok, time.time() - t0)
+        log.info("Huấn luyện %s: %d/%d khung (%.0fs)", s, ok, len(HORIZONS), time.time() - t0)
     return out
 
 
@@ -150,7 +150,7 @@ def weekly_job(cfg: Config, db: DB) -> None:
     _safe(update_data, cfg, db, uni)
     res = train(cfg, db, uni)
     lines = [f"🔧 <b>Đã huấn luyện lại {len(res)} coin</b>"]
-    for hz in ("1h", "1d", "1w", "1m"):
+    for hz in HORIZONS:
         ok = [v[hz] for v in res.values() if "error" not in v.get(hz, {"error": 1})]
         ml = sum(m["bands_model"] == "ml" for m in ok)
         sk = sum(m["k_up"] > 0 for m in ok)

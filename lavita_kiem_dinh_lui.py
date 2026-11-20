@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """LAVITA (20/11/2026) - KIEM DINH LUI THEO THOI GIAN (walk-forward) cho mo hinh vung gia btc_forecast.
 
-Mo phong "chay du bao hang ngay" ~1 nam qua cho tung coin x khung (1h, 1d, 1w, 1m):
+Mo phong "chay du bao hang ngay" ~1 nam qua cho tung coin x khung (1h, 4h, 8h, 1d, 1w, 1m):
   - Moi MOC HUAN LUYEN T (mac dinh 30 ngay/lan): train_horizon() tren feat.loc[:T] = CHI du lieu da biet tai T
     (nhan tuong lai trong train_horizon tu cat o T vi bang da bi cat).
   - Moi MOC DU BAO t trong [T, T ke tiep): du bao bang mo hinh T, dac trung + GARCH chi tu feat.iloc[:t] (giong run_forecast).
@@ -44,7 +44,7 @@ from btcf.features import build_features                   # noqa: E402
 from btcf.models import QS, base_sigma, garch_h_var, garch_next_var, interval_score, train_horizon   # noqa: E402
 
 log = logging.getLogger('lavita.kiem_dinh_lui')
-BUOC_GIO = {'1h': 4, '1d': 24, '1w': 24, '1m': 24}     # khoang cach giua 2 lan du bao mo phong
+BUOC_GIO = {'1h': 4, '4h': 4, '8h': 8, '1d': 24, '1w': 24, '1m': 24}     # khoang cach giua 2 lan du bao mo phong
 NGUONG_GD = 0.10                                        # +-10% trong 30 ngay -> tang / giam
 GIAI_DOAN = ('tang', 'giam', 'ngang')
 BIN_XS = [0.0, 0.40, 0.45, 0.50, 0.55, 0.60, 1.0001]   # cac nhom xac suat tang cho bang hieu chuan
@@ -283,6 +283,12 @@ def chay(cfg, db, coins, khungs, ngay, ngay_hl, ra: Path) -> dict:
         for hz in khungs:
             dong += kiem_dinh_khung(feat, hz, cfg, tu, ngay_hl, s)
         p = ra / ('kiem_dinh_lui_%s.csv' % s)
+        if dong and set(khungs) != set(HORIZONS) and p.exists():      # chay 1 so khung -> giu ket qua cac khung khac
+            try:
+                cu = pd.read_csv(p)
+                dong = cu[~cu['khung'].isin(khungs)].to_dict('records') + dong
+            except (pd.errors.EmptyDataError, KeyError):
+                pass
         if not dong:
             log.warning('%s: khong co du bao nao (lich su qua ngan cho kiem dinh lui) - bo qua', s)
             continue
