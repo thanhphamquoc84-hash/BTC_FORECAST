@@ -334,7 +334,6 @@ const CN_YN=[
  ['Biên độ 70%','Bộ lọc: nửa độ rộng vùng 70% của khung đã chọn theo % giá – coin biến động mạnh có biên độ lớn.'],
  ['Vị trí trong vùng','Bộ lọc: giá hiện tại đứng ở đâu trong phân phối dự báo của khung đã chọn – dưới vùng 70% / 90% là đã rơi sâu hơn mức thường gặp, trên vùng là đã tăng vượt.'],
  ['Mạnh/yếu so với BTC','Điểm 0–100 từ "Mạnh / yếu so với BTC": ≥ 60 mạnh hơn phần lớn top 50 sau khi trừ ảnh hưởng của BTC, < 40 yếu hơn.'],
- ['Xu hướng','Trạng thái TĂNG / ĐI NGANG / GIẢM của 3 khung 4 giờ · 1 ngày · 1 tuần (từ trang Xu hướng) – mô tả hiện trạng, chưa chắc có giá trị dự báo.'],
  ['Lãi/lỗ','Mô phỏng: tổng lãi/lỗ cả giai đoạn khi mỗi lệnh dùng toàn bộ vốn (lãi kép), đã trừ phí và trượt giá. Danh mục: giá trị hiện tại trừ vốn bỏ ra.'],
  ['Sụt giảm lớn nhất','Mức tụt lớn nhất của vốn từ đỉnh cũ xuống đáy sau đó trong giai đoạn (tính cả lỗ chưa chốt) – cho biết lúc tệ nhất anh phải chịu lỗ bao nhiêu.'],
  ['Số lệnh','Số lần vào – ra trong mô phỏng. Dưới ~30 lệnh thì kết quả rất dễ do vài lệnh may.'],
@@ -348,7 +347,20 @@ const CN_YN=[
  ['Giá vốn','Giá trung bình anh đã mua (anh tự nhập).'],
  ['Tỷ trọng','Phần giá trị của coin trong tổng danh mục.'],
  ['Theo vùng dự báo (thận trọng)','Cộng cạnh dưới vùng 90% của từng coin trong khung đó: 90% khả năng giá trị danh mục sau khung không thấp hơn mức này (giả định mọi coin cùng xuống đáy vùng một lúc nên thận trọng).'],
- ['Theo lịch sử 2 năm','Trong 2 năm qua, với tỷ trọng hiện tại, 95% số khoảng cùng độ dài danh mục giảm ít hơn mức này (5% trường hợp xấu nhất). Khung tuần / tháng ít khoảng độc lập nên kém chắc.']];
+ ['Theo lịch sử 2 năm','Trong 2 năm qua, với tỷ trọng hiện tại, 95% số khoảng cùng độ dài danh mục giảm ít hơn mức này (5% trường hợp xấu nhất). Khung tuần / tháng ít khoảng độc lập nên kém chắc.'],
+ ['Xu hướng','Trạng thái TĂNG / ĐI NGANG / GIẢM của khung, chấm từ 3 tiêu chí (cấu trúc đỉnh đáy, giá so với MA, động lượng), mỗi tiêu chí −1/0/+1: tổng ≥ +2 là TĂNG, ≤ −2 là GIẢM. Chỉ dùng nến đã đóng; khung X dùng nến X (khung 4 giờ = nến 4 giờ).'],
+ ['Điểm xu hướng','Tổng 3 tiêu chí, từ −3 đến +3. +3 = cả 3 tiêu chí cùng tăng; 0 = lẫn lộn.'],
+ ['Lý do','3 tiêu chí tạo nên xu hướng: ▲ ủng hộ tăng, ▼ ủng hộ giảm, ◆ trung tính.'],
+ ['Cấu trúc đỉnh đáy','Hai đỉnh và hai đáy gần nhất đã xác nhận (cần vài nến bên phải nên không nhìn trước): đỉnh và đáy cao dần = tăng, thấp dần = giảm.'],
+ ['Đường trung bình (MA)','Giá đóng nến trung bình 50 nến gần nhất (khung tháng 12 nến). Giá trên MA và MA dốc lên = ủng hộ tăng.'],
+ ['Động lượng','Thay đổi giá trong nửa chiều dài MA (25 nến), chỉ tính khi vượt vùng nhiễu ±0,25 độ lệch chuẩn.'],
+ ['Mốc gãy','Mức giá đóng nến làm gãy cấu trúc: đang TĂNG mà nến đóng dưới đáy gần nhất → cấu trúc chuyển xấu; đang GIẢM mà đóng trên đỉnh gần nhất → bắt đầu đảo lên. Tín hiệu luôn đến sau đỉnh / đáy thật.'],
+ ['Độ đúng đã đo','Vùng 70% / 90% đã trúng bao nhiêu: KĐ lùi = kiểm định lùi ~1 năm; 30 ngày = dự báo thật đã đến hạn. Đạt khi gần 70% / 90%.'],
+ ['Kiểm chứng xu hướng','Đo trên toàn bộ lịch sử (không nhìn trước): sau khi khung ở trạng thái này, 1 nến sau và N nến sau giá tăng bao nhiêu % số lần, so với tỷ lệ nền. Chỉ ghi "nghiêng tăng / giảm" khi chênh lệch có ý nghĩa thống kê (CI 95% không chứa 0, ≥30 mẫu, hai nửa lịch sử cùng chiều).'],
+ ['Tỷ lệ nền','Tỷ lệ giá tăng sau N nến tính trên mọi thời điểm (không phân biệt xu hướng) – mức "đoán bừa" để so.'],
+ ['Nghiêng tăng / giảm','Kiểm chứng cho thấy sau trạng thái này giá tăng (giảm) nhiều hơn tỷ lệ nền một cách có ý nghĩa thống kê.'],
+ ['Đảo chiều','Kiểm chứng có ý nghĩa nhưng NGƯỢC chiều: sau TĂNG giá lại hơi hay giảm (thường gặp ở khung ngắn, chênh 1–3 điểm %, chưa trừ phí).'],
+ ['Đồng thuận','Coin có cùng trạng thái TĂNG (hoặc GIẢM) ở cả 3 khung 4 giờ, 1 ngày, 1 tuần. Chỉ là mô tả, xem kiểm chứng trước khi dựa vào.']];
 function cnYNVe(){const e=$('#cnYN');if(!e||e.dataset.ok)return;e.dataset.ok=1;
  e.innerHTML='<div style="display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:4px 14px">'+CN_YN.map(([k,v])=>`<b>${esc(k)}</b><span>${esc(v)}</span>`).join('')+'</div>'+
   '<div class="hint sm">Mọi vùng giá là phân phối xác suất do mô hình tính, đã kiểm chứng trên dữ liệu quá khứ; quá khứ không bảo đảm tương lai. Tham khảo, không phải khuyến nghị đầu tư.</div>'}
