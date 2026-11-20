@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 r"""
-LAVITA - TRANG "DU BAO COIN" (mo rong giao dien v47) - v1 (20/11/2026)
-Gan he thong btc_forecast v1.5 (thu muc btc_forecast\, giu nguyen ma goc) vao giao dien:
-  cai dat moi truong rieng (btc_forecast\.venv - KHONG cai vao _CONG_CU), tu kiem tra, tai lich su, huan luyen,
+BTC_FORECAST - TRANG "DU BAO COIN" (giao_dien/khung.py, cong 8766; tach khoi LAVITA v47 20/11/2026)
+Gan he thong btc_forecast v1.5 (goc du an, giu nguyen ma goc) vao giao dien:
+  cai dat moi truong rieng (.venv, Python goc _python\), tu kiem tra, tai lich su, huan luyen,
   du bao, manh/yeu so voi BTC, chon coin khi BTC hoi, xu huong, kiem dinh; xem bao cao HTML.
 Moi lenh chay thanh TIEN TRINH RIENG (khong chiem hang doi viec NAS cua giao dien), 1 lenh 1 luc, co nut Dung.
 Nhat ky: btc_forecast\logs\giao_dien_<lenh>_<YYMMDD_HHMMSS>.log.
@@ -453,7 +453,7 @@ def cai_dat(d):
     py = _py()
     buoc = [] if os.path.isfile(py) else [[sys.executable, '-m', 'venv', os.path.join(GOC, '.venv')]]
     buoc += [[py, '-m', 'pip', 'install', '--disable-pip-version-check', '-r', 'requirements.txt', 'matplotlib']]
-    return _bat_dau('Cài đặt thư viện (môi trường riêng btc_forecast\\.venv)', buoc)
+    return _bat_dau('Cài đặt thư viện (môi trường riêng .venv)', buoc)
 
 
 def tu_kiem(d):
@@ -635,8 +635,8 @@ HTML = r'''<section class="page" id="p-coin">
      <div class="hint sm">Token cất trong <b>Windows Credential Manager</b> của máy này (không ghi file, không hiện lại – chỉ thấy dạng che <code>1234…abcd</code>); lịch mỗi giờ tự dùng để gửi báo cáo 07:00 và các cảnh báo.
       Lấy token: Telegram → <b>@BotFather</b> → <code>/newbot</code> → chép token. Lấy chat_id: nhắn 1 tin bất kỳ cho bot, mở <code>https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code> trên trình duyệt, tìm <code>"chat":{"id":…</code> (nhóm: số âm -100…).
       Lộ token → @BotFather <code>/revoke</code> rồi lưu token mới.</div></div>
-    <div class="hint sm">Thư viện cài vào môi trường riêng <code>btc_forecast\.venv</code> (tải từ PyPI, vài trăm MB), không đụng phần mềm LAVITA.
-     Chạy 24/7: <code>btc_forecast\deploy\run_daemon_windows.bat</code> (cách cũ, đọc <code>.env</code>; lịch Windows ở trên dùng Credential Manager).</div></div>
+    <div class="hint sm">Thư viện cài vào môi trường riêng <code>.venv</code> (tải từ PyPI, vài trăm MB), không đụng phần mềm LAVITA.
+     Chạy 24/7: <code>deploy\run_daemon_windows.bat</code> (cách cũ, đọc <code>.env</code>; lịch Windows ở trên dùng Credential Manager).</div></div>
    <div class="card"><h2>2 · Chạy</h2>
     <div class="row" style="gap:6px;flex-wrap:wrap" id="cnLenh"></div>
     <div class="row" style="gap:6px;margin-top:8px;align-items:center"><span class="sm">Chỉ coin:</span><input id="cnOnly" placeholder="trống = tất cả · vd ETHUSDT,SOLUSDT" style="flex:1"></div>
@@ -670,7 +670,7 @@ JS = r'''
 const CNM='coin';let cnT=null;
 async function cnTai(){try{const d=await api('/api/mr/'+CNM+'?lenh=tom_tat');
  $('#cnPB').textContent=d.phien_ban?'v'+d.phien_ban:'';
- $('#cnTT').innerHTML=!d.co_goi?'<b style="color:var(--er)">Thiếu thư mục btc_forecast</b>':
+ $('#cnTT').innerHTML=!d.co_goi?'<b style="color:var(--er)">Thiếu mã btc_forecast (run.py)</b>':
   `Môi trường: ${d.co_venv?'<b style="color:var(--ok)">đã cài</b>':'<b style="color:var(--wa)">chưa cài</b>'} · Telegram: ${d.tg&&d.tg.da_luu?'<b style="color:var(--ok)">đã lưu</b>':(d.co_env?'có .env (cũ)':'<span class="mu">chưa – báo cáo chỉ in ở đây</span>')}<br>
   Dữ liệu: ${d.db?d.db.mb+' MB, cập nhật '+esc(d.db.ngay):'<span class="mu">chưa tải</span>'} · mô hình: ${d.so_model}`;
  if(!$('#cnLenh').children.length)$('#cnLenh').innerHTML=d.lenh.map(x=>`<button class="btn sm${x.ma=='forecast'||x.ma=='rebound'?' pri':''}" data-cn="chay" data-ma="${x.ma}">${esc(x.ten)}</button>`).join('');
