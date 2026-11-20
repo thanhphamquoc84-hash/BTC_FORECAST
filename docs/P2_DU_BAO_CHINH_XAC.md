@@ -78,11 +78,17 @@ Brier tốt nhất 0,2491 vs tỷ lệ gốc 0,2500 (logistic 4h/8h, 4 năm) –
   Cần thận trọng vì đã thử 8 biến thể × 6 khung × 2 coin (dễ thắng do may) và mẫu 1 tuần độc lập ít → đề xuất theo dõi thêm qua lịch champion/challenger hằng tuần, thắng lặp lại mới thay.
 - Ghi nhận phụ: ở 1 ngày, mô hình nền học phân vị trên toàn bộ lịch sử cho interval score 0,98–0,99 lần champion học máy trong 1 năm gần nhất (BTC, ETH) – đáng kiểm tra riêng, không liên quan IV.
 
+- **Theo dõi ứng viên 1 tuần (anh đồng ý 21/11/2026)** – `lavita_p2_iv_theo_doi.py`: so vùng IV 75% với DỰ BÁO THẬT 1 tuần đã phát hành (bảng `forecasts`, mở chỉ đọc)
+  trên cùng mốc, khi dự báo đến hạn – thuần tương lai nên không bị chọn lọc sau khi xem kết quả. Mỗi lần chạy ghi 1 dòng vào `reports/p2/theo_doi_iv_1w.json`.
+  Chỉ đề xuất thay khi thắng ở cả BTC và ETH trong ≥ 4 lần ghi hằng tuần liên tiếp VÀ đã có ≥ 8 tuần dự báo đến hạn. Chạy tay mỗi tuần 1 lần (CHƯA gắn lịch Windows).
+  Lần đầu 21/11/2026: 10 dự báo thật mỗi coin (từ 19/11), chưa cái nào đến hạn → kết quả đầu tiên sau 26/11; cần ≥ 100 mốc đến hạn mới chấm.
+
 ## Lệnh
 ```
 .venv\Scripts\python.exe lavita_p2_thu_nghiem.py --bien_the arc --coin BTCUSDT,ETHUSDT --khung 1h,1d
 .venv\Scripts\python.exe lavita_p2_huong.py --coin BTCUSDT,ETHUSDT --ngay 1460
 .venv\Scripts\python.exe lavita_p2_champion.py --champion reports --hieu_chuan --cua_so 90 --rieng_coin
 .venv\Scripts\python.exe lavita_p2_iv.py --coin BTCUSDT,ETHUSDT --khung 1h,4h,8h,1d,1w,1m --ngay 1700
+.venv\Scripts\python.exe lavita_p2_iv_theo_doi.py --db datatc.sqlite
 .venv\Scripts\python.exe -m unittest tests.test_p2_chinh_xac
 ```

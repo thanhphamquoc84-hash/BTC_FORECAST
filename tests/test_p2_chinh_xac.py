@@ -199,6 +199,30 @@ class VungIV(unittest.TestCase):
         self.assertGreater(len(ka), 100)
         self.assertTrue(np.allclose(ka, kb))
 
+    def test_theo_doi_so_voi_du_bao_that(self):
+        import lavita_p2_iv_theo_doi as td
+        n = 300
+        t = 1_800_000_000_000 + np.arange(n) * H
+        rng = np.random.default_rng(11)
+        y = 100 * np.exp(rng.standard_normal(n) * 0.05)
+
+        def bang(rong):
+            d = pd.DataFrame(dict(t=t, gia=100.0, y=y))
+            for c, z in zip(td.COT_Q, [-1.6449, -1.0364, 0, 1.0364, 1.6449]):
+                d[c] = 100 * np.exp(z * 0.05 * rong)
+            return d
+        that = bang(2.5).drop(columns=['y']).rename(columns={'gia': 'price_now'})      # champion qua rong
+        that.loc[0, 'price_now'] = 150.0                                               # 1 moc lech gia -> bi loai
+        kq = td.so_sanh(that, bang(1.0))
+        self.assertEqual((kq['n'], kq['lech_gia']), (n - 1, 1))
+        self.assertTrue(kq['thang'])
+        self.assertLess(kq['ty_le_is'], 0.9)
+        self.assertEqual(td.so_sanh(that.iloc[0:0], bang(1.0))['n'], 0)
+        d = dict(coin={'A': dict(thang=True, tuan=9), 'B': dict(thang=True, tuan=9)})
+        self.assertIn('giu', td.ket_luan([d] * 3))
+        self.assertIn('DE XUAT', td.ket_luan([d] * 4))
+        self.assertIn('giu', td.ket_luan([d] * 4 + [dict(coin={'A': dict(thang=True, tuan=9), 'B': dict(thang=False, tuan=9)})]))
+
 
 if __name__ == '__main__':
     unittest.main()

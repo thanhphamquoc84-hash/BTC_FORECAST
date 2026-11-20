@@ -44,7 +44,7 @@ def du_lieu(db, symbol):
     return c, np.log(c).diff(), dvol
 
 
-def kiem_iv(c, r1, dvol, khungs, ngay, ngay_hl, symbol, cho_ngay=365):
+def kiem_iv(c, r1, dvol, khungs, ngay, ngay_hl, symbol, cho_ngay=365, buoc_gio=None):
     """Walk-forward. Tra ve bang dai: symbol, khung, bien_the, t, t_hl, gia, y, sigma, q05..q95 (+ c_iv)."""
     idx = c.index
     co_iv = dvol.dropna()
@@ -75,7 +75,7 @@ def kiem_iv(c, r1, dvol, khungs, ngay, ngay_hl, symbol, cho_ngay=365):
             ret = np.log(yy / gia_all)
             da_han = (tt + h * MS <= T_ms) & np.isfinite(ret) & np.isfinite(iv) & (tt >= int(co_iv.index[0].value // 1_000_000))
             gio = nv.index.hour.values
-            thu = (nv.index >= T) & (nv.index < T_sau) & (gio % BUOC_GIO[hz] == 0) & np.isfinite(ret) & np.isfinite(iv)
+            thu = (nv.index >= T) & (nv.index < T_sau) & (gio % (buoc_gio or BUOC_GIO)[hz] == 0) & np.isfinite(ret) & np.isfinite(iv)
             if not thu.any() or da_han.sum() < 200:
                 continue
             co = dict(symbol=symbol, khung=hz, t=tt[thu], t_hl=T_ms, gia=gia_all[thu], y=yy[thu])
