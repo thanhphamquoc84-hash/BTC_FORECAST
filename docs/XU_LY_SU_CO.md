@@ -6,7 +6,7 @@ Chỗ xem đầu tiên: trang **Vận hành** (lần chạy gần nhất, lỗi,
 
 ## 1. Lịch Windows không chạy / dự báo không mới
 
-1. Trang Cài đặt → Lịch Windows: có task `LAVITA_DU_BAO_COIN` không, "Lần trước", "Kết quả".
+1. Trang Cài đặt / Chạy → Lịch Windows: có task `LAVITA_DU_BAO_COIN` không, "Lần trước", "Kết quả".
    Hoặc trong cửa sổ lệnh: `schtasks /Query /TN LAVITA_DU_BAO_COIN /V /FO LIST`
 2. Kết quả `0x0` = chạy xong tốt; `0x1` = `lavita_cap_nhat.py` chạy nhưng có bước lỗi → xem `logs\lich.log` (dòng `LOI`).
 3. `logs\lich.log` có "Lan truoc chua xong … bo qua lan nay": còn file khóa `data\lich.khoa`.
@@ -45,14 +45,14 @@ Nghĩa: *"The operator or administrator has refused the request"* – Windows t�
 - Nguyên nhân: 2 việc cùng ghi `data\btc.sqlite` (lịch mỗi giờ + bấm "Dự báo"/"Huấn luyện" trên trang cùng lúc; hoặc
   chương trình xem SQLite như DB Browser đang mở file ở chế độ ghi).
 - Trang chỉ **đọc** (mở `mode=ro`) nên không gây khóa; btcf chờ tới 60 giây trước khi báo lỗi.
-- Xử lý: đóng chương trình xem SQLite; đợi việc nền xong (trang Cài đặt → "Việc đang chạy"); chạy lại.
+- Xử lý: đóng chương trình xem SQLite; đợi việc nền xong (trang Cài đặt / Chạy → "Việc đang chạy"); chạy lại.
 - Khóa mãi không hết: tắt mọi `python.exe` của phần mềm (giao diện + lịch), mở lại. Không xóa file `btc.sqlite-wal` / `-shm`
   khi còn tiến trình đang chạy.
 - File hỏng ("database disk image is malformed"): khôi phục bản sao lưu ở mục 6.
 
 ## 5. Telegram không nhận tin
 
-1. Trang Cài đặt → Telegram → **Gửi thử**. Thông báo lỗi trên trang nói rõ lý do (token sai, chat_id sai, không có mạng).
+1. Trang Cài đặt / Chạy → Telegram → **Gửi thử**. Thông báo lỗi trên trang nói rõ lý do (token sai, chat_id sai, không có mạng).
 2. Token lưu trong Windows Credential Manager mục `LAVITA_DU_BAO_COIN_TELEGRAM` (Control Panel → Credential Manager →
    Windows Credentials → Generic). Lưu lại trên trang nếu đổi bot. File `.env` cũ chỉ dùng khi Credential Manager trống.
 3. Chưa nhắn tin cho bot lần nào → bot không gửi được; nhắn 1 tin cho bot rồi gửi thử lại. Nhóm: chat_id có dấu `-`.
@@ -73,7 +73,7 @@ Muốn bỏ hẳn 1 lần gộp đã lên `main`: `git revert -m 1 <mã commit g
 Dữ liệu (`data\`, `models\`, `reports\`, `.venv\`) nằm ngoài Git nên không bị ảnh hưởng.
 
 **CSDL**: bản sao lưu hằng ngày `data\sao_luu\btc_YYYYMMDD.sqlite` (giữ 7 bản). Khôi phục: tắt giao diện + tắt lịch
-(trang Cài đặt → Tắt tự chạy), đổi tên `data\btc.sqlite` → `btc_hong.sqlite`, chép bản sao lưu thành `data\btc.sqlite`,
+(trang Cài đặt / Chạy → Tắt tự chạy), đổi tên `data\btc.sqlite` → `btc_hong.sqlite`, chép bản sao lưu thành `data\btc.sqlite`,
 bật lại lịch. Các giờ sau bản sao lưu sẽ tự tải lại giá; dự báo trong khoảng đó mất.
 
 **Mô hình**: huấn luyện lại tạo mô hình mới đè lên `models\<COIN>\`. Muốn giữ bản tốt: chép cả thư mục `models\` sang chỗ

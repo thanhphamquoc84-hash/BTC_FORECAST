@@ -1,7 +1,7 @@
 # Kiến trúc
 
-Bản 20/11/2026: `main` có P1 (xu hướng), P3 (vận hành), P5 (quyết định). P4 (khung giao diện nhiều trang, menu bên) và P2
-(dự báo chính xác hơn) còn ở nhánh riêng – khi gộp, mục 5 sẽ đổi từ "ghép vào trang coin" sang "trang riêng tự nạp".
+Bản 20/11/2026: `main` có P1 (xu hướng), P3 (vận hành), P4 (giao diện nhiều trang), P5 (ra quyết định). P2 (dự báo chính
+xác hơn) còn ở nhánh riêng. Chi tiết giao diện P4: [P4_GIAO_DIEN.md](P4_GIAO_DIEN.md).
 
 ## 1. Thư mục và file
 
@@ -29,12 +29,14 @@ BTC_FORECAST\
 ├─ lavita_mo_phong.py         P5: mô phỏng quy tắc trên quá khứ (--tu_kiem)
 ├─ lavita_btc_hoi.py, lavita_canh_bao_rieng.py, lavita_bi_mat.py (token Telegram ↔ Credential Manager), lavita_run.py
 ├─ giao_dien\                 GIAO DIỆN (chỉ thư viện chuẩn, chạy được bằng _python)
-│  ├─ khung.py, khung.css     máy chủ http 127.0.0.1:8766
-│  ├─ trang_coin.py           trang chính + API /api/mr/coin (tom_tat, du_bao, do_trung, suc_khoe, nen, lịch, Telegram…)
+│  ├─ khung.py, khung.css     khung nhiều trang (menu bên), máy chủ http 127.0.0.1:8766, tự nạp module trang
+│  ├─ trang_coin.py           Tổng quan + các trang con (Chi tiết, Cảnh báo, Sức khỏe, Cài đặt, Ý nghĩa);
+│  │                          API /api/mr/coin (tom_tat, du_bao, do_trung, suc_khoe, nen, lịch, Telegram…)
 │  ├─ coin_chi_tiet.py        nến + vùng dự báo + thuật ngữ CN_YN
-│  ├─ xu_huong.py (P1), van_hanh.py (P3), quyet_dinh.py (P5)   module trang
+│  ├─ xu_huong.py (P1), quyet_dinh.py (P5), van_hanh.py (P3), trang_bao_cao_tuan.py (P4)   module trang
+│  └─ mang_noi_bo.py          P4: xem chỉ-đọc từ điện thoại trong mạng nhà (cổng 8767, mật khẩu)
 ├─ tests\                     unittest (không mạng, CSDL giả); test_p6_*.py = P6
-├─ CHAY_GIAO_DIEN.bat, CHAY_TEST.bat
+├─ CHAY_GIAO_DIEN.bat, XEM_TREN_DIEN_THOAI.bat, CHAY_TEST.bat
 └─ (ngoài Git) .venv\, _python\, .env, data\, models\, reports\, logs\
 ```
 
@@ -73,35 +75,37 @@ Giao diện chỉ **đọc** sqlite (`mode=ro`) và JSON trong `reports\`, khôn
 
 ## 4. Giao diện
 
-`khung.py` phục vụ 1 trang HTML (CSS + HTML + JS của module) và API:
+`khung.py` nạp các module trang (`DS_MODULE` = trang_coin, xu_huong, quyet_dinh, van_hanh, rồi mọi `trang_*.py`), ghép thành
+1 ứng dụng 1 trang có menu bên (mỗi module 1 `<section>` + 1 `<script>`), và phục vụ API:
 `GET /api/mr/<mã>?lenh=…` → `TRANG['get'][lenh](q)`; `POST /api/mr/<mã>` `{"lenh": …}` → `TRANG['post'][lenh](d)`.
 Chỉ nghe 127.0.0.1, kiểm Host và header `X-Lavita: 1`. Lệnh nặng (init/train/forecast…) chạy nền qua `trang_coin._bat_dau`
 bằng `.venv`, log ở `logs\`.
 
 ## 5. Cắm thêm một module trang
 
-Theo hợp đồng P4: module `giao_dien\<ten>.py` khai biến `TRANG`:
+Tạo file `giao_dien\trang_<ten>.py` (khung tự nạp mọi `trang_*.py`; không cần sửa `khung.py`) khai biến `TRANG`
+(hợp đồng đầy đủ ở đầu `khung.py`):
 
 ```python
 TRANG = dict(
-    ma='ten-trang',                # mã: URL API /api/mr/ten-trang, id section #p-ten-trang
-    ten='Tên trên menu', icon='<svg …>',
+    ma='ten-trang',                # mã: URL API /api/mr/ten-trang, id section #p-ten-trang, địa chỉ #ten-trang
+    ten='Tên trên menu', icon='<svg …>', thu_tu=70,     # thu_tu: vị trí trên menu
     html='<section class="page" id="p-ten-trang"> … </section>',
     js='…',                        # JS thuần; có sẵn $, $$, esc, api, toast, hoi, di(ma), biến trang
     khi_mo='tenTai()',             # chạy mỗi lần mở trang
-    get={'lenh': ham},             # ham(q: dict) -> dict (JSON)
+    khoi_dong='',                  # tùy chọn: chạy 1 lần khi tải ứng dụng
+    trang_con=[…],                 # tùy chọn: thêm mục menu cho các <section> khác trong html
+    get={'lenh': ham},             # ham(q: dict) -> dict (JSON), hoặc dict(_tep=(bytes, kiểu, tên)) để gửi file
     post={'lenh': ham},            # ham(d: dict) -> dict; lỗi → raise ValueError/RuntimeError (trang hiện thông báo)
-    quyen={…},                     # tùy chọn
 )
 ```
 Quy ước: tiền tố riêng cho hàm/biến JS (P1 `xh…`, P3 `vh…`, P5 `qd…`); màu bằng biến CSS (`--ok --er --wa --mu --bd --card --fg`);
 lưới `repeat(auto-fit,minmax(min(360px,100%),1fr))`; module Python chỉ thư viện chuẩn, đọc CSDL chế độ chỉ đọc, việc nặng
 gọi script `.venv` chạy nền.
 
-- **Trước khi gộp P4** (main hiện tại): module được ghép vào `trang_coin.py` (import, `X.HTML`, `X.JS`, `X.KHI_MO`,
-  `**X.GET / POST / QUYEN`) – hiện có `VHG` (vận hành), `XH` (xu hướng), `QD` (quyết định).
-- **Sau khi gộp P4**: khung tự nạp mọi module có `TRANG`; **bỏ các chỗ ghép trên trong `trang_coin.py`** (trùng id phần tử,
-  JS khai biến 2 lần sẽ lỗi).
+- Module lỗi khi nạp → trang đó báo lỗi, các trang khác vẫn chạy; JS mỗi module nằm trong `<script>` riêng.
+- **Không** ghép thêm module vào `trang_coin.py` (cách cũ trước P4) – trùng id phần tử, JS khai biến 2 lần sẽ lỗi.
+- Từ điện thoại (mang_noi_bo) mọi lệnh POST bị chặn: trang mới phải xem được chỉ với GET.
 - Viết test cho module trong `tests\test_<ten>.py` (CSDL giả trong thư mục tạm; đổi `GOC` của module về thư mục tạm, trả lại
   trong `tearDown`). Xem `tests\test_xu_huong.py`, `tests\test_van_hanh.py`, `tests\test_p6_loi.py` (ApiTrangTrenCsdlThat).
 
