@@ -273,6 +273,18 @@ class TheGiaoDien(CoGoc):
         self.assertIn('id="vhThe"', C.TRANG['html'])
         self.assertIn('vhTai(1)', C.TRANG['khi_mo'])
         self.assertIn('async function vhTai', C.TRANG['js'])
+        self.assertIn("var VHM='coin'", C.TRANG['js'])
+
+    def test_hop_dong_trang_p4(self):
+        t = VHG.TRANG
+        self.assertEqual((t['ma'], t['ten']), ('van-hanh', 'Vận hành'))
+        self.assertTrue(t['html'].startswith('<section class="page" id="p-van-hanh">'))
+        self.assertIn('id="vhThe"', t['html'])
+        self.assertIn("var VHM='van-hanh'", t['js'])
+        self.assertNotIn('CNM', t['js'])
+        self.assertEqual(set(t['get']), {'van_hanh', 'lich_kdn_lenh'})
+        self.assertEqual(set(t['post']), {'lich_kdn_mo'})
+        self.assertEqual(t['khi_mo'], 'vhTai(1)')
 
 
 if __name__ == '__main__':

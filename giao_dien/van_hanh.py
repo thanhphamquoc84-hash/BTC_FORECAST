@@ -83,7 +83,7 @@ def lich_kdn_mo(d):
 HTML = r'''
   <div class="card" style="margin-top:16px" id="vhThe"><h2>Lỗi &amp; vận hành<span class="sp"></span><button class="btn sm" id="vhMoi">Làm mới</button></h2>
    <div id="vhTT" class="sm"><span class="mu">…</span></div>
-   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:8px">
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin-top:8px">
     <div><b>Kiểm dữ liệu (lần chạy gần nhất)</b><div id="vhKD" class="sm"></div></div>
     <div><b>Sao lưu CSDL</b> <span class="mu sm">(1 bản/ngày, giữ 7 – data\sao_luu)</span><div id="vhSL" class="sm"></div>
      <div style="margin-top:6px"><b>Phiên bản mô hình</b><div id="vhPB" class="sm"></div></div></div>
@@ -96,11 +96,11 @@ HTML = r'''
    <div class="hint sm">Mỗi lần lịch chạy: kiểm mạng (tự thử lại 3 lần), tải giá + dự báo, kiểm nến 1 giờ thiếu/lặp/bất thường/cũ, ghi phiên bản mô hình, sao lưu CSDL mỗi ngày. Lỗi 2 lần liên tiếp → báo Telegram; chạy lại được → báo hồi phục.</div></div>
 '''
 
-JS = r'''
-const vhMau={ok:'var(--ok)',canh_bao:'var(--wa)',loi:'var(--er)'},vhChu={ok:'ổn',canh_bao:'cảnh báo',loi:'lỗi'};
-const vhGio=s=>s?esc(String(s).replace('T',' ').slice(0,16)):'–';
+JS_LOI = r'''
+var vhMau={ok:'var(--ok)',canh_bao:'var(--wa)',loi:'var(--er)'};var vhChu={ok:'ổn',canh_bao:'cảnh báo',loi:'lỗi'};
+var vhGio=s=>s?esc(String(s).replace('T',' ').slice(0,16)):'–';
 function vhTuoi(s){if(!s)return '';const p=(Date.now()-new Date(s).getTime())/6e4;return p<90?Math.round(p)+' phút trước':p<2880?Math.round(p/60)+' giờ trước':Math.round(p/1440)+' ngày trước'}
-async function vhTai(lich){try{const d=await api('/api/mr/'+CNM+'?lenh=van_hanh'+(lich?'&lich=1':''));const t=d.trang_thai||{};
+async function vhTai(lich){try{const d=await api('/api/mr/'+VHM+'?lenh=van_hanh'+(lich?'&lich=1':''));const t=d.trang_thai||{};
  $('#vhTT').innerHTML=t.lan_cuoi?`Lần chạy gần nhất: <b>${vhGio(t.lan_cuoi)}</b> (${vhTuoi(t.lan_cuoi)}) · ${t.lan_cuoi_giay??'–'} giây · `+
   (t.lan_cuoi_ok?'<b style="color:var(--ok)">● tốt</b>':'<b style="color:var(--er)">● lỗi</b>')+
   (t.loi_lien_tiep?` · <span style="color:var(--er)">${t.loi_lien_tiep} lần lỗi liên tiếp</span>${t.da_bao_hong?' (đã báo Telegram)':''}`:'')+
@@ -115,9 +115,9 @@ async function vhTai(lich){try{const d=await api('/api/mr/'+CNM+'?lenh=van_hanh'
   const xau=r.ok===false||r.viec=='loi'||(r.muc&&r.muc!='ok');return `<tr><td>${vhGio(ts)}</td><td${xau?' style="color:var(--er)"':''}>${esc(loai)}</td><td>${esc(Object.entries(r).map(([a,b])=>a+'='+(typeof b=='object'?JSON.stringify(b):b)).join(' · '))}</td></tr>`}).join('')+'</table>':'<span class="mu">Trống.</span>'}
  catch(e){$('#vhTT').innerHTML='<span style="color:var(--er)">'+esc(e.message)+'</span>'}}
 $('#vhMoi').onclick=()=>vhTai(1);
-$('#vhDNXem').onclick=async()=>{try{const r=await api('/api/mr/'+CNM+'?lenh=lich_kdn_lenh');const p=$('#vhDNLenh');p.textContent=r.lenh;p.style.display=''}catch(e){toast(e.message,1)}};
+$('#vhDNXem').onclick=async()=>{try{const r=await api('/api/mr/'+VHM+'?lenh=lich_kdn_lenh');const p=$('#vhDNLenh');p.textContent=r.lenh;p.style.display=''}catch(e){toast(e.message,1)}};
 $('#vhDNMo').onclick=()=>hoi('Đổi lịch sang chạy cả khi chưa đăng nhập?','Mở cửa sổ lệnh tạo lại lịch "LAVITA_DU_BAO_COIN" (mỗi giờ phút 05) với chế độ chạy cả khi chưa đăng nhập. Windows sẽ hỏi mật khẩu đăng nhập Windows của anh trong cửa sổ đó – phần mềm không nhận, không lưu.',
- async()=>{try{const r=await api('/api/mr/'+CNM,{lenh:'lich_kdn_mo'});toast(r.thong_bao)}catch(e){toast(e.message,1)}});
+ async()=>{try{const r=await api('/api/mr/'+VHM,{lenh:'lich_kdn_mo'});toast(r.thong_bao)}catch(e){toast(e.message,1)}});
 setInterval(()=>{if(!document.hidden)vhTai()},300000);
 '''
 
@@ -125,3 +125,17 @@ GET = dict(van_hanh=van_hanh, lich_kdn_lenh=lich_kdn_lenh)
 POST = dict(lich_kdn_mo=lich_kdn_mo)
 QUYEN = dict(lich_kdn_mo=('SO_HOA', 'GHI'))
 KHI_MO = 'vhTai(1)'
+
+# Ghep vao trang coin (khung cu): API qua /api/mr/coin. Khung moi P4 dung TRANG ben duoi (bo 4 dong VHG trong trang_coin.py).
+JS = "var VHM='coin';" + JS_LOI
+
+ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>')
+
+# Hop dong module trang P4 (P4_HOP_DONG_MODULE_TRANG.md): /api/mr/van-hanh?lenh=..., tien to JS 'vh'
+TRANG = dict(
+    ma='van-hanh', ten='Vận hành', icon=ICON,
+    html=('<section class="page" id="p-van-hanh"> <div class="top"><div><h1>Lỗi &amp; vận hành</h1>'
+          '<div class="sub">Lịch tự chạy, kiểm dữ liệu, sao lưu, phiên bản mô hình, nhật ký.</div></div></div>'
+          '<div class="wrap">' + HTML.replace('style="margin-top:16px" id="vhThe"', 'id="vhThe"', 1) + '</div></section>'),
+    js="var VHM='van-hanh';" + JS_LOI, khi_mo=KHI_MO, get=GET, post=POST, quyen=QUYEN,
+)
