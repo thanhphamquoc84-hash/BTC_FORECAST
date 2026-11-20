@@ -1,123 +1,333 @@
 # -*- coding: utf-8 -*-
 r"""
-BTC_FORECAST - KHUNG GIAO DIEN RIENG (20/11/2026)
+BTC_FORECAST - KHUNG GIAO DIEN NHIEU TRANG (P4, 20/11/2026; ban dau tach khoi LAVITA v47)
 
-Tach khoi LAVITA (truoc day trang "Du bao coin" chay trong giao dien LAVITA v47 cong 8765).
-Khung nho, chi thu vien chuan: 1 trang (trang_coin.TRANG), API giong v47 de JS trang giu nguyen:
-  GET  /api/mr/coin?lenh=...     -> TRANG['get'][lenh](q)
-  POST /api/mr/coin {"lenh":...} -> TRANG['post'][lenh](d)
-Chi nghe 127.0.0.1 (may nay), kiem Host + header X-Lavita nhu v46; khong dang nhap / phan quyen.
+Menu ben (thu gon duoc; man hinh hep -> menu truot), che do toi theo he thong (hoac chon tay), chi thu vien chuan.
+Tu nap module trang: DS_MODULE (trang_coin, xu_huong cua P1, van_hanh cua P3) + moi giao_dien/trang_*.py.
+Hop dong 1 module trang (bien TRANG, giong v47):
+  TRANG = dict(
+    ma='xu-huong', ten='Xu hướng', icon='<svg ...>', thu_tu=30,       # thu_tu: vi tri tren menu (tuy chon)
+    html='<section class="page" id="p-xu-huong">...</section>',
+    js='...',                  # JS thuan; co san $, $$, esc, api, toast, hoi, di(ma), trang (ma trang dang mo)
+    khi_mo='xhTai()',          # chay MOI LAN mo trang
+    khoi_dong='',              # (tuy chon) chay 1 lan khi tai ung dung
+    trang_con=[dict(ma, ten, icon, thu_tu, khi_mo)],   # (tuy chon) them muc menu cho cac <section id="p-<ma>"> nam trong html
+    get={'lenh': ham(q)}, post={'lenh': ham(d)},        # GET /api/mr/<ma>?lenh=...  POST /api/mr/<ma> {"lenh":...}
+  )   ham tra dict -> JSON; tra dict(_tep=(bytes, content_type, ten_file)) -> gui file.
+1 module loi khi nap -> trang do bao loi, cac trang khac van chay; JS moi module nam trong <script> rieng.
+Chi nghe 127.0.0.1, kiem Host + header X-Lavita. Tuy chon mang noi bo (mat khau, chi xem) TAT mac dinh: xem mang_noi_bo.py.
 Chay: CHAY_GIAO_DIEN.bat  (hoac python giao_dien\khung.py [--cong 8766] [--khong_mo])
 """
-import json, os, sys, threading, webbrowser
+import glob, html, importlib, json, os, sys, threading, traceback, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 THU_MUC = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, THU_MUC)
-import trang_coin as T  # noqa: E402
+import mang_noi_bo as MNB  # noqa: E402
 
 CONG = 8766
+DS_MODULE = ['trang_coin', 'xu_huong', 'van_hanh']        # nap truoc theo thu tu nay; sau do moi trang_*.py con lai
+SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">%s</svg>'
+KHE = {   # cho cam co dinh tren menu: neu module chua co -> trang "chua cai"
+    'xu-huong': dict(ten='Xu hướng', thu_tu=30, module='xu_huong', phan='P1 – xu hướng đa khung',
+                     icon=SVG % '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>'),
+    'van-hanh': dict(ten='Vận hành', thu_tu=60, module='van_hanh', phan='P3 – vận hành chắc chắn',
+                     icon=SVG % '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
+}
 
+TRANGS, LOI_NAP = [], []          # module da nap (dict TRANG) ; [(ten module, loi)]
+T = None                          # module trang_coin (giu cho test / tuong thich)
+
+
+def nap_trang():
+    """Nap module trang. Tra (ds TRANG, ds loi). Module khong ton tai -> bo qua im lang; loi khac -> ghi lai."""
+    global T
+    ten_ds = list(DS_MODULE)
+    for p in sorted(glob.glob(os.path.join(THU_MUC, 'trang_*.py'))):
+        t = os.path.basename(p)[:-3]
+        if t not in ten_ds:
+            ten_ds.append(t)
+    ds, loi = [], []
+    for ten in ten_ds:
+        if not os.path.isfile(os.path.join(THU_MUC, ten + '.py')):
+            continue
+        try:
+            m = importlib.import_module(ten)
+            tr = dict(m.TRANG)
+            if not tr.get('ma'):
+                raise ValueError('TRANG thiếu "ma"')
+            tr['_module'] = ten
+            k = KHE.get(tr['ma'], {})
+            tr.setdefault('thu_tu', k.get('thu_tu', 100))
+            tr.setdefault('icon', k.get('icon', ''))
+            ds.append(tr)
+            if ten == 'trang_coin':
+                T = m
+        except Exception as e:                         # 1 trang loi khong lam hong ca ung dung
+            traceback.print_exc()
+            loi.append((ten, '%s: %s' % (type(e).__name__, e)))
+    return ds, loi
+
+
+def _tim(ma):
+    for tr in TRANGS:
+        if tr['ma'] == ma:
+            return tr
+    return None
+
+
+# ------------------------------------------------------------------ ghep HTML
 JS_CHUNG = r'''
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function api(p,b){const o={headers:{'X-Lavita':'1'}};if(b!==undefined){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(b)}
  const r=await fetch(p,o);let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.loi||('Lỗi '+r.status));return j}
+async function taiTep(p,ten){const r=await fetch(p,{headers:{'X-Lavita':'1'}});if(!r.ok){let j={};try{j=await r.json()}catch(e){}throw new Error(j.loi||('Lỗi '+r.status))}
+ const u=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=u;a.download=ten||'tep';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 function toast(m,er){const d=document.createElement('div');d.textContent=m;if(er)d.className='er';$('#toast').append(d);setTimeout(()=>d.remove(),er?7000:3500)}
 function hoi(t,p,ok){$('#mT').textContent=t;$('#mP').textContent=p;$('#modal').classList.add('on');$('#mOk').onclick=()=>{$('#modal').classList.remove('on');ok()};$('#mNo').onclick=()=>$('#modal').classList.remove('on')}
-let trang='coin';
+let trang='';const KHI_MO={};
 '''
+
+JS_DIEU_HUONG = r'''
+function di(p){if(!p||!document.getElementById('p-'+p))p=TRANG_DAU;trang=p;
+ $$('.page').forEach(s=>s.classList.toggle('on',s.id=='p-'+p));$$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p==p));
+ const a=$('#nav a[data-p="'+p+'"]');$('#dauTen').textContent=a?a.textContent.trim():'';document.title=(a?a.textContent.trim()+' – ':'')+'Dự báo coin';
+ document.body.classList.remove('menu-mo');if(location.hash!='#'+p)history.replaceState(null,'','#'+p);$('main').scrollTop=0;
+ if(KHI_MO[p])try{KHI_MO[p]()}catch(e){console.error(e);toast('Lỗi khi mở trang: '+e.message,1)}}
+window.addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(p&&p!=trang)di(p)});
+$('#nav').addEventListener('click',e=>{const a=e.target.closest('a[data-p]');if(!a)return;e.preventDefault();di(a.dataset.p);history.pushState(null,'','#'+a.dataset.p)});
+$('#nutMenu').onclick=()=>document.body.classList.toggle('menu-mo');$('#phu').onclick=()=>document.body.classList.remove('menu-mo');
+const datGon=v=>{document.body.classList.toggle('thu-gon',v);try{localStorage.setItem('menuGon',v?'1':'')}catch(e){}};
+$('#nutGon').onclick=()=>datGon(!document.body.classList.contains('thu-gon'));
+try{datGon(localStorage.getItem('menuGon')=='1')}catch(e){}
+const TEN_NEN={'':'Nền: theo máy','sang':'Nền: sáng','toi':'Nền: tối'};
+function datNen(v){if(v)document.documentElement.dataset.theme=v;else delete document.documentElement.dataset.theme;$('#nutNen span').textContent=TEN_NEN[v||''];try{localStorage.setItem('nen',v||'')}catch(e){}}
+$('#nutNen').onclick=()=>{const v=document.documentElement.dataset.theme||'';datNen(v==''?'sang':v=='sang'?'toi':'')};
+datNen(document.documentElement.dataset.theme||'');
+'''
+
+NEN_SOM = ("<script>try{const v=localStorage.getItem('nen');if(v)document.documentElement.dataset.theme=v}catch(e){}</script>")
+ICON_MENU = SVG % '<path d="M3 6h18M3 12h18M3 18h18"/>'
+ICON_GON = SVG % '<path d="M15 18l-6-6 6-6"/>'
+ICON_NEN = SVG % '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
+ICON_LOGO = SVG % '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>'
+
+
+def _trang_tam(ma, ten, noi_dung):
+    return ('<section class="page" id="p-%s"><div class="top"><div><h1>%s</h1></div></div><div class="wrap"><div class="card">'
+            '<div class="empty">%s</div></div></div></section>' % (ma, html.escape(ten), noi_dung))
+
+
+def muc_menu():
+    """[(thu_tu, ma, ten, icon, khi_mo)] - trang cua module + trang con + cho cam con trong / module loi."""
+    ds = []
+    for tr in TRANGS:
+        if tr.get('ten'):
+            ds.append((tr['thu_tu'], tr['ma'], tr['ten'], tr.get('icon', ''), tr.get('khi_mo') or ''))
+        for c in tr.get('trang_con') or []:
+            ds.append((c.get('thu_tu', 100), c['ma'], c['ten'], c.get('icon', ''), c.get('khi_mo') or ''))
+    co = {x[1] for x in ds}
+    for ma, k in KHE.items():
+        if ma not in co:
+            ds.append((k['thu_tu'], ma, k['ten'], k['icon'], ''))
+    return sorted(ds, key=lambda x: (x[0], x[2]))
 
 
 def trang_html():
-    tr = T.TRANG
     with open(os.path.join(THU_MUC, 'khung.css'), encoding='utf-8') as f:
         css = f.read()
-    sec = tr['html'].replace('class="page"', 'class="page on"', 1)
+    menu = muc_menu()
+    co_html = set()
+    sec = []
+    for tr in TRANGS:
+        sec.append(tr.get('html', ''))
+        co_html.update(x[1] for x in menu if ('id="p-%s"' % x[1]) in tr.get('html', ''))
+    loi_theo_ma = {}
+    for ten, e in LOI_NAP:
+        ma = next((m for m, k in KHE.items() if k['module'] == ten), None)
+        loi_theo_ma[ma or ten] = e
+    for _, ma, ten, _, _ in menu:
+        if ma in co_html:
+            continue
+        if ma in loi_theo_ma:
+            sec.append(_trang_tam(ma, ten, '<b style="color:var(--er)">Trang này lỗi khi nạp</b>%s<br>Các trang khác vẫn dùng bình thường.' % html.escape(loi_theo_ma[ma])))
+        else:
+            k = KHE.get(ma, {})
+            sec.append(_trang_tam(ma, ten, '<b>Trang %s chưa được cài</b>Phần %s đang làm; sau khi gộp, trang tự hiện ở đây.' % (html.escape(ten), html.escape(k.get('phan', '')))))
+    for ten, e in LOI_NAP:                                   # module loi khong thuoc cho cam -> them muc menu bao loi
+        if ten not in [k['module'] for k in KHE.values()]:
+            menu.append((999, ten, ten + ' (lỗi)', '', ''))
+            sec.append(_trang_tam(ten, ten, '<b style="color:var(--er)">Module %s lỗi khi nạp</b>%s' % (html.escape(ten), html.escape(e))))
+    nav = ''.join('<a data-p="%s" href="#%s" title="%s">%s<span>%s</span></a>' % (ma, ma, html.escape(ten), icon or ICON_LOGO, html.escape(ten))
+                  for _, ma, ten, icon, _ in menu)
+    dau = menu[0][1] if menu else ''
+    js_mo = ''.join('KHI_MO[%s]=()=>{%s};\n' % (json.dumps(ma), km) for _, ma, _, _, km in menu if km)
+    kd = ''.join('try{%s}catch(e){console.error(e)}\n' % tr['khoi_dong'] for tr in TRANGS if tr.get('khoi_dong'))
+    the_tren = ''.join(tr.get('thanh_ben', '') for tr in TRANGS)
+    scripts = '<script>' + JS_CHUNG + 'const TRANG_DAU=%s;</script>\n' % json.dumps(dau)
+    for tr in TRANGS:
+        if tr.get('js'):
+            scripts += '<script>/* %s */\n%s\n</script>\n' % (tr['_module'], tr['js'])
+    scripts += ('<script>' + js_mo + JS_DIEU_HUONG + kd +
+                'di(location.hash.slice(1));\n</script>')
     return ('<!doctype html><html lang="vi"><head><meta charset="utf-8">\n'
-            '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
-            '<title>Dự báo coin</title>\n<style>\n' + css + '\n</style></head><body>\n<main>\n' + sec + '\n</main>\n'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="color-scheme" content="light dark">\n'
+            '<title>Dự báo coin</title>\n' + NEN_SOM + '\n<style>\n' + css + '\n</style></head><body>\n'
+            '<aside id="side"><div class="brand"><div class="logo">' + ICON_LOGO + '</div><div><b>Dự báo coin</b><span>tham khảo, không phải khuyến nghị đầu tư</span></div>'
+            '<button class="side-tg" id="nutGon" title="Thu gọn / mở rộng menu">' + ICON_GON + '</button></div>\n'
+            '<nav id="nav">' + nav + '</nav>\n'
+            '<div class="side-foot"><div id="sideViec"></div>' + the_tren +
+            '<a id="nutNen" title="Đổi nền sáng / tối">' + ICON_NEN + '<span>Nền: theo máy</span></a></div></aside>\n'
+            '<div id="phu"></div>\n<main>\n<div id="dau"><button class="btn ghost" id="nutMenu" title="Menu">' + ICON_MENU + '</button><b id="dauTen"></b></div>\n'
+            + '\n'.join(sec) + '\n</main>\n'
             '<div class="modal" id="modal"><div class="box"><h3 id="mT"></h3><p id="mP"></p><div class="row" style="justify-content:flex-end">'
             '<button class="btn" id="mNo">Hủy</button><button class="btn pri" id="mOk">Đồng ý</button></div></div></div>\n'
-            '<div class="toast" id="toast"></div>\n<script>' + JS_CHUNG + tr.get('js', '') + '\n' + (tr.get('khi_mo') or '') +
-            ';\n</script></body></html>')
+            '<div class="toast" id="toast"></div>\n' + scripts + '</body></html>')
 
 
+# ------------------------------------------------------------------ may chu
 class H(BaseHTTPRequestHandler):
+    mang_noi_bo = False            # True chi khi chay --mang_noi_bo (anh dong y); test dat rieng
+    ten_may = {'127.0.0.1', 'localhost'}
+
     def log_message(self, *a):
         pass
 
-    def _gui(self, code, body, ctype='application/json; charset=utf-8'):
+    def _gui(self, code, body, ctype='application/json; charset=utf-8', them=None):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode('utf-8')
         try:
             self.send_response(code)
             self.send_header('Content-Type', ctype)
             self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('X-Frame-Options', 'DENY')
+            self.send_header('Referrer-Policy', 'no-referrer')
+            for k, v in (them or {}).items():
+                self.send_header(k, v)
             self.send_header('Content-Length', str(len(body)))
             self.end_headers()
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             self.close_connection = True
 
-    def _hop_le(self):
-        return (self.headers.get('Host') or '').split(':')[0] in ('127.0.0.1', 'localhost')
+    def _ip(self):
+        return self.client_address[0]
 
-    def _api_hop_le(self, p):
-        return self._hop_le() and self.headers.get('X-Lavita') == '1' and p == '/api/mr/' + T.TRANG['ma']
+    def _tu_may_nay(self):
+        return MNB.la_may_nay(self._ip())
+
+    def _hop_le(self):
+        """Host hop le + nguon hop le. May nay: Host 127.0.0.1/localhost. Mang noi bo (neu bat): IP rieng + Host la ten may nay."""
+        host = (self.headers.get('Host') or '').rsplit(':', 1)[0].strip('[]').lower()
+        if self._tu_may_nay():
+            return host in ('127.0.0.1', 'localhost')
+        return self.mang_noi_bo and MNB.la_mang_rieng(self._ip()) and host in self.ten_may
+
+    def _da_dang_nhap(self):
+        return self._tu_may_nay() or MNB.phien_hop_le(self.headers.get('Cookie'))
+
+    def _ma_api(self, p):
+        if not (self._hop_le() and self.headers.get('X-Lavita') == '1' and p.startswith('/api/mr/')):
+            return None
+        return _tim(p[len('/api/mr/'):])
+
+    def _chay(self, h, x):
+        try:
+            kq = h(x)
+        except Exception as e:
+            return self._gui(400, {'loi': str(e)})
+        if isinstance(kq, dict) and '_tep' in kq:
+            b, ct, ten = kq['_tep']
+            return self._gui(200, b, ct, {'Content-Disposition': 'attachment; filename="%s"' % ten})
+        return self._gui(200, kq)
 
     def do_GET(self):
         u = urlparse(self.path)
+        if not self._hop_le():
+            return self._gui(403, {'loi': 'forbidden'})
+        if u.path == '/dang-nhap' and not self._tu_may_nay():
+            return self._gui(200, MNB.TRANG_DANG_NHAP.replace('{LOI}', '').encode('utf-8'), 'text/html; charset=utf-8')
+        if not self._da_dang_nhap():
+            if u.path == '/':
+                return self._gui(303, b'', 'text/plain', {'Location': '/dang-nhap'})
+            return self._gui(401, {'loi': 'Cần đăng nhập'})
         if u.path == '/':
-            if not self._hop_le():
-                return self._gui(403, {'loi': 'forbidden'})
             return self._gui(200, HTML.encode('utf-8'), 'text/html; charset=utf-8')
-        if not self._api_hop_le(u.path):
-            return self._gui(404 if self._hop_le() else 403, {'loi': 'Không có'})
+        tr = self._ma_api(u.path)
+        if not tr:
+            return self._gui(404, {'loi': 'Không có'})
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
-        h = T.TRANG.get('get', {}).get(q.get('lenh', ''))
+        h = (tr.get('get') or {}).get(q.get('lenh', ''))
         if not h:
             return self._gui(404, {'loi': 'Không có lệnh này'})
-        try:
-            return self._gui(200, h(q))
-        except Exception as e:
-            return self._gui(400, {'loi': str(e)})
+        return self._chay(h, q)
 
     def do_POST(self):
         p = urlparse(self.path).path
-        if not self._api_hop_le(p):
-            return self._gui(404 if self._hop_le() else 403, {'loi': 'Không có'})
-        n = int(self.headers.get('Content-Length') or 0)
+        if not self._hop_le():
+            return self._gui(403, {'loi': 'forbidden'})
+        n = min(int(self.headers.get('Content-Length') or 0), 1 << 20)
+        raw = self.rfile.read(n)
+        if p == '/dang-nhap' and not self._tu_may_nay():
+            mk = parse_qs(raw.decode('utf-8', 'replace')).get('mat_khau', [''])[0]
+            tk, loi = MNB.kiem_mat_khau(self._ip(), mk)
+            if not tk:
+                return self._gui(401, MNB.TRANG_DANG_NHAP.replace('{LOI}', '<div class="l">%s</div>' % html.escape(loi)).encode('utf-8'), 'text/html; charset=utf-8')
+            return self._gui(303, b'', 'text/plain', {'Location': '/', 'Set-Cookie': '%s=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=%d' % (MNB.COOKIE, tk, MNB.PHIEN_GIAY)})
+        if not self._tu_may_nay():                      # tu may khac: chi xem
+            return self._gui(403, {'loi': 'Từ mạng nội bộ chỉ được xem – thao tác trên máy chạy phần mềm.'})
+        tr = self._ma_api(p)
+        if not tr:
+            return self._gui(404, {'loi': 'Không có'})
         try:
-            d = json.loads(self.rfile.read(n) or b'{}')
+            d = json.loads(raw or b'{}')
         except ValueError:
             d = {}
-        h = T.TRANG.get('post', {}).get(d.get('lenh', ''))
+        h = (tr.get('post') or {}).get(d.get('lenh', ''))
         if not h:
             return self._gui(404, {'loi': 'Không có lệnh này'})
-        try:
-            return self._gui(200, h(d))
-        except Exception as e:
-            return self._gui(400, {'loi': str(e)})
+        return self._chay(h, d)
 
 
 HTML = ''
 
 
-def main(argv=None):
-    global HTML
-    argv = list(sys.argv[1:] if argv is None else argv)
-    cong = int(argv[argv.index('--cong') + 1]) if '--cong' in argv else CONG
+def chuan_bi():
+    global TRANGS, LOI_NAP, HTML
+    TRANGS, LOI_NAP = nap_trang()
     HTML = trang_html()
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if '--dat_mat_khau' in argv:
+        import getpass
+        MNB.dat_mat_khau(getpass.getpass('Mật khẩu xem từ mạng nội bộ (≥ 10 ký tự): '))
+        print('Đã lưu (bản băm) vào', MNB.TEP)
+        return
+    cong = int(argv[argv.index('--cong') + 1]) if '--cong' in argv else CONG
+    chuan_bi()
+    dia_chi = '127.0.0.1'
+    if '--mang_noi_bo' in argv:                        # TAT mac dinh - chi khi anh dong y
+        if not MNB.co_mat_khau():
+            print('Chưa đặt mật khẩu: chạy  khung.py --dat_mat_khau  trước.')
+            return
+        H.mang_noi_bo, H.ten_may, dia_chi = True, MNB.ten_hop_le(), '0.0.0.0'
     url = 'http://127.0.0.1:%d/' % cong
     try:
-        may = ThreadingHTTPServer(('127.0.0.1', cong), H)
+        may = ThreadingHTTPServer((dia_chi, cong), H)
     except OSError:                                   # dang chay roi -> chi mo trinh duyet
         if '--khong_mo' not in argv:
             webbrowser.open(url)
         return
     print('Du bao coin tai %s (dong cua so nay de tat)' % url)
+    if H.mang_noi_bo:
+        print('MANG NOI BO DANG BAT (chi xem, can mat khau) - may khac mo http://<IP may nay>:%d/' % cong)
+    for ten, e in LOI_NAP:
+        print('Khong nap duoc trang %s: %s' % (ten, e))
     if '--khong_mo' not in argv:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

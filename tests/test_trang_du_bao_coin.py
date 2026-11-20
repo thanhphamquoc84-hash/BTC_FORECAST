@@ -190,7 +190,7 @@ class TrangCoin(unittest.TestCase):
         self.assertIn('kiem_dinh_lui', C.TRANG['post'])
         self.assertIn('kiem_dinh_lui', C.TRANG['quyen'])
         self.assertIn('suc_khoe', C.TRANG['get'])
-        self.assertIn('cnSK()', C.TRANG['khi_mo'])
+        self.assertIn('cnSK()', C.TRANG['khoi_dong'])
         self.assertTrue(os.path.isfile(os.path.join(self.goc_cu, 'lavita_kiem_dinh_lui.py')))
         with open(os.path.join(C.GOC, 'lavita_kiem_dinh_lui.py'), 'w') as f:
             f.write('import sys\nprint("kdl", sys.argv[1:])\n')

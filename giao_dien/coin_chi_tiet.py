@@ -140,7 +140,7 @@ const cnKhNen={'1h':['1h','4h','1d'],'4h':['8h','1d','1w'],'1d':['1w','1m']};
 const cnMauKh={'1h':'var(--in)','4h':'#0891b2','8h':'#db2777','1d':'var(--ok)','1w':'var(--wa)','1m':'#a855f7'};
 const cnPct=(a,b)=>b?((a/b-1)*100):null,cnSo=(x,d=1)=>x==null?'–':(x>0?'+':'')+x.toFixed(d).replace('.',',')+'%';
 function cnDSCoin(){const d=cnDL;if(!d)return ['BTCUSDT'];return [...new Set([...d.watch.map(w=>w.symbol),...d.top.map(t=>t.symbol)])]}
-function cnCTChon(s,cuon){if(!s)return;cnCT.sym=s;cnCT.n=0;cnCT.lech=0;const e=$('#cnCTSel');if(e)e.value=s;cnCTTai();if(cuon){const t=$('#cnCTThe');if(t)t.scrollIntoView({behavior:'smooth'})}}
+function cnCTChon(s,cuon){if(!s)return;cnCT.sym=s;cnCT.n=0;cnCT.lech=0;const e=$('#cnCTSel');if(e)e.value=s;cnCTTai();if(cuon){if(typeof di=='function'&&trang!='chi-tiet'){di('chi-tiet');history.pushState(null,'','#chi-tiet')}else{const t=$('#cnCTThe');if(t)t.scrollIntoView({behavior:'smooth'})}}}
 function cnCTSelVe(){const e=$('#cnCTSel');if(!e)return;const ds=cnDSCoin(),d=cnDL;if(!cnCT.sym||!ds.includes(cnCT.sym))cnCT.sym=ds[0];
  const w=new Set(d?d.watch.map(x=>x.symbol):[]);e.innerHTML=ds.map(s=>`<option value="${s}">${esc(s.replace(/USDT$/,''))}${w.has(s)?' ★':''}</option>`).join('');e.value=cnCT.sym}
 async function cnCTTai(){if(!cnCT.sym)cnCTSelVe();const s=cnCT.sym,k=cnCT.khung;
@@ -153,8 +153,8 @@ function cnCTHien(h){return h in cnCT.an?!cnCT.an[h]:cnKhNen[cnCT.khung].include
 // ---- nen truc tiep cua coin dang xem (WebSocket cong khai, chi doc) ----
 function cnCTWs(){const key=cnCT.sym+'@'+cnCT.khung;if(cnCTws&&cnCTwsKey==key&&cnCTws.readyState<2)return;if(cnCTws){cnCTws.onclose=null;cnCTws.close()}cnCTwsKey=key;
  try{cnCTws=new WebSocket('wss://data-stream.binance.vision/ws/'+cnCT.sym.toLowerCase()+'@kline_'+cnCT.khung)}catch(e){return}
- cnCTws.onclose=()=>{if(trang==CNM&&cnCTwsKey==key)setTimeout(cnCTWs,10000)};
- cnCTws.onmessage=ev=>{if(trang!=CNM){cnCTws.onclose=null;cnCTws.close();cnCTws=null;return}let m;try{m=JSON.parse(ev.data)}catch(e){return}const k=m.k,d=cnCT.dl;
+ cnCTws.onclose=()=>{if(cnMo()&&cnCTwsKey==key)setTimeout(cnCTWs,10000)};
+ cnCTws.onmessage=ev=>{if(!cnMo()){cnCTws.onclose=null;cnCTws.close();cnCTws=null;return}let m;try{m=JSON.parse(ev.data)}catch(e){return}const k=m.k,d=cnCT.dl;
   if(!k||!d||!d.co||cnCTwsKey!=key)return;const p=[k.t,+k.o,+k.h,+k.l,+k.c,+k.q],a=d.nen;
   if(a.length&&a[a.length-1][0]==p[0])a[a.length-1]=p;else if(!a.length||p[0]>a[a.length-1][0])a.push(p);
   cnLive[cnCT.sym]=Object.assign(cnLive[cnCT.sym]||{},{c:p[4],t:m.E});if(!cnCTve)cnCTve=setTimeout(()=>{cnCTve=null;cnCTVe()},1500)}}
@@ -251,11 +251,11 @@ function cnCTBangVe(){const d=cnCT.dl,e=$('#cnCTBang');if(!d||!e)return;const L=
   '"Độ đúng đã đo" = tỷ lệ số lần giá thật rơi vào vùng khi chạy thử mô hình trên dữ liệu quá khứ, mỗi lần chỉ dùng dữ liệu có trước thời điểm đó (kiểm định lùi). Gần 70% / 90% là mô hình nói đúng mức tự tin của nó. Tham khảo, không phải khuyến nghị đầu tư.</div>';
  e.innerHTML=h}
 // ---- tai lai moi 5 phut ----
-function cnDG5Bat(){if(cnDG5)return;cnDG5=setInterval(async()=>{if(trang!=CNM){clearInterval(cnDG5);cnDG5=null;return}try{await cnDuBao();await cnSK();await cnCTTai()}catch(e){}cnDienGiaiVe()},300000)}
+function cnDG5Bat(){if(cnDG5)return;cnDG5=setInterval(async()=>{if(!cnMo()){clearInterval(cnDG5);cnDG5=null;return}try{await cnDuBao();await cnSK();await cnCTTai()}catch(e){}cnDienGiaiVe()},300000)}
 $('#cnCTSel').onchange=e=>cnCTChon(e.target.value);
 $('#cnCTThe').addEventListener('click',e=>{const k=e.target.closest('[data-ctk]'),z=e.target.closest('[data-ctz]'),v=e.target.closest('[data-ctv]');
  if(k){cnCT.khung=k.dataset.ctk;cnCT.n=0;cnCT.lech=0;cnCTTai()}else if(z)cnCTZoom(+z.dataset.ctz);else if(v){cnCT.an[v.dataset.ctv]=!v.checked;cnCTVe()}});
-$('#p-coin').addEventListener('click',e=>{const c=e.target.closest('[data-ctc]');if(!c)return;e.preventDefault();cnCTChon(c.dataset.ctc,true)});
+document.addEventListener('click',e=>{const c=e.target.closest('[data-ctc]');if(!c)return;e.preventDefault();cnCTChon(c.dataset.ctc,true)});
 // ================= CANH BAO TU DAT =================
 let cnCBD=null,cnCBLan={};
 function cnCBCoins(){return cnCBD?cnCBD.quy_tac.filter(r=>r.bat).map(r=>r.coin):[]}
@@ -283,12 +283,12 @@ function cnCBDieuKien(r){const L=cnLive[r.coin];if(r.loai=='btc_hoi'){const s=cn
  if(r.loai=='ngoai_vung'&&cnDL){const w=cnDL.watch.find(x=>x.symbol==r.coin),t=cnDL.top.find(x=>x.symbol==r.coin);const f=w?w.khung.find(k=>k.hz==r.khung):(r.khung=='1d'&&t?t.vung_1d:null);if(!f)return null;
   const lo=r.vung=='70'?f.q15:f.q05,hi=r.vung=='70'?f.q85:f.q95;if(g>hi)return `${ten} = ${cnG(g)} TRÊN vùng ${r.vung}% ${cnTenKh[r.khung]} (${cnG(lo)} – ${cnG(hi)})`;if(g<lo)return `${ten} = ${cnG(g)} DƯỚI vùng ${r.vung}% ${cnTenKh[r.khung]} (${cnG(lo)} – ${cnG(hi)})`}
  return null}
-async function cnCBKiem(){if(trang!=CNM||!cnCBD)return;const bay=Date.now();let co=0;
+async function cnCBKiem(){if(!cnMo()||!cnCBD)return;const bay=Date.now();let co=0;
  for(const r of cnCBD.quy_tac){if(!r.bat)continue;const nd=cnCBDieuKien(r);if(!nd)continue;const cuoi=Math.max(r.lan_cuoi||0,cnCBLan[r.id]||0);if(bay-cuoi<r.nhac_lai_phut*60000)continue;
   cnCBLan[r.id]=bay;try{const x=await api('/api/mr/'+CNM,{lenh:'canh_bao_bao',id:r.id,noi_dung:nd});if(!x.da_bao)continue;r.lan_cuoi=bay;co=1;
    toast('⚠ '+nd);cnBip();try{if('Notification' in window&&Notification.permission=='granted')new Notification('LAVITA – cảnh báo coin',{body:nd,tag:'cn'+r.id})}catch(e){}}catch(e){}}
  if(co)try{cnCBD=Object.assign(cnCBD,await api('/api/mr/'+CNM+'?lenh=canh_bao_ds'));cnCBVe()}catch(e){}}
-setInterval(()=>{if(trang==CNM)cnCBKiem()},15000);
+setInterval(()=>{if(cnMo())cnCBKiem()},15000);
 // ================= Y NGHIA CAC CHI SO (the rieng + chu thich khi re chuot len tieu de cot) =================
 const CN_YN=[
  ['Khung','Khoảng thời gian dự báo tính từ lúc lập dự báo: 1 giờ, 4 giờ, 8 giờ, 1 ngày, 1 tuần, 1 tháng.'],
@@ -335,6 +335,6 @@ function cnYNVe(){const e=$('#cnYN');if(!e||e.dataset.ok)return;e.dataset.ok=1;
  e.innerHTML='<div style="display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:4px 14px">'+CN_YN.map(([k,v])=>`<b>${esc(k)}</b><span>${esc(v)}</span>`).join('')+'</div>'+
   '<div class="hint sm">Mọi vùng giá là phân phối xác suất do mô hình tính, đã kiểm chứng trên dữ liệu quá khứ; quá khứ không bảo đảm tương lai. Tham khảo, không phải khuyến nghị đầu tư.</div>'}
 const cnYNMap=Object.fromEntries(CN_YN);
-function cnYNGan(){$$('#p-coin th').forEach(t=>{if(t.dataset.yn)return;const k=t.textContent.trim(),v=cnYNMap[k];t.dataset.yn=1;if(v){t.title=v;t.style.textDecoration='underline dotted';t.style.cursor='help'}})}
-cnYNVe();new MutationObserver(()=>cnYNGan()).observe($('#p-coin'),{childList:true,subtree:true});cnYNGan();
+function cnYNGan(){$$('main th').forEach(t=>{if(t.dataset.yn)return;const k=t.textContent.trim(),v=cnYNMap[k];t.dataset.yn=1;if(v){t.title=v;t.style.textDecoration='underline dotted';t.style.cursor='help'}})}
+cnYNVe();new MutationObserver(()=>cnYNGan()).observe($('main')||document.body,{childList:true,subtree:true});cnYNGan();
 '''

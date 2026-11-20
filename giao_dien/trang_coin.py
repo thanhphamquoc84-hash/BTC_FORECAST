@@ -605,22 +605,65 @@ def dung(d):
     return dict(thong_bao='Đã yêu cầu dừng')
 
 
-ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/>'
-        '<path d="M14 7h7v7"/></svg>')
 
-HTML = r'''<section class="page" id="p-coin">
- <div class="top"><div><h1>Dự báo coin</h1><div class="sub">btc_forecast <span id="cnPB"></span> · vùng giá theo xác suất BTC / ETH / SOL / BNB + top 50 · mạnh yếu so với BTC · chọn coin khi BTC hồi.
-  <b>Chỉ là số liệu tham khảo, không phải khuyến nghị đầu tư.</b></div></div>
- <span class="sp"></span><button class="btn sm" id="cnLamMoi">Làm mới</button></div>
- <style>#p-coin.cn-gon .cn-ct{display:none!important}#cnTQ .cn-o{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:10px}#cnTQ .cn-o>div{border:1px solid var(--bd);border-radius:8px;padding:6px 8px}</style>
+SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">%s</svg>'
+_LUOI = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:16px;align-items:start'
+
+
+def _top(ten, sub, nut=''):
+    return '<div class="top"><div><h1>%s</h1><div class="sub">%s</div></div><span class="sp"></span>%s</div>' % (ten, sub, nut)
+
+
+# P4 (20/11/2026): trang coin chia thanh cac trang con tren menu ben - giu nguyen moi id phan tu + API /api/mr/coin.
+HTML_TONG_QUAN = r'''<section class="page" id="p-coin">
+ ''' + _top('Tổng quan', 'btc_forecast <span id="cnPB"></span> · vùng giá theo xác suất BTC / ETH / SOL / BNB + top 50 · chọn coin khi BTC hồi. '
+            '<b>Chỉ là số liệu tham khảo, không phải khuyến nghị đầu tư.</b>', '<button class="btn sm" id="cnLamMoi">Làm mới</button>') + r'''
+ <style>#cnTQ .cn-o{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:10px}#cnTQ .cn-o>div{border:1px solid var(--bd);border-radius:8px;padding:6px 8px}</style>
  <div class="wrap">
-  <div class="card" style="margin-bottom:16px"><h2>Tổng quan<span class="sp"></span><label class="sm" style="font-weight:normal;cursor:pointer"><input type="checkbox" id="cnGon"> Chỉ xem tổng quan</label></h2>
+  <div class="card"><h2>Tổng quan</h2>
    <div id="cnTD" class="sm" style="margin-bottom:8px"></div>
    <div id="cnTQ" class="sm"><span class="mu">…</span></div>
    <div id="cnDGN" class="sm" style="margin-top:8px;border-top:1px solid var(--bd);padding-top:6px"></div></div>
-''' + CT.HTML_CHI_TIET + r'''
-  <div class="cn-ct" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px">
-   <div class="card"><h2>1 · Trạng thái</h2><div id="cnTT" class="sm mu">…</div>
+  <div class="card"><h2>Dự báo mới nhất<span class="sp"></span><span class="sm" id="cnLiveTT" style="margin-right:10px"></span><span class="mu sm" id="cnDBLuc"></span></h2>
+   <div id="cnDB" class="sm"><span class="mu">…</span></div>
+   <div class="hint sm">Vùng 70% / 90%: xác suất giá cuối khung nằm trong vùng. Xác suất tăng chỉ hiện ở ô ĐẠT kiểm định lùi (trang Sức khỏe mô hình); "hướng: không đoán được" = kiểm định cho thấy đoán hướng không hơn tung đồng xu.
+    ±% = nửa độ rộng vùng 70% quanh giá hiện tại. Số liệu tham khảo, không phải khuyến nghị đầu tư.</div></div>
+  <div class="card"><h2>BTC hồi từ đáy 24 giờ – chọn coin<span class="sp"></span><button class="btn sm" id="cnHoiMoi">Tính lại</button></h2>
+   <div id="cnHoi" class="sm"><span class="mu">…</span></div>
+   <div class="hint sm">Tính trên dữ liệu đã tải (không gọi mạng) – muốn giá mới bấm "Dự báo + báo cáo" (trang Cài đặt / Chạy) trước. Tự tính lại mỗi giờ khi ứng dụng đang mở.
+    Danh sách xếp theo cách chọn đã kiểm định trên lịch sử; kiểm định chỉ cho thấy chênh lệch nhỏ so với rổ mua đều. Tham khảo, không phải khuyến nghị đầu tư.</div></div>
+ </div>
+</section>'''
+
+HTML_CHI_TIET_TRANG = ('<section class="page" id="p-chi-tiet">' + _top('Chi tiết coin', 'Nến, vùng dự báo theo khung, diễn giải. Tham khảo, không phải khuyến nghị đầu tư.') +
+                       '<div class="wrap">' + CT.HTML_CHI_TIET + '</div></section>')
+
+HTML_CANH_BAO_TRANG = ('<section class="page" id="p-canh-bao">' + _top('Cảnh báo', 'Cảnh báo giá / ra ngoài vùng / BTC hồi do anh tự đặt.') +
+                       '<div class="wrap">' + CT.HTML_CANH_BAO.replace('8 · Cảnh báo của anh', 'Cảnh báo của anh') + '</div></section>')
+
+HTML_Y_NGHIA_TRANG = ('<section class="page" id="p-y-nghia">' + _top('Ý nghĩa chỉ số', 'Giải thích các con số trên các trang.') +
+                      '<div class="wrap">' + CT.HTML_Y_NGHIA + '</div></section>')
+
+HTML_SUC_KHOE = r'''<section class="page" id="p-suc-khoe">
+ ''' + _top('Sức khỏe mô hình', 'Độ trúng thực tế theo thời gian + kiểm định lùi từng coin × khung.') + r'''
+ <div class="wrap">
+  <div class="card"><h2>Độ trúng theo thời gian<span class="sp"></span><button class="btn sm" id="cnDTMoi">Làm mới</button></h2>
+   <div id="cnDT" class="sm"><span class="mu">…</span></div>
+   <div class="hint sm">Mỗi dự báo đến hạn được chấm bằng giá đóng cửa thật: vùng 70% đúng thì đường xanh phải quanh 70%, vùng 90% quanh 90% – thấp hơn nhiều là mô hình đang tự tin quá. Đoán hướng (tăng/giảm) quanh 50% = không hơn tung đồng xu.
+    Chỉ chấm được khi có giá mới: chạy "Dự báo + báo cáo" đều đặn (mỗi giờ / mỗi ngày).</div></div>
+  <div class="card"><h2>Sức khỏe mô hình<span class="sp"></span><button class="btn sm" data-cn="kiem_dinh_lui">Chạy kiểm định lùi</button><button class="btn sm" id="cnSKMoi" style="margin-left:6px">Làm mới</button></h2>
+   <div id="cnSK" class="sm"><span class="mu">…</span></div>
+   <div class="hint sm">Kiểm định lùi: giả lập chạy dự báo hằng ngày ~1 năm qua, mỗi lần chỉ dùng dữ liệu có trước thời điểm đó (huấn luyện lại mỗi 30 ngày), rồi chấm bằng giá thật.
+    <b style="color:var(--ok)">Xanh</b> = trúng gần đúng 70% / 90% và không kém mô hình nền; <b style="color:var(--wa)">vàng</b> = lệch vừa; <b style="color:var(--er)">đỏ</b> = lệch nhiều hoặc độ trúng 30 ngày thực tế tụt → nên huấn luyện lại.
+    Khung tuần / tháng có ít mẫu độc lập nên sai số lớn. Ô "Chỉ coin" ở trang Cài đặt / Chạy dùng chung. Tham khảo, không phải khuyến nghị đầu tư.</div></div>
+ </div>
+</section>'''
+
+HTML_CAI_DAT = r'''<section class="page" id="p-cai-dat">
+ ''' + _top('Cài đặt / Chạy', 'Môi trường, lịch tự chạy, Telegram, chạy lệnh, báo cáo.') + r'''
+ <div class="wrap">
+  <div style="''' + _LUOI + r'''">
+   <div class="card"><h2>Trạng thái</h2><div id="cnTT" class="sm mu">…</div>
     <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><button class="btn sm" data-cn="cai_dat">Cài đặt / cập nhật thư viện</button><button class="btn sm" data-cn="tu_kiem">Tự kiểm tra</button></div>
     <div style="margin-top:10px;border-top:1px solid var(--bd);padding-top:8px"><b>Tự chạy dự báo (Lịch Windows)</b> <span id="cnLich" class="mu">…</span>
      <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn sm pri" data-lich="gio">Bật mỗi giờ</button><button class="btn sm" data-lich="ngay">Bật mỗi ngày 07:05</button>
@@ -637,37 +680,24 @@ HTML = r'''<section class="page" id="p-coin">
       Lộ token → @BotFather <code>/revoke</code> rồi lưu token mới.</div></div>
     <div class="hint sm">Thư viện cài vào môi trường riêng <code>.venv</code> (tải từ PyPI, vài trăm MB), không đụng phần mềm LAVITA.
      Chạy 24/7: <code>deploy\run_daemon_windows.bat</code> (cách cũ, đọc <code>.env</code>; lịch Windows ở trên dùng Credential Manager).</div></div>
-   <div class="card"><h2>2 · Chạy</h2>
-    <div class="row" style="gap:6px;flex-wrap:wrap" id="cnLenh"></div>
-    <div class="row" style="gap:6px;margin-top:8px;align-items:center"><span class="sm">Chỉ coin:</span><input id="cnOnly" placeholder="trống = tất cả · vd ETHUSDT,SOLUSDT" style="flex:1"></div>
-    <div class="hint sm">Thứ tự lần đầu: Tải lịch sử → Huấn luyện → Dự báo. Mỗi lần chỉ chạy 1 lệnh; chạy riêng, không chặn việc NAS.</div></div>
-   <div class="card"><h2>3 · Báo cáo</h2><div id="cnBC" class="sm">…</div></div>
+   <div>
+    <div class="card"><h2>Chạy</h2>
+     <div class="row" style="gap:6px;flex-wrap:wrap" id="cnLenh"></div>
+     <div class="row" style="gap:6px;margin-top:8px;align-items:center"><span class="sm">Chỉ coin:</span><input id="cnOnly" placeholder="trống = tất cả · vd ETHUSDT,SOLUSDT" style="flex:1;min-width:0"></div>
+     <div class="hint sm">Thứ tự lần đầu: Tải lịch sử → Huấn luyện → Dự báo. Mỗi lần chỉ chạy 1 lệnh; chạy riêng, không chặn việc khác.</div></div>
+    <div class="card"><h2>Báo cáo</h2><div id="cnBC" class="sm">…</div></div>
+   </div>
   </div>
-  <div class="card cn-ct" style="margin-top:16px"><h2>4 · Dự báo mới nhất<span class="sp"></span><span class="sm" id="cnLiveTT" style="margin-right:10px"></span><span class="mu sm" id="cnDBLuc"></span></h2>
-   <div id="cnDB" class="sm"><span class="mu">…</span></div>
-   <div class="hint sm">Vùng 70% / 90%: xác suất giá cuối khung nằm trong vùng. Xác suất tăng chỉ hiện ở ô ĐẠT kiểm định lùi (thẻ 7); "hướng: không đoán được" = kiểm định cho thấy đoán hướng không hơn tung đồng xu.
-    ±% = nửa độ rộng vùng 70% quanh giá hiện tại. Số liệu tham khảo, không phải khuyến nghị đầu tư.</div></div>
-  <div class="card cn-ct" style="margin-top:16px"><h2>5 · BTC hồi từ đáy 24 giờ – chọn coin<span class="sp"></span><button class="btn sm" id="cnHoiMoi">Tính lại</button></h2>
-   <div id="cnHoi" class="sm"><span class="mu">…</span></div>
-   <div class="hint sm">Tính trên dữ liệu đã tải (không gọi mạng) – muốn giá mới bấm "Dự báo + báo cáo" trước. Tự tính lại mỗi giờ khi trang đang mở.
-    Danh sách xếp theo cách chọn đã kiểm định trên lịch sử; kiểm định chỉ cho thấy chênh lệch nhỏ so với rổ mua đều. Tham khảo, không phải khuyến nghị đầu tư.</div></div>
-  <div class="card cn-ct" style="margin-top:16px"><h2>6 · Độ trúng theo thời gian<span class="sp"></span><button class="btn sm" id="cnDTMoi">Làm mới</button></h2>
-   <div id="cnDT" class="sm"><span class="mu">…</span></div>
-   <div class="hint sm">Mỗi dự báo đến hạn được chấm bằng giá đóng cửa thật: vùng 70% đúng thì đường xanh phải quanh 70%, vùng 90% quanh 90% – thấp hơn nhiều là mô hình đang tự tin quá. Đoán hướng (tăng/giảm) quanh 50% = không hơn tung đồng xu.
-    Chỉ chấm được khi có giá mới: chạy "Dự báo + báo cáo" đều đặn (mỗi giờ / mỗi ngày).</div></div>
-  <div class="card cn-ct" style="margin-top:16px"><h2>7 · Sức khỏe mô hình<span class="sp"></span><button class="btn sm" data-cn="kiem_dinh_lui">Chạy kiểm định lùi</button><button class="btn sm" id="cnSKMoi" style="margin-left:6px">Làm mới</button></h2>
-   <div id="cnSK" class="sm"><span class="mu">…</span></div>
-   <div class="hint sm">Kiểm định lùi: giả lập chạy dự báo hằng ngày ~1 năm qua, mỗi lần chỉ dùng dữ liệu có trước thời điểm đó (huấn luyện lại mỗi 30 ngày), rồi chấm bằng giá thật.
-    <b style="color:var(--ok)">Xanh</b> = trúng gần đúng 70% / 90% và không kém mô hình nền; <b style="color:var(--wa)">vàng</b> = lệch vừa; <b style="color:var(--er)">đỏ</b> = lệch nhiều hoặc độ trúng 30 ngày thực tế tụt → nên huấn luyện lại.
-    Khung tuần / tháng có ít mẫu độc lập nên sai số lớn. Ô "Chỉ coin" ở thẻ 2 dùng chung. Tham khảo, không phải khuyến nghị đầu tư.</div></div>
-''' + CT.HTML_CANH_BAO + CT.HTML_Y_NGHIA + r'''
-  <div class="card" style="margin-top:16px"><h2><span id="cnVTen">Việc đang chạy</span><span class="sp"></span><span id="cnVPill"></span><button class="btn sm" id="cnDung" style="margin-left:8px">Dừng</button></h2>
+  <div class="card"><h2><span id="cnVTen">Việc đang chạy</span><span class="sp"></span><span id="cnVPill"></span><button class="btn sm" id="cnDung" style="margin-left:8px">Dừng</button></h2>
    <div class="console" id="cnLog" style="max-height:320px"><span class="t">Nhật ký sẽ hiện ở đây.</span></div></div>
  </div>
 </section>'''
 
+HTML = '\n'.join([HTML_TONG_QUAN, HTML_CHI_TIET_TRANG, HTML_CANH_BAO_TRANG, HTML_SUC_KHOE, HTML_CAI_DAT, HTML_Y_NGHIA_TRANG])
+
 JS = r'''
 const CNM='coin';let cnT=null;
+const cnMo=()=>true;   // P4: moi trang con deu cua ung dung coin -> gia truc tiep / canh bao / tai lai chay nen o moi trang
 async function cnTai(){try{const d=await api('/api/mr/'+CNM+'?lenh=tom_tat');
  $('#cnPB').textContent=d.phien_ban?'v'+d.phien_ban:'';
  $('#cnTT').innerHTML=!d.co_goi?'<b style="color:var(--er)">Thiếu mã btc_forecast (run.py)</b>':
@@ -678,10 +708,11 @@ async function cnTai(){try{const d=await api('/api/mr/'+CNM+'?lenh=tom_tat');
  const v=d.viec;if(v.ten){$('#cnVTen').textContent=v.ten;$('#cnVPill').innerHTML=v.dang_chay?'<span class="pill in">đang chạy</span>':(v.dung?'<span class="pill">đã dừng</span>':(v.ma_thoat===0?'<span class="pill ok">xong</span>':'<span class="pill er">lỗi</span>'));
   $('#cnLog').textContent=v.dong.join('\n');$('#cnLog').scrollTop=1e9}
  $('#cnDung').disabled=!v.dang_chay;cnVeTG(d.tg,d.co_env);
- if(v.dang_chay&&!cnT)cnT=setInterval(()=>{if(trang!=CNM){clearInterval(cnT);cnT=null;return}cnTai()},2000);
+ const sv=$('#sideViec');if(sv)sv.innerHTML=v.dang_chay?'<span class="dot pulse"></span><span class="txt">Đang chạy: '+esc(v.ten)+'</span>':'';
+ if(v.dang_chay&&!cnT)cnT=setInterval(()=>{if(!cnMo()){clearInterval(cnT);cnT=null;return}cnTai()},2000);
  if(!v.dang_chay&&cnT){clearInterval(cnT);cnT=null;cnDuBao();cnDoTrung();cnSK()}
 }catch(e){toast(e.message,1)}}
-$('#p-coin').addEventListener('click',async e=>{
+document.addEventListener('click',async e=>{
  const bc=e.target.closest('[data-bc]');if(bc){e.preventDefault();try{const r=await api('/api/mr/'+CNM+'?lenh=bao_cao&ten='+encodeURIComponent(bc.dataset.bc));
   const u=URL.createObjectURL(new Blob([r.html],{type:'text/html'}));window.open(u,'_blank')}catch(x){toast(x.message,1)}return}
  const b=e.target.closest('[data-cn]');if(!b)return;
@@ -724,7 +755,7 @@ function cnMuon(){const d=cnDL;return new Set([...(d?[...d.watch.map(w=>w.symbol
 function cnKetNoi(){if(cnWs&&cnWs.readyState<2)return;
  try{cnWs=new WebSocket('wss://data-stream.binance.vision/stream?streams=!miniTicker@arr/btcusdt@kline_1m')}catch(e){cnTrangThaiLive();return}
  cnWs.onopen=()=>{cnWsOK=true;cnTrangThaiLive()};
- cnWs.onclose=()=>{cnWsOK=false;cnTrangThaiLive();if(trang==CNM)setTimeout(cnKetNoi,10000)};
+ cnWs.onclose=()=>{cnWsOK=false;cnTrangThaiLive();if(cnMo())setTimeout(cnKetNoi,10000)};
  cnWs.onerror=()=>{cnWsOK=false;cnTrangThaiLive()};
  cnWs.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}
   if(m.stream=='!miniTicker@arr'){const muon=cnMuon();for(const x of m.data){if(!muon.has(x.s))continue;const c=+x.c;cnLive[x.s]={c,o:+x.o,t:x.E};
@@ -733,7 +764,7 @@ function cnKetNoi(){if(cnWs&&cnWs.readyState<2)return;
    cnLive.BTCUSDT=Object.assign(cnLive.BTCUSDT||{},{c:+k.c,t:m.data.E})}
   if(!cnVe)cnVe=setTimeout(cnVeLai,1500)}}
 function cnTrangThaiLive(){const e=$('#cnLiveTT');if(e)e.innerHTML=cnWsOK?'<span style="color:var(--ok)">● trực tiếp</span>':'<span class="mu">○ chưa kết nối giá trực tiếp</span>'}
-function cnVeLai(){cnVe=null;if(trang!=CNM){if(cnWs){cnWs.onclose=null;cnWs.close();cnWs=null;cnWsOK=false}return}
+function cnVeLai(){cnVe=null;if(!cnMo()){if(cnWs){cnWs.onclose=null;cnWs.close();cnWs=null;cnWsOK=false}return}
  const q=$('#cnQuatO');if(q)q.innerHTML=cnQuat();const l=$('#cnLiveO');if(l)l.innerHTML=cnBangLive();
  if(cnHoiDL){const v=$('#cnHoiVe');if(v)v.innerHTML=cnVeHoi(cnHoiDL);cnCanhBaoHoi()}cnTrangThaiLive();cnVeTQ();cnCTBangVe();
  if(Date.now()-cnDGLuc>300000||(!cnDGLive&&Object.keys(cnLive).length)){cnDGLive=1;cnDienGiaiVe()}}
@@ -820,7 +851,7 @@ async function cnBtcHoi(moi){$('#cnHoi').innerHTML='<span class="mu">Đang tính
   d.ds.map((x,i)=>`<tr><td class="mu">${i+1}</td><td><b>${esc(x.symbol.replace(/USDT$/,''))}</b></td><td class="nowrap">${cnG(x.gia)}</td><td>${x.beta==null?'–':x.beta.toLocaleString('vi-VN',{maximumFractionDigits:2})}</td><td>${cnS(x.giam,1)}</td><td>${cnS(x.alpha_giam,1)}</td><td>${cnS(x.hoi,1)}</td><td>${x.rs==null?'–':Math.round(x.rs)}</td></tr>`).join('')+'</tbody></table></div>':'<div class="mu">Không đủ coin để xếp hạng.</div>';
  if(d.gan_day.length)h+='<div class="mu" style="margin-top:4px">Tín hiệu 60 ngày gần đây: '+d.gan_day.map(g=>esc(g.ten)+' '+new Date(g.luc).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})).join(' · ')+'</div>';
  $('#cnHoi').innerHTML=h;cnCanhBaoHoi();cnKetNoi();cnVeTQ()}catch(e){$('#cnHoi').innerHTML='<span style="color:var(--er)">'+esc(e.message)+'</span>'}
- if(!cnHoiT)cnHoiT=setInterval(()=>{if(trang!=CNM){clearInterval(cnHoiT);cnHoiT=null;return}cnBtcHoi(1)},3600000)}
+ if(!cnHoiT)cnHoiT=setInterval(()=>{if(!cnMo()){clearInterval(cnHoiT);cnHoiT=null;return}cnBtcHoi(1)},3600000)}
 $('#cnHoiMoi').onclick=()=>cnBtcHoi(1);
 // ---------- tong quan 1 man hinh + them / bo coin theo doi ----------
 function cnVeTQ(){const e=$('#cnTQ'),d=cnDL;if(!e)return;if(!d){e.innerHTML='<span class="mu">Chưa có dự báo.</span>';return}
@@ -852,13 +883,10 @@ async function cnTheoDoi(s,them){try{const r=await api('/api/mr/'+CNM,{lenh:'the
 $('#cnTD').addEventListener('click',e=>{const b=e.target.closest('[data-bo]');if(b){e.preventDefault();return cnTheoDoi(b.dataset.bo,0)}
  if(e.target.id=='cnThemNut'){const s=$('#cnThemSel').value||$('#cnThemMa').value.trim();if(!s)return toast('Chọn hoặc gõ mã coin',1);cnTheoDoi(s,1)}});
 $('#cnTD').addEventListener('change',e=>{if(e.target.id=='cnThemSel'&&e.target.value)cnTheoDoi(e.target.value,1)});
-const cnGonDat=v=>{$('#p-coin').classList.toggle('cn-gon',v);$('#cnGon').checked=v;try{localStorage.setItem('cnGon',v?'1':'')}catch(e){}};
-$('#cnGon').onchange=e=>cnGonDat(e.target.checked);
-try{cnGonDat(localStorage.getItem('cnGon')=='1')}catch(e){}
 async function cnLichTai(){try{const d=await api('/api/mr/'+CNM+'?lenh=lich_xem');
  $('#cnLich').innerHTML=d.co?`<span style="color:var(--ok)">● đang bật</span> ${d.che_do?esc(d.che_do_ten[d.che_do]):''} · lần tới ${esc(d.lan_toi||'')} · lần trước ${esc(d.lan_truoc||'')}${d.ket_qua&&d.ket_qua!='0'&&d.ket_qua!='267011'?' <span style="color:var(--er)">(mã '+esc(d.ket_qua)+')</span>':''}`:'<span class="mu">○ chưa bật</span>';
  const nk=$('#cnLichNK');if(d.nhat_ky&&d.nhat_ky.length){nk.style.display='';nk.textContent=d.nhat_ky.join('\n');nk.scrollTop=1e9}else nk.style.display='none'}catch(e){$('#cnLich').textContent=e.message}}
-$('#p-coin').addEventListener('click',e=>{const b=e.target.closest('[data-lich]');if(!b)return;const l=b.dataset.lich;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-lich]');if(!b)return;const l=b.dataset.lich;
  const lam=async(lenh,du)=>{try{const r=await api('/api/mr/'+CNM,Object.assign({lenh},du||{}));toast(r.thong_bao);cnLichTai()}catch(x){toast(x.message,1)}};
  if(l=='tat')return lam('lich_tat');if(l=='chay')return lam('lich_chay_ngay');
  hoi('Bật tự chạy dự báo coin?',`Tạo lịch Windows "LAVITA_DU_BAO_COIN" chạy ${l=='gio'?'mỗi giờ (phút 05)':'mỗi ngày 07:05'}: tải giá, chấm, dự báo lại (mỗi lần ~2–5 phút, dùng mạng). Tắt được bằng nút Tắt.`,()=>lam('lich_bat',{che_do:l}))});
@@ -927,8 +955,18 @@ $('#cnDT').addEventListener('click',e=>{const b=e.target.closest('[data-dtk]');i
 $('#cnDB').addEventListener('click',e=>{const b=e.target.closest('[data-coin]'),k=e.target.closest('[data-khoang]');if(b)cnCoin=b.dataset.coin;else if(k)cnKhoang=k.dataset.khoang;else return;$('#cnQuatO').innerHTML=cnQuat()});
 ''' + CT.JS
 
+ICON = SVG % '<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>'
 TRANG = dict(
-    ma='coin', ten='Dự báo coin', icon=ICON, truoc='cai-dat', html=HTML, js=JS, khi_mo='cnTai();cnTheoDoiTai();cnDuBao();cnBtcHoi();cnDoTrung();cnLichTai();cnSK();cnCBTai();cnDG5Bat()',
+    ma='coin', ten='Tổng quan', icon=ICON, thu_tu=10, html=HTML, js=JS,
+    khoi_dong="cnTai();cnTheoDoiTai();cnDuBao();cnBtcHoi();cnDoTrung();cnLichTai();cnSK();cnCBTai();cnDG5Bat();$('#sideViec').onclick=()=>di('cai-dat')",
+    khi_mo='',
+    trang_con=[      # P4: cac <section id="p-<ma>"> trong HTML -> muc menu rieng (dung chung API /api/mr/coin)
+        dict(ma='chi-tiet', ten='Chi tiết coin', thu_tu=20, icon=SVG % '<path d="M9 5v14M15 3v18"/><rect x="7" y="8" width="4" height="7"/><rect x="13" y="6" width="4" height="9"/>'),
+        dict(ma='canh-bao', ten='Cảnh báo', thu_tu=40, khi_mo='cnCBTai()', icon=SVG % '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
+        dict(ma='suc-khoe', ten='Sức khỏe mô hình', thu_tu=50, icon=SVG % '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>'),
+        dict(ma='cai-dat', ten='Cài đặt / Chạy', thu_tu=70, khi_mo='cnTai();cnLichTai()', icon=SVG % '<circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.2 4.2l2.8 2.8M17 17l2.8 2.8M1 12h4M19 12h4M4.2 19.8L7 17M17 7l2.8-2.8"/>'),
+        dict(ma='y-nghia', ten='Ý nghĩa chỉ số', thu_tu=90, icon=SVG % '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>'),
+    ],
     get=dict(tom_tat=tom_tat, bao_cao=bao_cao, du_bao=du_bao, btc_hoi=btc_hoi, do_trung=do_trung, lich_xem=lich_xem, ds_coin=ds_coin, suc_khoe=suc_khoe, nen=nen, canh_bao_ds=canh_bao_ds),
     post=dict(cai_dat=cai_dat, tu_kiem=tu_kiem, chay=chay, dung=dung, lich_bat=lich_bat, lich_tat=lich_tat, lich_chay_ngay=lich_chay_ngay,
               theo_doi=theo_doi, kiem_dinh_lui=kiem_dinh_lui, canh_bao_luu=canh_bao_luu, canh_bao_bao=canh_bao_bao,
