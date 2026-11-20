@@ -115,13 +115,16 @@ class TheXuHuong(unittest.TestCase):
 
 class GhepTrang(unittest.TestCase):
     def test_ghep(self):
+        """P4: trang Xu huong cam vao khung qua TRANG (ma 'xu-huong'); trang coin khong ghep lai (JS khong nap 2 lan)."""
+        import khung as K
         import trang_coin as C
-        self.assertIn('xu_huong', C.TRANG['get'])
-        self.assertIn('xu_huong_chay', C.TRANG['post'])
-        self.assertIn('xu_huong_chay', C.TRANG['quyen'])
-        self.assertIn('xhTai()', C.TRANG['khi_mo'])
-        self.assertIn('id="xhThe"', C.TRANG['html'])
-        self.assertIn('function xhVe', C.TRANG['js'])
+        self.assertNotIn('xu_huong', C.TRANG['get'])
+        self.assertNotIn('id="xhThe"', C.TRANG['html'])
+        K.chuan_bi()
+        self.assertEqual(set(K._tim('xu-huong')['post']), {'xu_huong_chay'})
+        self.assertEqual(K.HTML.count('id="xhThe"'), 1)
+        self.assertEqual(K.HTML.count("const XH_MA="), 1)
+        self.assertIn('KHI_MO["xu-huong"]=()=>{xhTai()}', K.HTML)
         for k in ('Xu hướng', 'Mốc gãy', 'Kiểm chứng xu hướng', 'Độ đúng đã đo', 'Đồng thuận'):
             self.assertIn("['%s'," % k, C.TRANG['js'])                  # thuat ngu trong CN_YN
 

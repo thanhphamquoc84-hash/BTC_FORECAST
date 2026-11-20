@@ -186,17 +186,18 @@ class Trang(unittest.TestCase):
         self.assertIn('qd_mo_phong', t['post'])
         self.assertIn('không phải khuyến nghị đầu tư', t['html'])
 
-    def test_ghep_vao_trang_coin(self):
+    def test_ghep_vao_khung(self):
+        """P4: trang Ra quyet dinh cam vao khung qua TRANG (ma 'quyet-dinh'); trang coin khong ghep lai (khong trung id)."""
+        import khung as K
         import trang_coin as C
-        tr = C.TRANG
-        self.assertIn('id="qdLocThe"', tr['html'])
-        self.assertIn('})("coin");', tr['js'])
-        self.assertIn('qdTai()', tr['khi_mo'])
-        for k in ('qd_loc', 'qd_danh_muc'):
-            self.assertIn(k, tr['get'])
-        for k in ('qd_mo_phong', 'qd_danh_muc_luu'):
-            self.assertIn(k, tr['post'])
-        self.assertIn('nen', tr['get'])                                     # lenh cu van con
+        self.assertNotIn('id="qdLocThe"', C.TRANG['html'])
+        self.assertNotIn('qd_loc', C.TRANG['get'])
+        self.assertIn('nen', C.TRANG['get'])                                # lenh cu van con
+        K.chuan_bi()
+        self.assertEqual(K.HTML.count('id="qdLocThe"'), 1)
+        self.assertEqual(set(K._tim('quyet-dinh')['get']), {'qd_loc', 'qd_danh_muc'})
+        self.assertIn('KHI_MO["quyet-dinh"]=()=>{qdTai()}', K.HTML)
+        self.assertIn('quyet-dinh', [m[1] for m in K.muc_menu()])
 
     def test_thuat_ngu(self):
         import coin_chi_tiet as CT

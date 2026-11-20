@@ -142,7 +142,7 @@ class CanhBao(unittest.TestCase):
         for x in ('id="cnCTThe"', 'id="cnCB"', 'id="cnDGN"'):
             self.assertIn(x, C.TRANG['html'])
         self.assertIn('function cnDienGiai', C.TRANG['js'])
-        self.assertIn('cnCBTai()', C.TRANG['khi_mo'])
+        self.assertIn('cnCBTai()', C.TRANG['khoi_dong'])
         r = C.canh_bao_luu(dict(lenh='canh_bao_luu', coin='BTC', loai='gia_tren', nguong=1))
         self.assertTrue(C.canh_bao_bao(dict(lenh='canh_bao_bao', id=r['quy_tac'][0]['id'], noi_dung='x' * 500))['da_bao'])
         self.assertEqual(len(C.canh_bao_ds()['nhat_ky'][0]['noi_dung']), 300)

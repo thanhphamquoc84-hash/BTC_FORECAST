@@ -264,16 +264,17 @@ class TheGiaoDien(CoGoc):
         self.assertEqual(d['nhat_ky'][0]['loai'], 'lan_chay')
         self.assertIn('/RP *', VHG.lich_kdn_lenh()['lenh'])
 
-    def test_ghep_trang_coin(self):
+    def test_ghep_khung_p4(self):
+        """P4: trang Van hanh cam vao khung qua TRANG (ma 'van-hanh'), khong con ghep vao trang coin -> khong trung id vh..."""
+        import khung as K
         import trang_coin as C
-        for k in ('van_hanh', 'lich_kdn_lenh'):
-            self.assertIn(k, C.TRANG['get'])
-        self.assertIn('lich_kdn_mo', C.TRANG['post'])
-        self.assertIn('lich_kdn_mo', C.TRANG['quyen'])
-        self.assertIn('id="vhThe"', C.TRANG['html'])
-        self.assertIn('vhTai(1)', C.TRANG['khi_mo'])
-        self.assertIn('async function vhTai', C.TRANG['js'])
-        self.assertIn("var VHM='coin'", C.TRANG['js'])
+        self.assertNotIn('id="vhThe"', C.TRANG['html'])
+        self.assertNotIn('van_hanh', C.TRANG['get'])
+        K.chuan_bi()
+        self.assertEqual(set(K._tim('van-hanh')['get']), set(VHG.GET))
+        self.assertEqual(K.HTML.count('id="vhThe"'), 1)
+        self.assertIn('KHI_MO["van-hanh"]=()=>{vhTai(1)}', K.HTML)
+        self.assertNotIn('Trang Vận hành chưa được cài', K.HTML)
 
     def test_hop_dong_trang_p4(self):
         t = VHG.TRANG
