@@ -173,7 +173,9 @@ def run_selftest() -> None:
     assert fmt_price(80710.4) == "80.710" and fmt_price(185.234) == "185,23" and fmt_price(0.65124) == "0,6512"
 
     print("6) Cảnh báo phá vùng theo coin, không gửi trùng ...")
-    p_eth = rows["ETHUSDT"][0]["q95"] * 1.03
+    # Giá vượt vùng 90% của MỌI khung cảnh báo (1h, 1d). Trước P6 chỉ lấy khung 1h: dự báo 1h tạo lúc sinh dữ liệu giả
+    # (mốc giờ tròn) hết hạn khi selftest chạy qua giờ tròn kế tiếp (huấn luyện 15–30 phút) → check_alerts bỏ qua → trượt.
+    p_eth = max(r["q95"] for r in rows["ETHUSDT"] if r["horizon"] in cfg.alert_horizons) * 1.03
     a1 = [a for a in check_alerts(cfg, db, {"ETHUSDT": p_eth}) if "phá vùng" in a]
     a2 = [a for a in check_alerts(cfg, db, {"ETHUSDT": p_eth}) if "phá vùng" in a]
     assert a1 and "ETH" in a1[0] and not a2
