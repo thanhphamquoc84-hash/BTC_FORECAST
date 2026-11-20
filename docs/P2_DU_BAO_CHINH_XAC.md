@@ -89,6 +89,6 @@ Brier tốt nhất 0,2491 vs tỷ lệ gốc 0,2500 (logistic 4h/8h, 4 năm) –
 .venv\Scripts\python.exe lavita_p2_huong.py --coin BTCUSDT,ETHUSDT --ngay 1460
 .venv\Scripts\python.exe lavita_p2_champion.py --champion reports --hieu_chuan --cua_so 90 --rieng_coin
 .venv\Scripts\python.exe lavita_p2_iv.py --coin BTCUSDT,ETHUSDT --khung 1h,4h,8h,1d,1w,1m --ngay 1700
-.venv\Scripts\python.exe lavita_p2_iv_theo_doi.py --db datatc.sqlite
+.venv\Scripts\python.exe lavita_p2_iv_theo_doi.py --db data/btc.sqlite
 .venv\Scripts\python.exe -m unittest tests.test_p2_chinh_xac
 ```
