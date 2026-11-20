@@ -76,6 +76,8 @@ nav a.on{background:var(--side2);color:#fff;box-shadow:inset 3px 0 0 var(--ac)}
 body.thu-gon aside{width:60px;padding:16px 6px}body.thu-gon .brand>div:not(.logo),body.thu-gon nav a span,body.thu-gon .side-foot span,body.thu-gon #sideViec .txt{display:none}
 body.thu-gon .brand{flex-direction:column;padding:2px 0 14px}body.thu-gon .side-tg{margin:8px 0 0}body.thu-gon .side-tg svg{transform:rotate(180deg)}
 body.thu-gon nav a,body.thu-gon .side-foot a{justify-content:center;padding:9px 0}body.thu-gon #sideViec{justify-content:center;padding:8px 0}
+.mang-tt{display:flex;gap:8px;align-items:center;padding:8px 10px;margin-bottom:8px;border-radius:8px;background:var(--side2);color:#fff;font-size:12px;word-break:break-all}
+.mang-tt .dot{background:var(--wa)}body.thu-gon .mang-tt{justify-content:center;padding:8px 0}
 #dau{display:none}#phu{display:none}
 /* ---------- P4: man hinh hep (dien thoai) ---------- */
 @media (max-width:760px){

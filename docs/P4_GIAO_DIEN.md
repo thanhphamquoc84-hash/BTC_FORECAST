@@ -15,15 +15,17 @@
 - In PDF bằng Microsoft Edge có sẵn (chế độ headless) – không cài thêm thư viện. Lưu `reports\bao_cao_tuan\`.
 - Nút "Gửi Telegram" (tay) dùng token đã lưu trong Credential Manager. Chưa tự gửi hằng tuần (cần sửa lịch – phần P3).
 
-## Xem từ điện thoại trong mạng nội bộ – ĐÃ CHUẨN BỊ, ĐANG TẮT (chờ anh quyết)
-Mặc định chỉ nghe `127.0.0.1` (chỉ máy này). Mã đã có sẵn trong `giao_dien/mang_noi_bo.py`, chỉ bật khi chạy tay:
-1. `_python\python.exe giao_dien\khung.py --dat_mat_khau` (≥ 10 ký tự; lưu bản băm PBKDF2 ở `data\mang_noi_bo.json`).
-2. `_python\python.exe giao_dien\khung.py --mang_noi_bo` → Windows hỏi mở tường lửa; điện thoại mở `http://<IP máy>:8766/`.
+## Xem từ điện thoại trong mạng nội bộ (anh Thành chọn "Bật, chỉ xem" 20/11/2026)
+Giao diện thường (`CHAY_GIAO_DIEN.bat`, cổng 8766) vẫn chỉ máy này. Xem trên điện thoại = chạy thêm `XEM_TREN_DIEN_THOAI.bat` (cổng riêng 8767):
+1. Lần đầu bat hỏi mật khẩu (≥ 10 ký tự, gõ 2 lần; chỉ lưu bản băm PBKDF2 ở `data\mang_noi_bo.json`). Đổi mật khẩu: xóa file đó rồi chạy lại bat.
+2. Windows hỏi tường lửa: chỉ tick **Private networks**, không tick Public.
+3. Cửa sổ in địa chỉ (vd `http://192.168.1.x:8767/`); điện thoại cùng Wi-Fi nhà mở địa chỉ đó, nhập mật khẩu. Menu bên trên máy tính cũng hiện địa chỉ.
+4. Đóng cửa sổ bat = tắt. Muốn tự bật cùng máy: hỏi lại (cần sửa lịch Windows).
 
 Rủi ro:
 - HTTP thường, không mã hóa: người cùng mạng Wi-Fi có thể nghe lén mật khẩu / phiên → chỉ dùng mạng nhà tin cậy, không dùng Wi-Fi công cộng.
 - Ai có mật khẩu xem được dự báo, cảnh báo, danh sách coin (không xem được token Telegram).
-- Mở cổng 8766 trên tường lửa Windows (thay đổi máy).
+- Mở cổng 8767 trên tường lửa Windows cho mạng Private (thay đổi máy, anh tự bấm cho phép).
 
 Đã giảm rủi ro: từ máy khác **chỉ xem** (mọi lệnh chạy / lịch / Telegram / cài đặt bị chặn); chỉ nhận IP mạng riêng (192.168.x, 10.x, 172.16–31.x);
 Host phải là IP / tên máy này (chống DNS rebinding); sai 5 lần khóa IP 15 phút; phiên 12 giờ, cookie HttpOnly + SameSite=Strict.

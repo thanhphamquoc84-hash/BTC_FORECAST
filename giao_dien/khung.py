@@ -37,6 +37,7 @@ KHE = {   # cho cam co dinh tren menu: neu module chua co -> trang "chua cai"
 }
 
 TRANGS, LOI_NAP = [], []          # module da nap (dict TRANG) ; [(ten module, loi)]
+MANG_TT = ''                      # dong bao 'dang mo cho dien thoai' o menu ben (chi khi --mang_noi_bo)
 T = None                          # module trang_coin (giu cho test / tuong thich)
 
 
@@ -178,7 +179,7 @@ def trang_html():
             '<aside id="side"><div class="brand"><div class="logo">' + ICON_LOGO + '</div><div><b>Dự báo coin</b><span>tham khảo, không phải khuyến nghị đầu tư</span></div>'
             '<button class="side-tg" id="nutGon" title="Thu gọn / mở rộng menu">' + ICON_GON + '</button></div>\n'
             '<nav id="nav">' + nav + '</nav>\n'
-            '<div class="side-foot"><div id="sideViec"></div>' + the_tren +
+            '<div class="side-foot"><div id="sideViec"></div>' + MANG_TT + the_tren +
             '<a id="nutNen" title="Đổi nền sáng / tối">' + ICON_NEN + '<span>Nền: theo máy</span></a></div></aside>\n'
             '<div id="phu"></div>\n<main>\n<div id="dau"><button class="btn ghost" id="nutMenu" title="Menu">' + ICON_MENU + '</button><b id="dauTen"></b></div>\n'
             + '\n'.join(sec) + '\n</main>\n'
@@ -302,20 +303,33 @@ def chuan_bi():
 
 
 def main(argv=None):
+    global MANG_TT
     argv = list(sys.argv[1:] if argv is None else argv)
     if '--dat_mat_khau' in argv:
         import getpass
-        MNB.dat_mat_khau(getpass.getpass('Mật khẩu xem từ mạng nội bộ (≥ 10 ký tự): '))
-        print('Đã lưu (bản băm) vào', MNB.TEP)
+        while True:
+            mk = getpass.getpass('Mật khẩu xem từ mạng nội bộ (≥ 10 ký tự, gõ không hiện): ')
+            if mk != getpass.getpass('Gõ lại mật khẩu: '):
+                print('Hai lần gõ khác nhau – gõ lại.')
+                continue
+            try:
+                MNB.dat_mat_khau(mk)
+                break
+            except ValueError as e:
+                print(e)
+        print('Đã lưu (chỉ bản băm) vào', MNB.TEP)
         return
     cong = int(argv[argv.index('--cong') + 1]) if '--cong' in argv else CONG
-    chuan_bi()
     dia_chi = '127.0.0.1'
-    if '--mang_noi_bo' in argv:                        # TAT mac dinh - chi khi anh dong y
+    if '--mang_noi_bo' in argv:                        # TAT mac dinh - chi khi anh dong y (XEM_TREN_DIEN_THOAI.bat)
         if not MNB.co_mat_khau():
             print('Chưa đặt mật khẩu: chạy  khung.py --dat_mat_khau  trước.')
             return
         H.mang_noi_bo, H.ten_may, dia_chi = True, MNB.ten_hop_le(), '0.0.0.0'
+        ips = MNB.ip_lan()
+        MANG_TT = ('<div class="mang-tt" title="Máy khác trong mạng nhà mở địa chỉ này, cần mật khẩu, chỉ xem được"><span class="dot"></span>'
+                   '<span>Điện thoại (chỉ xem): %s</span></div>' % html.escape(', '.join('%s:%d' % (ip, cong) for ip in ips) or 'không thấy IP mạng nội bộ'))
+    chuan_bi()
     url = 'http://127.0.0.1:%d/' % cong
     try:
         may = ThreadingHTTPServer((dia_chi, cong), H)
@@ -325,7 +339,10 @@ def main(argv=None):
         return
     print('Du bao coin tai %s (dong cua so nay de tat)' % url)
     if H.mang_noi_bo:
-        print('MANG NOI BO DANG BAT (chi xem, can mat khau) - may khac mo http://<IP may nay>:%d/' % cong)
+        print('MANG NOI BO DANG BAT - chi xem, can mat khau. Tren dien thoai (cung Wi-Fi nha) mo:')
+        for ip in MNB.ip_lan():
+            print('   http://%s:%d/' % (ip, cong))
+        print('Dong cua so nay = tat. Chi dung o mang nha tin cay (HTTP khong ma hoa).')
     for ten, e in LOI_NAP:
         print('Khong nap duoc trang %s: %s' % (ten, e))
     if '--khong_mo' not in argv:
@@ -334,7 +351,6 @@ def main(argv=None):
         may.serve_forever()
     except KeyboardInterrupt:
         pass
-
 
 if __name__ == '__main__':
     main()

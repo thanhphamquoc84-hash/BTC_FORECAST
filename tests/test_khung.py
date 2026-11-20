@@ -188,6 +188,14 @@ class TestMangNoiBo(unittest.TestCase):
             MNB.dat_mat_khau('ngan', os.path.join(self.td, 'x.json'))
         with open(MNB.TEP, encoding='utf-8') as f:
             self.assertNotIn('mat-khau-thu-123', f.read())                       # chi luu ban bam
+        self.assertTrue(all(MNB.la_mang_rieng(ip) for ip in MNB.ip_lan()))
+        cu = K.MANG_TT
+        try:
+            K.MANG_TT = '<div class="mang-tt">Điện thoại (chỉ xem): 192.168.1.10:8767</div>'
+            self.assertIn('192.168.1.10:8767', K.trang_html())
+        finally:
+            K.MANG_TT = cu
+        self.assertNotIn('mang-tt">', K.trang_html())                               # mac dinh khong hien
 
     def test_can_dang_nhap_va_chi_xem(self):
         st, d, r = goi(self.cong, 'GET', '/', host='192.168.1.10', hdr=False)

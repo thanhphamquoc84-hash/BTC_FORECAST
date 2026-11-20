@@ -3,8 +3,9 @@ r"""
 BTC_FORECAST - TUY CHON XEM TRONG MANG NOI BO (P4, 20/11/2026) - MAC DINH TAT.
 
 Chi duoc dung khi anh Thanh dong y. Mac dinh khung.py chi nghe 127.0.0.1 (may nay), file nay khong lam gi.
-Bat: dat mat khau 1 lan  ->  python giao_dien\khung.py --dat_mat_khau
-     chay                ->  python giao_dien\khung.py --mang_noi_bo      (nghe 0.0.0.0; Windows se hoi mo tuong lua)
+Bat: XEM_TREN_DIEN_THOAI.bat (lan dau hoi dat mat khau; cong rieng 8767, app 8766 giu nguyen chi may nay)
+     = python giao_dien\khung.py --dat_mat_khau ; python giao_dien\khung.py --mang_noi_bo --cong 8767
+     (nghe 0.0.0.0; lan dau Windows hoi cho phep qua tuong lua -> anh chon "Private networks" thoi)
 Rui ro (ghi ro de anh quyet):
   - HTTP thuong (khong ma hoa): ai cung mang Wi-Fi co the nghe len mat khau / phien dang nhap -> chi dung mang nha tin cay.
   - Nguoi biet mat khau xem duoc toan bo du bao, canh bao, danh sach coin theo doi (khong xem duoc token Telegram).
@@ -52,6 +53,15 @@ def ten_hop_le():
     except OSError:
         pass
     return s
+
+
+def ip_lan():
+    """IP mang rieng (IPv4) cua may nay - dia chi de dien thoai mo."""
+    try:
+        ds = {x[4][0] for x in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
+    except OSError:
+        ds = set()
+    return sorted(ip for ip in ds if la_mang_rieng(ip))
 
 
 def bam(mat_khau, muoi):
