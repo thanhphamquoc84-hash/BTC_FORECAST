@@ -1,0 +1,57 @@
+# -*- coding: utf-8 -*-
+"""LAVITA (20/11/2026) - 1 lan cap nhat theo lich Windows (thay cho 'run.py daemon' chay 24/7).
+Moi lan (moi gio): pipeline.hourly_job = tai gia moi, cham du bao den han, du bao lai, canh bao xu huong / BTC hoi / pha vung.
+Dung gio bao cao (config daily_report_time, mac dinh 07): them daily_job (bao cao ngay - gui Telegram neu co .env).
+Chu nhat 03 gio: them weekly_job (lam moi danh sach top 50 + huan luyen lai).
+Khoa file chong chay chong (lan truoc chua xong -> bo qua lan nay). Nhat ky: logs\\lich.log
+"""
+import datetime
+import logging
+import os
+import sys
+import time
+from pathlib import Path
+
+GOC = Path(__file__).resolve().parent
+sys.path.insert(0, str(GOC))
+
+
+def main():
+    (GOC / 'logs').mkdir(exist_ok=True)
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s',
+                        handlers=[logging.FileHandler(GOC / 'logs' / 'lich.log', encoding='utf-8'), logging.StreamHandler(sys.stdout)])
+    log = logging.getLogger('lavita.lich')
+    khoa = GOC / 'data' / 'lich.khoa'
+    if khoa.exists() and time.time() - khoa.stat().st_mtime < 3 * 3600:
+        log.warning('Lan truoc chua xong (%s) - bo qua lan nay', khoa)
+        return 0
+    khoa.parent.mkdir(exist_ok=True)
+    khoa.write_text(str(os.getpid()))
+    try:
+        from btcf import pipeline
+        from btcf.config import load_config
+        from btcf.db import DB
+        cfg = load_config()
+        db = DB(cfg.db_path)
+        now = datetime.datetime.now()
+        t0 = time.time()
+        log.info('=== Cap nhat theo lich %s', now.strftime('%d/%m/%Y %H:%M'))
+        pipeline.hourly_job(cfg, db)
+        if now.hour == int(cfg.daily_report_time.split(':')[0]):
+            pipeline.daily_job(cfg, db)
+        if now.weekday() == 6 and now.hour == 3:
+            pipeline.weekly_job(cfg, db)
+        log.info('=== Xong (%.0f giay)', time.time() - t0)
+        return 0
+    except Exception:
+        log.exception('LOI cap nhat theo lich')
+        return 1
+    finally:
+        try:
+            khoa.unlink()
+        except OSError:
+            pass
+
+
+if __name__ == '__main__':
+    sys.exit(main())
