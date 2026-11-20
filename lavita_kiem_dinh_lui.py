@@ -238,7 +238,10 @@ def tong_hop(ds_csv: list[Path], cau_hinh: dict) -> dict:
     kq = {}
     du_lieu_den = 0
     for p in ds_csv:
-        d = pd.read_csv(p)
+        try:
+            d = pd.read_csv(p)
+        except pd.errors.EmptyDataError:                    # 20/11: coin lich su ngan (vd HYPE) -> 0 du bao -> CSV rong
+            continue
         if d.empty:
             continue
         for (s, hz), g in d.groupby(['symbol', 'khung']):
@@ -280,6 +283,9 @@ def chay(cfg, db, coins, khungs, ngay, ngay_hl, ra: Path) -> dict:
         for hz in khungs:
             dong += kiem_dinh_khung(feat, hz, cfg, tu, ngay_hl, s)
         p = ra / ('kiem_dinh_lui_%s.csv' % s)
+        if not dong:
+            log.warning('%s: khong co du bao nao (lich su qua ngan cho kiem dinh lui) - bo qua', s)
+            continue
         pd.DataFrame(dong).to_csv(p, index=False)
         csv.append(p)
         log.info('%s xong: %d du bao (%.0f giay)', s, len(dong), time.time() - t0)
