@@ -1,4 +1,9 @@
-"""Trạng thái xu hướng 4 khung và các mốc đổi chiều.
+"""Trạng thái xu hướng theo khung và các mốc đổi chiều.
+
+Hai bộ khung:
+  TFS    (cũ, 4 khung theo tầm nhìn: "Ngày" = nến 4h, "Tuần" = nến ngày, "Tháng" = nến tuần) — notify, trendstudy, rs dùng.
+  FRAMES (P1, 20/11/2026, 6 khung theo nến: 1h, 4h, 8h, 1 ngày, 1 tuần, 1 tháng — khung X = nến X, MA 50 nến
+          (tháng: MA 12), trùng tên khung dự báo HORIZONS để ghép với vùng giá).
 
 Mỗi khung dùng nến riêng (chỉ nến ĐÃ ĐÓNG) và chấm 3 tiêu chí, mỗi tiêu chí −1 / 0 / +1:
   1. Cấu trúc: hai đỉnh và hai đáy gần nhất (đã xác nhận) — đỉnh cao dần + đáy cao dần = +1,
@@ -37,8 +42,25 @@ TFS = [
     TF("1m", "Tháng", "W-MON", 168, 50, 2, 8),     # MA 50 tuần; đánh giá 8 tuần
 ]
 TF_BY_KEY = {t.key: t for t in TFS}
+# 6 khung theo nến (P1): khung X dùng nến X; 1 nến sau = đúng tầm dự báo X; eval_bars = tầm dài hơn để kiểm chứng
+FRAMES = [
+    TF("1h", "1 giờ", "1h", 1, 50, 5, 24),         # đánh giá thêm 24 giờ
+    TF("4h", "4 giờ", "4h", 4, 50, 4, 6),          # 1 ngày
+    TF("8h", "8 giờ", "8h", 8, 50, 3, 9),          # 3 ngày
+    TF("1d", "1 ngày", "1D", 24, 50, 3, 7),        # 1 tuần
+    TF("1w", "1 tuần", "W-MON", 168, 50, 2, 4),    # 4 tuần
+    TF("1m", "1 tháng", "MS", 720, 12, 2, 3),      # 3 tháng (nến tháng dương lịch, bar_h chỉ là xấp xỉ)
+]
+FRAME_BY_KEY = {t.key: t for t in FRAMES}
 STATE_VN = {1: "TĂNG", 0: "ĐI NGANG", -1: "GIẢM"}
 ARROW = {1: "▲", 0: "◆", -1: "▼"}
+
+
+def bar_end(idx: pd.DatetimeIndex, tf: TF) -> pd.DatetimeIndex:
+    """Giờ đóng nến (nến tháng dài theo lịch)."""
+    if tf.rule == "MS":
+        return idx + pd.offsets.MonthBegin(1)
+    return idx + pd.Timedelta(hours=tf.bar_h)
 
 
 def bars(kl: pd.DataFrame, tf: TF) -> pd.DataFrame:
@@ -47,13 +69,14 @@ def bars(kl: pd.DataFrame, tf: TF) -> pd.DataFrame:
         b = kl[["open", "high", "low", "close", "volume"]].copy()
     else:
         kw = dict(label="left", closed="left")
-        r = kl.resample(tf.rule, **kw) if tf.rule != "4h" else kl.resample("4h", origin="epoch", **kw)
-        b = r.agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"})
-        cnt = kl["close"].resample(tf.rule, **kw).count() if tf.rule != "4h" else \
-            kl["close"].resample("4h", origin="epoch", **kw).count()
-        b = b[cnt >= tf.bar_h * 0.9]
+        if tf.rule in ("4h", "8h"):
+            kw["origin"] = "epoch"                          # nến 4h/8h mốc 00:00 UTC
+        b = kl.resample(tf.rule, **kw).agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"})
+        cnt = kl["close"].resample(tf.rule, **kw).count()
+        need = (b.index.days_in_month * 24 * 0.9) if tf.rule == "MS" else tf.bar_h * 0.9
+        b = b[cnt >= need]
     b = b.dropna()
-    end = b.index + pd.Timedelta(hours=tf.bar_h)            # giờ đóng nến
+    end = bar_end(b.index, tf)                              # giờ đóng nến
     last_hour = kl.index[-1] + pd.Timedelta(hours=1)
     b = b[end <= last_hour]
     b.index.name = "open_time"
@@ -91,7 +114,7 @@ def analyze(kl: pd.DataFrame, tf: TF) -> pd.DataFrame:
     ma_slope = ma - np.r_[np.full(slope_n, np.nan), ma[:-slope_n]]
     lr = np.r_[np.nan, np.diff(np.log(c))]
     look = max(2, tf.ma // 2)
-    sig = pd.Series(lr).rolling(tf.ma, min_periods=20).std().values
+    sig = pd.Series(lr).rolling(tf.ma, min_periods=min(20, tf.ma)).std().values
     mom_ret = np.log(c / np.r_[np.full(look, np.nan), c[:-look]])
     rsi = _rsi(c)
     ext = np.log(c / ma)
@@ -135,6 +158,7 @@ def analyze(kl: pd.DataFrame, tf: TF) -> pd.DataFrame:
             elif c[j] < ma[j] and ma_slope[j] < 0:
                 s_ma = -1
         s_mom = 0
+        dz = np.nan
         if np.isfinite(mom_ret[j]) and np.isfinite(sig[j]):
             dz = 0.25 * sig[j] * math.sqrt(look)
             s_mom = 1 if mom_ret[j] > dz else -1 if mom_ret[j] < -dz else 0
@@ -154,20 +178,31 @@ def analyze(kl: pd.DataFrame, tf: TF) -> pd.DataFrame:
             "break": brk, "div": div, "overext": over,
             "swing_hi": h[last_h[-1]] if last_h else np.nan,
             "swing_lo": l[last_l[-1]] if last_l else np.nan,
-            "rsi": rsi[j],
+            "rsi": rsi[j], "mom": mom_ret[j], "mom_dz": dz,
         })
-    out = pd.DataFrame(rows, index=b.index + pd.Timedelta(hours=tf.bar_h))   # mốc = giờ đóng nến
+    out = pd.DataFrame(rows, index=bar_end(b.index, tf))   # mốc = giờ đóng nến
     out.index.name = "close_time"
     out.attrs["pivots_hi"] = b.index[ph] if len(ph) else []
     out.attrs["pivots_lo"] = b.index[pl] if len(pl) else []
     return out
 
 
-def current(kl: pd.DataFrame) -> dict:
-    """Trạng thái mới nhất của 4 khung + mốc gãy và cảnh báo."""
+# số nến khung cần giữ khi chỉ tính trạng thái hiện tại (đủ cho MA, độ lệch chuẩn, đỉnh đáy gần nhất)
+TAIL_BARS = 1500
+
+
+def tail_for(kl: pd.DataFrame, tf: TF, bars_: int = TAIL_BARS) -> pd.DataFrame:
+    """Cắt bớt lịch sử nến 1h cho nhanh (chỉ cắt phần quá xa, không đụng nến gần)."""
+    hours = bars_ * (tf.bar_h if tf.rule != "MS" else 744)
+    return kl.iloc[-hours:] if len(kl) > hours else kl
+
+
+def current(kl: pd.DataFrame, tfs=None, fast: bool = False) -> dict:
+    """Trạng thái mới nhất của các khung (mặc định 4 khung cũ TFS) + mốc gãy và cảnh báo.
+    fast=True: chỉ tính trên TAIL_BARS nến gần nhất mỗi khung (dùng cho bảng top 50 mỗi giờ)."""
     res = {}
-    for tf in TFS:
-        a = analyze(kl, tf)
+    for tf in (tfs or TFS):
+        a = analyze(tail_for(kl, tf) if fast else kl, tf)
         if a.empty:
             continue
         r = a.iloc[-1]
@@ -178,6 +213,7 @@ def current(kl: pd.DataFrame) -> dict:
             "swing_hi": float(r.swing_hi), "swing_lo": float(r.swing_lo), "break": int(r["break"]),
             "div": int(r["div"]), "overext": int(r.overext), "time": a.index[-1],
             "parts": (int(r.s_struct), int(r.s_ma), int(r.s_mom)),
+            "mom": float(r.mom) if np.isfinite(r.mom) else None, "mom_dz": float(r.mom_dz) if np.isfinite(r.mom_dz) else None,
             "prev_state": int(a.state.iloc[-2]) if len(a) > 1 else st,
         }
     return res

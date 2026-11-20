@@ -15,6 +15,7 @@ import glob, importlib.util, os, re, subprocess, sys, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import coin_chi_tiet as CT   # noqa: E402  chi tiet coin, nen, dien giai, canh bao tu dat
+import xu_huong as XH        # noqa: E402  P1: xu huong 6 khung + vung gia + ma tran top 50
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # goc du an BTC_FORECAST
 GOC_MA = GOC
@@ -618,7 +619,7 @@ HTML = r'''<section class="page" id="p-coin">
    <div id="cnTD" class="sm" style="margin-bottom:8px"></div>
    <div id="cnTQ" class="sm"><span class="mu">…</span></div>
    <div id="cnDGN" class="sm" style="margin-top:8px;border-top:1px solid var(--bd);padding-top:6px"></div></div>
-''' + CT.HTML_CHI_TIET + r'''
+''' + XH.HTML + CT.HTML_CHI_TIET + r'''
   <div class="cn-ct" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px">
    <div class="card"><h2>1 · Trạng thái</h2><div id="cnTT" class="sm mu">…</div>
     <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><button class="btn sm" data-cn="cai_dat">Cài đặt / cập nhật thư viện</button><button class="btn sm" data-cn="tu_kiem">Tự kiểm tra</button></div>
@@ -925,16 +926,17 @@ $('#cnSKMoi').onclick=cnSK;
 $('#cnSK').addEventListener('click',e=>{const b=e.target.closest('[data-skc]');if(!b)return;cnSKC=b.dataset.skc;$('#cnSK').innerHTML=cnVeSK()});
 $('#cnDT').addEventListener('click',e=>{const b=e.target.closest('[data-dtk]');if(!b)return;cnDTK=b.dataset.dtk;$('#cnDT').innerHTML=cnVeDT()});
 $('#cnDB').addEventListener('click',e=>{const b=e.target.closest('[data-coin]'),k=e.target.closest('[data-khoang]');if(b)cnCoin=b.dataset.coin;else if(k)cnKhoang=k.dataset.khoang;else return;$('#cnQuatO').innerHTML=cnQuat()});
-''' + CT.JS
+''' + CT.JS + XH.JS
 
+XH.gan(GOC, _watchlist, _bat_dau, _py, _can_venv)   # P1
 TRANG = dict(
-    ma='coin', ten='Dự báo coin', icon=ICON, truoc='cai-dat', html=HTML, js=JS, khi_mo='cnTai();cnTheoDoiTai();cnDuBao();cnBtcHoi();cnDoTrung();cnLichTai();cnSK();cnCBTai();cnDG5Bat()',
-    get=dict(tom_tat=tom_tat, bao_cao=bao_cao, du_bao=du_bao, btc_hoi=btc_hoi, do_trung=do_trung, lich_xem=lich_xem, ds_coin=ds_coin, suc_khoe=suc_khoe, nen=nen, canh_bao_ds=canh_bao_ds),
+    ma='coin', ten='Dự báo coin', icon=ICON, truoc='cai-dat', html=HTML, js=JS, khi_mo='cnTai();cnTheoDoiTai();cnDuBao();cnBtcHoi();cnDoTrung();cnLichTai();cnSK();cnCBTai();cnDG5Bat();' + XH.KHI_MO,
+    get=dict(tom_tat=tom_tat, bao_cao=bao_cao, du_bao=du_bao, btc_hoi=btc_hoi, do_trung=do_trung, lich_xem=lich_xem, ds_coin=ds_coin, suc_khoe=suc_khoe, nen=nen, canh_bao_ds=canh_bao_ds, **XH.GET),
     post=dict(cai_dat=cai_dat, tu_kiem=tu_kiem, chay=chay, dung=dung, lich_bat=lich_bat, lich_tat=lich_tat, lich_chay_ngay=lich_chay_ngay,
               theo_doi=theo_doi, kiem_dinh_lui=kiem_dinh_lui, canh_bao_luu=canh_bao_luu, canh_bao_bao=canh_bao_bao,
-              tg_luu=tg_luu, tg_xoa=tg_xoa, tg_thu=tg_thu),
+              tg_luu=tg_luu, tg_xoa=tg_xoa, tg_thu=tg_thu, **XH.POST),
     quyen=dict(cai_dat=('SO_HOA', 'GHI'), tu_kiem=('SO_HOA', 'GHI'), chay=('SO_HOA', 'GHI'), dung=('SO_HOA', 'GHI'),
                lich_bat=('SO_HOA', 'GHI'), lich_tat=('SO_HOA', 'GHI'), lich_chay_ngay=('SO_HOA', 'GHI'), theo_doi=('SO_HOA', 'GHI'),
                kiem_dinh_lui=('SO_HOA', 'GHI'), canh_bao_luu=('SO_HOA', 'GHI'), canh_bao_bao=('SO_HOA', 'GHI'),
-               tg_luu=('SO_HOA', 'GHI'), tg_xoa=('SO_HOA', 'GHI'), tg_thu=('SO_HOA', 'GHI')),
+               tg_luu=('SO_HOA', 'GHI'), tg_xoa=('SO_HOA', 'GHI'), tg_thu=('SO_HOA', 'GHI'), **XH.QUYEN),
 )
