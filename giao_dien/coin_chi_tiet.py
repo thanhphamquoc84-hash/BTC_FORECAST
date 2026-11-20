@@ -94,7 +94,7 @@ def nen(goc, q):
             ten, hang = u.get('name') or ten, u.get('rank')
     except (OSError, ValueError):
         pass
-    thu_tu = {'1h': 0, '1d': 1, '1w': 2, '1m': 3}
+    thu_tu = {'1h': 0, '4h': 1, '8h': 2, '1d': 3, '1w': 4, '1m': 5}
     return dict(co=True, symbol=sym, ten=ten, hang=hang, khung=khung, gio=gio, nen=gop_nen([tuple(x) for x in rows], gio),
                 du_bao=sorted(db, key=lambda x: thu_tu.get(x['horizon'], 9)), rs=_rs(goc, sym))
 
@@ -112,6 +112,10 @@ HTML_CHI_TIET = r'''
    <div class="hint sm">Nến từ dữ liệu đã tải (mỗi giờ) + nến cuối cập nhật trực tiếp. Quạt màu: vùng 70% (đậm) / 90% (nhạt) từ lúc lập dự báo đến lúc đến hạn, nét đứt = trung vị.
     Lăn chuột trên biểu đồ để phóng to / thu nhỏ, kéo để xem lại quá khứ, rê chuột để xem giá. Diễn giải tính lại mỗi 5 phút theo giá trực tiếp. Tham khảo, không phải khuyến nghị đầu tư.</div></div>'''
 
+HTML_Y_NGHIA = r'''
+  <div class="card cn-ct" style="margin-top:16px"><h2>Ý nghĩa các chỉ số<span class="sp"></span><span class="mu sm" style="font-weight:normal">rê chuột lên tiêu đề cột có gạch chấm để xem nhanh</span></h2>
+   <div id="cnYN" class="sm"></div></div>'''
+
 HTML_CANH_BAO = r'''
   <div class="card cn-ct" style="margin-top:16px"><h2>8 · Cảnh báo của anh<span class="sp"></span><label class="sm" style="font-weight:normal;cursor:pointer;margin-right:8px"><input type="checkbox" id="cnCBAm"> Âm thanh</label>
     <button class="btn sm" id="cnCBQuyen">Cho phép thông báo Windows</button></h2>
@@ -119,7 +123,7 @@ HTML_CANH_BAO = r'''
     <input id="cnCBCoin" list="cnCBDS" placeholder="Coin (vd BTC)" style="width:110px"><datalist id="cnCBDS"></datalist>
     <select id="cnCBLoai"></select>
     <input id="cnCBNg" placeholder="Ngưỡng" style="width:110px">
-    <select id="cnCBKhung" style="display:none"><option value="1h">1 giờ</option><option value="1d" selected>1 ngày</option><option value="1w">1 tuần</option><option value="1m">1 tháng</option></select>
+    <select id="cnCBKhung" style="display:none"><option value="1h">1 giờ</option><option value="4h">4 giờ</option><option value="8h">8 giờ</option><option value="1d" selected>1 ngày</option><option value="1w">1 tuần</option><option value="1m">1 tháng</option></select>
     <select id="cnCBVung" style="display:none"><option value="70">vùng 70%</option><option value="90" selected>vùng 90%</option></select>
     <span class="mu">nhắc lại sau</span><input id="cnCBNL" value="60" style="width:56px"><span class="mu">phút</span>
     <label style="cursor:pointer"><input type="checkbox" id="cnCBTG"> Telegram</label>
@@ -131,9 +135,9 @@ HTML_CANH_BAO = r'''
 JS = r'''
 // ================= CHI TIET COIN + NEN + DIEN GIAI + CANH BAO (lavita/giao_dien/coin_chi_tiet.py) =================
 let cnCT={sym:null,khung:'1h',dl:null,n:0,lech:0,an:{}},cnCTws=null,cnCTwsKey='',cnCTve=null,cnDGLuc=0,cnDG5=null;
-const cnKhGio={'1h':1,'1d':24,'1w':168,'1m':720},cnTenKh={'1h':'1 giờ','1d':'1 ngày','1w':'1 tuần','1m':'1 tháng'};
-const cnKhNen={'1h':['1h','1d'],'4h':['1d','1w'],'1d':['1w','1m']};
-const cnMauKh={'1h':'var(--in)','1d':'var(--ok)','1w':'var(--wa)','1m':'#a855f7'};
+const cnKhGio={'1h':1,'4h':4,'8h':8,'1d':24,'1w':168,'1m':720},cnTenKh={'1h':'1 giờ','4h':'4 giờ','8h':'8 giờ','1d':'1 ngày','1w':'1 tuần','1m':'1 tháng'};
+const cnKhNen={'1h':['1h','4h','1d'],'4h':['8h','1d','1w'],'1d':['1w','1m']};
+const cnMauKh={'1h':'var(--in)','4h':'#0891b2','8h':'#db2777','1d':'var(--ok)','1w':'var(--wa)','1m':'#a855f7'};
 const cnPct=(a,b)=>b?((a/b-1)*100):null,cnSo=(x,d=1)=>x==null?'–':(x>0?'+':'')+x.toFixed(d).replace('.',',')+'%';
 function cnDSCoin(){const d=cnDL;if(!d)return ['BTCUSDT'];return [...new Set([...d.watch.map(w=>w.symbol),...d.top.map(t=>t.symbol)])]}
 function cnCTChon(s,cuon){if(!s)return;cnCT.sym=s;cnCT.n=0;cnCT.lech=0;const e=$('#cnCTSel');if(e)e.value=s;cnCTTai();if(cuon){const t=$('#cnCTThe');if(t)t.scrollIntoView({behavior:'smooth'})}}
@@ -213,12 +217,39 @@ function cnDienGiai(sym,ngan){const d=cnDL,w=d&&d.watch.find(x=>x.symbol==sym),t
  return h+'</ul><div class="mu" style="margin-top:4px">Phân vị: 50% = đúng trung vị dự báo; dưới 15% / trên 85% = ra ngoài vùng 70%; dưới 5% / trên 95% = ra ngoài vùng 90%. Vùng dự báo tính cho giá lúc đến hạn, nên khi còn xa hạn, giá dao động trong vùng là bình thường. Tham khảo, không phải khuyến nghị đầu tư.</div></div>'}
 function cnDienGiaiVe(chiCT){cnDGLuc=Date.now();const e=$('#cnCTDG');if(e&&cnCT.sym)e.innerHTML=cnDienGiai(cnCT.sym,false);
  if(chiCT)return;const n=$('#cnDGN');if(n&&cnDL)n.innerHTML='<div class="mu" style="margin-bottom:2px">Diễn giải nhanh (vùng 1 ngày, '+new Date().toLocaleTimeString('vi-VN')+', tự tính lại mỗi 5 phút – bấm tên coin để xem chi tiết):</div>'+cnDL.watch.map(w=>cnDienGiai(w.symbol,true)).join('')}
+function cnDoDung(sym,h){const o=cnSKD&&cnSKD.o&&cnSKD.o[sym]&&cnSKD.o[sym][h];const r={mau:o?o.mau:'xam'};
+ if(o&&o.kd&&o.kd.chon&&o.kd.chon.n){const c=o.kd.chon;Object.assign(r,{h70:c.hit70,h90:c.hit90,n:c.n,nguon:'coin'})}
+ else if(cnSKD&&cnSKD.o){let n=0,a=0,b=0;Object.values(cnSKD.o).forEach(x=>{const c=x[h]&&x[h].kd&&x[h].kd.chon;if(c&&c.n){n+=c.n;a+=c.hit70*c.n;b+=c.hit90*c.n}});if(n)Object.assign(r,{h70:a/n,h90:b/n,n,nguon:'tb'})}
+ if(o&&o.tt&&o.tt.n30)Object.assign(r,{t70:o.tt.hit70_30,t90:o.tt.hit90_30,n30:o.tt.n30});return r}
+function cnKetLuan(r){if(r.h70==null)return '<span class="mu">chưa đo được – chưa có kiểm định lùi cho khung này</span>';
+ const l70=Math.abs(r.h70-.7),l90=Math.abs(r.h90-.9);
+ if(l70<=.05&&l90<=.04)return '<b style="color:var(--ok)">con số 70% / 90% đáng tin</b>';
+ if(r.h90<.86||r.h70<.64)return '<b style="color:var(--wa)">vùng hơi hẹp</b> – khả năng thật thấp hơn con số ghi, nên tự nới rộng thêm';
+ if(r.h90>.94||r.h70>.76)return '<b style="color:var(--wa)">vùng hơi rộng</b> – khả năng thật cao hơn con số ghi';return '<b style="color:var(--wa)">lệch vừa</b> – dùng thận trọng'}
 function cnCTBangVe(){const d=cnCT.dl,e=$('#cnCTBang');if(!d||!e)return;const L=cnLive[d.symbol],g=L?L.c:(d.nen.length?d.nen[d.nen.length-1][4]:null),p24=L&&L.o?cnPct(L.c,L.o):null;
  $('#cnCTLive').innerHTML=`<b>${esc(d.ten)}</b>${d.hang?' #'+d.hang:''} · <b>${cnG(g)}</b> <span style="color:${p24>0?'var(--ok)':p24<0?'var(--er)':'inherit'}">${cnSo(p24)}</span>${L?' <span style="color:var(--ok)">●</span>':''}`;
- const w=cnDL&&cnDL.watch.find(x=>x.symbol==d.symbol),m=w?Object.fromEntries(w.khung.map(k=>[k.hz,k])):{};
- e.innerHTML=d.du_bao.length?'<table><thead><tr><th>Khung</th><th>Đến hạn</th><th>Vùng 70%</th><th>Vùng 90%</th><th>Giá hiện tại ở</th><th>Hướng</th><th>Độ tin</th></tr></thead><tbody>'+d.du_bao.map(f=>{const p=cnPhanVi(g,f),tin=cnDoTin(d.symbol,f.horizon),k=m[f.horizon]||{};
-  return `<tr><td class="nowrap"><span style="color:${cnMauKh[f.horizon]}">■</span> ${cnTenKh[f.horizon]}</td><td class="nowrap mu">${new Date(f.target_ts).toLocaleString('vi-VN')}</td><td class="nowrap">${cnG(f.q15)} – ${cnG(f.q85)}</td><td class="nowrap mu">${cnG(f.q05)} – ${cnG(f.q95)}</td>`+
-   `<td>${p==null?'–':'phân vị '+Math.round(p*100)+'%'} <span class="mu">(${cnYNghiaVT(p).replace(/<[^>]+>/g,'').split(' – ')[0]})</span></td><td>${k.hien_xs?'tăng '+cnP(k.p_up):'<span class="mu">không đoán</span>'}</td><td class="nowrap"><span style="color:${CN_MAU[tin.mau]}">●</span> ${({xanh:'tốt',vang:'vừa',do:'kém',xam:'chưa rõ'})[tin.mau]}</td></tr>`}).join('')+'</tbody></table>':'<span class="mu">Coin này chưa có dự báo.</span>'}
+ if(!d.du_bao.length){e.innerHTML='<span class="mu">Coin này chưa có dự báo.</span>';return}
+ const w=cnDL&&cnDL.watch.find(x=>x.symbol==d.symbol),m=w?Object.fromEntries(w.khung.map(k=>[k.hz,k])):{},ten=esc(d.ten||d.symbol.replace(/USDT$/,'')),bay=Date.now();
+ let h=`<div style="font-weight:600;margin:4px 0 2px">Dự báo giá ${ten} theo khung thời gian <span class="mu" style="font-weight:normal">– lập lúc ${new Date(d.du_bao[0].created_ts).toLocaleString('vi-VN')}, giá lúc lập ${cnG(d.du_bao[0].price_now)}</span></div>`+
+  '<table><thead><tr><th>Khung</th><th>Đến lúc</th><th>Vùng 70%</th><th>Vùng 90%</th><th>Trung vị</th><th>Độ đúng đã đo 70% / 90%</th><th>Thực tế 30 ngày</th><th>Độ tin</th><th>Giá hiện tại ở</th></tr></thead><tbody>';
+ const cau=[];
+ d.du_bao.forEach(f=>{const p=cnPhanVi(g,f),r=cnDoDung(d.symbol,f.horizon),b70=(f.q85-f.q15)/2/f.price_now,b90=(f.q95-f.q05)/2/f.price_now,qua=f.target_ts<bay;
+  h+=`<tr><td class="nowrap"><span style="color:${cnMauKh[f.horizon]}">■</span> <b>${cnTenKh[f.horizon]}</b></td><td class="nowrap mu">${new Date(f.target_ts).toLocaleString('vi-VN')}${qua?' <span style="color:var(--wa)">(đã qua)</span>':''}</td>`+
+   `<td class="nowrap"><b>${cnG(f.q15)} – ${cnG(f.q85)}</b> <span class="mu">±${cnP(b70)}</span></td><td class="nowrap">${cnG(f.q05)} – ${cnG(f.q95)} <span class="mu">±${cnP(b90)}</span></td><td class="nowrap">${cnG(f.q50)} <span class="mu">${cnSo(cnPct(f.q50,f.price_now),2)}</span></td>`+
+   `<td class="nowrap">${r.h70==null?'<span class="mu">chưa đo</span>':`<b>${cnP(r.h70)}</b> / <b>${cnP(r.h90)}</b> <span class="mu">(${r.n.toLocaleString('vi-VN')} lần${r.nguon=='tb'?', TB các coin':''})</span>`}</td>`+
+   `<td class="nowrap">${r.n30?`${cnP(r.t70)} / ${cnP(r.t90)} <span class="mu">(${r.n30})</span>`:'<span class="mu">–</span>'}</td>`+
+   `<td class="nowrap"><span style="color:${CN_MAU[r.mau]}">●</span> ${({xanh:'tốt',vang:'vừa',do:'kém',xam:'chưa rõ'})[r.mau]}</td>`+
+   `<td>${p==null?'–':'phân vị '+Math.round(p*100)+'%'} <span class="mu">(${cnYNghiaVT(p).replace(/<[^>]+>/g,'').split(' – ')[0]})</span></td></tr>`;
+  cau.push(`<li><b>Trong ${cnTenKh[f.horizon]} tới</b> (đến ${new Date(f.target_ts).toLocaleString('vi-VN')}${qua?', <span style="color:var(--wa)">đã qua – chờ lần dự báo mới</span>':''}): `+
+   `giá ${ten} lúc đó có <b>70% khả năng</b> nằm trong <b>${cnG(f.q15)} – ${cnG(f.q85)}</b> (±${cnP(b70)} quanh giá lúc lập) và <b>90% khả năng</b> nằm trong <b>${cnG(f.q05)} – ${cnG(f.q95)}</b> (±${cnP(b90)}). `+
+   (r.h70==null?'<span class="mu">Chưa đo được độ đúng của khung này (chưa kiểm định lùi).</span>':
+    `<br>&nbsp;&nbsp;→ <b>Độ đúng đã đo</b>: chạy thử lùi ${r.nguon=='tb'?'trên các coin đã kiểm chứng (coin này chưa kiểm chứng riêng)':'1 năm qua'} ${r.n.toLocaleString('vi-VN')} lần, giá thật rơi vào vùng 70% <b>${cnP(r.h70)}</b> số lần, vào vùng 90% <b>${cnP(r.h90)}</b> số lần`+
+    (r.n30?`; 30 ngày gần nhất (${r.n30} lần đã đến hạn): ${cnP(r.t70)} / ${cnP(r.t90)}`:'')+` → ${cnKetLuan(r)}.`)+
+   (m[f.horizon]&&m[f.horizon].hien_xs?` Xác suất tăng ${cnP(m[f.horizon].p_up)} (đã kiểm định đạt).`:` <span class="mu">Hướng tăng/giảm: mô hình không đoán được – chỉ dùng vùng giá.</span>`)+'</li>')});
+ h+='</tbody></table><div style="margin-top:8px"><b>Nói gọn</b><ul style="margin:4px 0 0 18px;padding:0">'+cau.join('')+'</ul></div>'+
+  '<div class="hint sm">Vùng dự báo là cho <b>giá tại thời điểm đến hạn</b> (giá đóng nến 1 giờ lúc đó), không phải giá cao nhất / thấp nhất trong suốt khoảng thời gian: giữa chừng giá có thể chạm ra ngoài vùng rồi quay lại. '+
+  '"Độ đúng đã đo" = tỷ lệ số lần giá thật rơi vào vùng khi chạy thử mô hình trên dữ liệu quá khứ, mỗi lần chỉ dùng dữ liệu có trước thời điểm đó (kiểm định lùi). Gần 70% / 90% là mô hình nói đúng mức tự tin của nó. Tham khảo, không phải khuyến nghị đầu tư.</div>';
+ e.innerHTML=h}
 // ---- tai lai moi 5 phut ----
 function cnDG5Bat(){if(cnDG5)return;cnDG5=setInterval(async()=>{if(trang!=CNM){clearInterval(cnDG5);cnDG5=null;return}try{await cnDuBao();await cnSK();await cnCTTai()}catch(e){}cnDienGiaiVe()},300000)}
 $('#cnCTSel').onchange=e=>cnCTChon(e.target.value);
@@ -258,4 +289,52 @@ async function cnCBKiem(){if(trang!=CNM||!cnCBD)return;const bay=Date.now();let 
    toast('⚠ '+nd);cnBip();try{if('Notification' in window&&Notification.permission=='granted')new Notification('LAVITA – cảnh báo coin',{body:nd,tag:'cn'+r.id})}catch(e){}}catch(e){}}
  if(co)try{cnCBD=Object.assign(cnCBD,await api('/api/mr/'+CNM+'?lenh=canh_bao_ds'));cnCBVe()}catch(e){}}
 setInterval(()=>{if(trang==CNM)cnCBKiem()},15000);
+// ================= Y NGHIA CAC CHI SO (the rieng + chu thich khi re chuot len tieu de cot) =================
+const CN_YN=[
+ ['Khung','Khoảng thời gian dự báo tính từ lúc lập dự báo: 1 giờ, 4 giờ, 8 giờ, 1 ngày, 1 tuần, 1 tháng.'],
+ ['Đến lúc','Thời điểm đến hạn của dự báo = lúc lập + độ dài khung. Vùng giá là dự báo cho giá tại đúng thời điểm này.'],
+ ['Đến hạn','Thời điểm đến hạn của dự báo = lúc lập + độ dài khung.'],
+ ['Vùng 70%','Khoảng giá mà mô hình cho rằng có 70% khả năng giá lúc đến hạn nằm trong (từ phân vị 15% đến 85%). Cứ 10 lần thì khoảng 3 lần giá ra ngoài vùng này là bình thường.'],
+ ['Vùng 90%','Khoảng giá rộng hơn, 90% khả năng giá lúc đến hạn nằm trong (phân vị 5% đến 95%). Ra ngoài vùng 90% là hiếm (~1/10 lần) – thường do tin bất ngờ.'],
+ ['±%','Nửa độ rộng vùng tính theo % giá lúc lập: ±2% nghĩa là vùng trải từ khoảng −2% đến +2% quanh giá lúc lập.'],
+ ['Nửa rộng vùng 70/90','Nửa độ rộng vùng 70% và 90% theo % giá – càng lớn thì coin càng biến động mạnh.'],
+ ['±1 ngày','Nửa độ rộng vùng 70% của khung 1 ngày theo % giá – mức dao động thường gặp trong 1 ngày.'],
+ ['±1 tuần','Nửa độ rộng vùng 70% của khung 1 tuần theo % giá – mức dao động thường gặp trong 1 tuần.'],
+ ['Trung vị','Mức giá ở giữa phân phối dự báo: 50% khả năng giá lúc đến hạn cao hơn, 50% thấp hơn. Không phải "giá mục tiêu".'],
+ ['Độ đúng đã đo 70% / 90%','Kiểm định lùi: chạy thử mô hình trên ~1 năm dữ liệu quá khứ (mỗi lần chỉ dùng dữ liệu có trước thời điểm đó), đếm tỷ lệ số lần giá thật rơi vào vùng 70% / 90%. Gần 70% / 90% = mô hình nói đúng mức tự tin; thấp hơn = vùng hẹp quá. "TB các coin" = coin này chưa kiểm định riêng, lấy trung bình các coin đã kiểm định.'],
+ ['Thực tế 30 ngày','Trong 30 ngày gần nhất, các dự báo thật đã đến hạn: tỷ lệ giá thật nằm trong vùng 70% / 90% (số trong ngoặc = số lần đã chấm). Dùng để phát hiện mô hình bắt đầu sai.'],
+ ['Độ tin','Gộp kiểm định lùi và thực tế 30 ngày: xanh = tốt (trúng gần đúng 70%/90%, không kém mô hình nền), vàng = vừa / ít mẫu, đỏ = kém – nên huấn luyện lại, xám = chưa đủ số liệu.'],
+ ['Giá hiện tại ở','Phân vị của giá hiện tại trong phân phối dự báo: 50% = đúng giữa; dưới 15% / trên 85% = ra ngoài vùng 70%; dưới 5% / trên 95% = ra ngoài vùng 90%.'],
+ ['Phân vị','Vị trí của một mức giá trong phân phối dự báo, từ 0% (thấp nhất) đến 100% (cao nhất). Phân vị 30% = 30% kịch bản của mô hình thấp hơn mức này.'],
+ ['Hướng','Xác suất giá lúc đến hạn cao hơn giá lúc lập. Chỉ hiện khi kiểm định lùi chứng minh mô hình đoán hướng tốt hơn tung đồng xu; "không đoán" = chưa chứng minh được, chỉ dùng vùng giá.'],
+ ['↑1 tuần','Xác suất giá sau 1 tuần cao hơn hiện tại – chỉ hiện ở coin × khung đã đạt kiểm định.'],
+ ['Trúng vùng 70%','Tỷ lệ số dự báo đã đến hạn có giá thật nằm trong vùng 70%. Mục tiêu ~70%.'],
+ ['Trúng vùng 90%','Tỷ lệ số dự báo đã đến hạn có giá thật nằm trong vùng 90%. Mục tiêu ~90%.'],
+ ['Trúng 70%','Tỷ lệ giá thật nằm trong vùng 70% (mục tiêu ~70%).'],
+ ['Trúng 90%','Tỷ lệ giá thật nằm trong vùng 90% (mục tiêu ~90%).'],
+ ['Đoán đúng hướng','Tỷ lệ lần mô hình đoán đúng tăng / giảm. 50% = như tung đồng xu.'],
+ ['Đã chấm','Số dự báo đã đến hạn và đã so với giá thật.'],
+ ['Chờ đến hạn','Số dự báo chưa đến hạn nên chưa chấm được.'],
+ ['Mô hình nền 70/90','Độ trúng của mô hình đơn giản (GARCH, chỉ dựa trên biến động gần đây) dùng làm mốc so sánh. Học máy chỉ được dùng khi tốt hơn mốc này.'],
+ ['Giai đoạn','Trạng thái thị trường 30 ngày trước lúc dự báo: tăng (> +10%), giảm (< −10%), đi ngang – để xem mô hình có kém đi ở giai đoạn nào không.'],
+ ['n','Số lần dự báo được dùng để tính chỉ số – càng nhiều càng tin được.'],
+ ['IS/nền','Interval score của mô hình chia cho của mô hình nền. Interval score phạt vùng rộng và phạt nặng khi giá ra ngoài vùng; < 1 = tốt hơn mô hình nền.'],
+ ['Brier','Sai số bình phương của xác suất tăng (0 = hoàn hảo, 0,25 = tung đồng xu). Phải thấp hơn "tỷ lệ gốc" mới có ích.'],
+ ['ECE','Sai lệch hiệu chuẩn: khi mô hình nói 60% thì thực tế có tăng ~60% số lần không. Dưới 5% là tốt.'],
+ ['Beta','BTC đi 1% thì coin này thường đi bao nhiêu % (beta 1,5 = mạnh gấp rưỡi BTC).'],
+ ['Tương quan','Mức đi cùng chiều với BTC, từ −1 đến 1; gần 1 = gần như đi theo BTC.'],
+ ['Mạnh/BTC','Điểm mạnh / yếu so với BTC (0–100) sau khi trừ ảnh hưởng của BTC (beta), gộp 4 khung. Trên 50 = mạnh hơn phần lớn top 50.'],
+ ['α khi giảm','Phần coin vượt / thua BTC (đã trừ beta) trong các nhịp BTC giảm – dương = chống chịu tốt hơn BTC.'],
+ ['24 giờ','Thay đổi giá trong 24 giờ qua theo giá trực tiếp.'],
+ ['Giá trực tiếp','Giá khớp mới nhất từ luồng giá công khai Binance (cập nhật liên tục khi trang mở).'],
+ ['So với vùng dự báo 1 ngày','Giá trực tiếp đang ở trong / ngoài vùng 70% (viền đậm: ngoài 90%) của dự báo 1 ngày gần nhất.'],
+ ['Giảm (nhịp)','BTC hồi: mức giảm từ đỉnh xuống đáy trong 24 giờ.'],
+ ['Hồi','BTC hồi: phần đã lấy lại so với nhịp giảm. Dấu hiệu sớm / xác nhận = ngưỡng đã kiểm định.'],
+ ['Biên độ','Nửa độ rộng vùng 70% theo % giá – mức dao động thường gặp của khung đó.']];
+function cnYNVe(){const e=$('#cnYN');if(!e||e.dataset.ok)return;e.dataset.ok=1;
+ e.innerHTML='<div style="display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:4px 14px">'+CN_YN.map(([k,v])=>`<b>${esc(k)}</b><span>${esc(v)}</span>`).join('')+'</div>'+
+  '<div class="hint sm">Mọi vùng giá là phân phối xác suất do mô hình tính, đã kiểm chứng trên dữ liệu quá khứ; quá khứ không bảo đảm tương lai. Tham khảo, không phải khuyến nghị đầu tư.</div>'}
+const cnYNMap=Object.fromEntries(CN_YN);
+function cnYNGan(){$$('#p-coin th').forEach(t=>{if(t.dataset.yn)return;const k=t.textContent.trim(),v=cnYNMap[k];t.dataset.yn=1;if(v){t.title=v;t.style.textDecoration='underline dotted';t.style.cursor='help'}})}
+cnYNVe();new MutationObserver(()=>cnYNGan()).observe($('#p-coin'),{childList:true,subtree:true});cnYNGan();
 '''

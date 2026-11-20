@@ -88,8 +88,8 @@ def tom_tat(q=None):
                           dung=_V['dung'], log=os.path.basename(_V['log']), dong=_duoi(_V['log']) if _V['log'] else []))
 
 
-KHUNG = ['1h', '1d', '1w', '1m']
-TEN_KHUNG = {'1h': '1 giờ', '1d': '1 ngày', '1w': '1 tuần', '1m': '1 tháng'}
+KHUNG = ['1h', '4h', '8h', '1d', '1w', '1m']
+TEN_KHUNG = {'1h': '1 giờ', '4h': '4 giờ', '8h': '8 giờ', '1d': '1 ngày', '1w': '1 tuần', '1m': '1 tháng'}
 
 
 def _watchlist():
@@ -660,7 +660,7 @@ HTML = r'''<section class="page" id="p-coin">
    <div class="hint sm">Kiểm định lùi: giả lập chạy dự báo hằng ngày ~1 năm qua, mỗi lần chỉ dùng dữ liệu có trước thời điểm đó (huấn luyện lại mỗi 30 ngày), rồi chấm bằng giá thật.
     <b style="color:var(--ok)">Xanh</b> = trúng gần đúng 70% / 90% và không kém mô hình nền; <b style="color:var(--wa)">vàng</b> = lệch vừa; <b style="color:var(--er)">đỏ</b> = lệch nhiều hoặc độ trúng 30 ngày thực tế tụt → nên huấn luyện lại.
     Khung tuần / tháng có ít mẫu độc lập nên sai số lớn. Ô "Chỉ coin" ở thẻ 2 dùng chung. Tham khảo, không phải khuyến nghị đầu tư.</div></div>
-''' + CT.HTML_CANH_BAO + r'''
+''' + CT.HTML_CANH_BAO + CT.HTML_Y_NGHIA + r'''
   <div class="card" style="margin-top:16px"><h2><span id="cnVTen">Việc đang chạy</span><span class="sp"></span><span id="cnVPill"></span><button class="btn sm" id="cnDung" style="margin-left:8px">Dừng</button></h2>
    <div class="console" id="cnLog" style="max-height:320px"><span class="t">Nhật ký sẽ hiện ở đây.</span></div></div>
  </div>
