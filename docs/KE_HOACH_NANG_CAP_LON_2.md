@@ -47,3 +47,13 @@ hướng tăng giảm chưa đoán được. Hướng 3 (tăng tỷ lệ IV Deri
 - Đề xuất: Q1 trước (Q2, Q3 dùng lại phần diễn giải) → Q2 và Q3 song song → Q5; Q4 chạy khi máy đã sạch tiến trình lạ.
 - Mỗi phần 1 phiên + 1 nhánh Git trong `E:\THANH\BTC_FORECAST`, test + thử trình duyệt, anh duyệt rồi mới gộp `main`.
 - Việc thay đổi máy (lịch Windows, bot nhận lệnh chạy nền, mở cổng mạng, tải dữ liệu mới) đều hỏi anh trước.
+
+## TÌNH TRẠNG (21/11/2026)
+- Q1 XONG, đã gộp main (`6ae348f`): `giao_dien/dien_giai.py`, `giao_dien/trang_hoi_dap.py`.
+- Q2 + Q3 trên nhánh `q2q3-telegram-canh-bao`, chờ duyệt:
+  - `lavita_bot_telegram.py` + `CHAY_BOT_TELEGRAM.bat`: bot chỉ đọc (/btc, /eth 4h, /xuhuong, /canhbao, /suckhoe), chỉ trả lời chat id đã lưu;
+    giám sát 10 phút/lần (lần cập nhật chạy quá 30 phút, số liệu cũ quá 3 giờ). Bot CHƯA chạy – anh tự mở bat (thử nối: `CHAY_BOT_TELEGRAM.bat --kiem`).
+  - `lavita_canh_bao_tm.py` (gọi từ `lavita_cap_nhat.py` mỗi giờ) + trang "Cảnh báo tự động": 4 loại (ra ngoài vùng 90% dự báo 1 ngày, gãy mốc 4h/1d/1w,
+    ≥3 khung đổi xu hướng cùng chiều, vùng 1 ngày rộng bất thường), chống báo trùng, giờ yên lặng 22–7h, lịch sử.
+  - CHƯA LÀM: /danhmuc trên bot; ảnh biểu đồ kèm tin; kiểm chứng thống kê từng loại cảnh báo (hiện chỉ kèm độ đúng đã đo của vùng 90%);
+    cảnh báo rủi ro danh mục; tự chạy bot cùng máy (cần sửa lịch Windows – hỏi anh).

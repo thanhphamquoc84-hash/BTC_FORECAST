@@ -1,0 +1,305 @@
+# -*- coding: utf-8 -*-
+r"""
+BTC_FORECAST - CANH BAO THONG MINH (Q3, 21/11/2026)
+
+Tu dong (khong can dat quy tac), chi cho coin dang theo doi, chi doc du lieu da co (data\btc.sqlite + reports\xu_huong_hien_tai.json):
+  ngoai_vung_90   gia dong nen 1 gio moi nhat nam NGOAI vung 90% cua du bao 1 ngay lap ~24 gio truoc (dung thoi diem dich)
+  gay_moc         khung 4 gio / 1 ngay / 1 tuan vua dong nen pha dinh / thung day gan nhat (gay cau truc xu huong)
+  doi_nhieu_khung >= 3 khung doi xu huong CUNG chieu trong 24 gio
+  vung_rong       vung 70% khung 1 ngay rong bat thuong so voi trung vi 30 ngay (bien dong du bao tang)
+Chong bao trung (moi su kien 1 khoa, gian cach theo loai), gio yen lang (chi hoan tin thuong; uu tien cao van gui), lich su 300 dong.
+Moi canh bao kem 1 cau giai thich + do dung da do neu co. Chua do duoc thi ghi ro "chua do" - khong bia.
+Cau hinh + trang thai: data\canh_bao_tm.json. Goi tu lich moi gio: quet(). Tham khao, khong phai khuyen nghi dau tu.
+"""
+import datetime as _dt
+import json, os, sqlite3, statistics, sys, threading, time
+
+GOC = os.path.dirname(os.path.abspath(__file__))
+GIO, NGAY = 3600000, 86400000
+TEN_KHUNG = {'1h': '1 giờ', '4h': '4 giờ', '8h': '8 giờ', '1d': '1 ngày', '1w': '1 tuần', '1m': '1 tháng'}
+TT = {1: 'TĂNG', 0: 'ĐI NGANG', -1: 'GIẢM'}
+LOAI = {   # ma: (ten, uu tien, gian cach gio, mo ta)
+    'ngoai_vung_90': ('Giá ra ngoài vùng 90%', 'cao', 12, 'Giá hiện nằm ngoài vùng 90% của dự báo 1 ngày lập hôm qua.'),
+    'gay_moc': ('Gãy mốc xu hướng', 'cao', 24, 'Khung 4 giờ / 1 ngày / 1 tuần vừa đóng nến phá đỉnh hoặc thủng đáy gần nhất.'),
+    'doi_nhieu_khung': ('Nhiều khung đổi xu hướng', 'thuong', 24, 'Từ 3 khung trở lên đổi xu hướng cùng chiều trong 24 giờ.'),
+    'vung_rong': ('Biến động dự báo tăng bất thường', 'thuong', 24, 'Vùng 70% khung 1 ngày rộng hơn hẳn mức thường gặp 30 ngày qua.'),
+}
+KHUNG_GAY = ('4h', '1d', '1w')
+MAC_DINH = dict(bat=True, telegram=True, loai={k: True for k in LOAI}, yen_lang=dict(bat=True, tu=22, den=7), he_so_vung_rong=1.5)
+GHI_CHU = 'Tham khảo, không phải khuyến nghị đầu tư.'
+_KHOA = threading.Lock()
+
+
+def _file(goc=None):
+    return os.path.join(goc or GOC, 'data', 'canh_bao_tm.json')
+
+
+def doc(goc=None):
+    try:
+        with open(_file(goc), encoding='utf-8') as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        d = {}
+    ch = dict(MAC_DINH, **(d.get('cau_hinh') or {}))
+    ch['loai'] = dict(MAC_DINH['loai'], **(ch.get('loai') or {}))
+    ch['yen_lang'] = dict(MAC_DINH['yen_lang'], **(ch.get('yen_lang') or {}))
+    return dict(cau_hinh=ch, da_bao=d.get('da_bao') or {}, doi=d.get('doi') or {}, cho=d.get('cho') or [], nhat_ky=d.get('nhat_ky') or [])
+
+
+def _ghi(d, goc=None):
+    p = _file(goc)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    tam = p + '.tam'
+    with open(tam, 'w', encoding='utf-8') as f:
+        json.dump(d, f, ensure_ascii=False, indent=1)
+    os.replace(tam, p)
+
+
+def luu_cau_hinh(q, goc=None):
+    """Chi nhan cac khoa da biet, ep kieu; tra cau hinh moi."""
+    with _KHOA:
+        d = doc(goc)
+        ch = d['cau_hinh']
+        for k in ('bat', 'telegram'):
+            if k in q:
+                ch[k] = bool(q[k])
+        for k, v in (q.get('loai') or {}).items():
+            if k in LOAI:
+                ch['loai'][k] = bool(v)
+        yl = q.get('yen_lang') or {}
+        if 'bat' in yl:
+            ch['yen_lang']['bat'] = bool(yl['bat'])
+        for k in ('tu', 'den'):
+            if k in yl:
+                g = int(yl[k])
+                if not 0 <= g <= 23:
+                    raise ValueError('Giờ yên lặng phải từ 0 đến 23')
+                ch['yen_lang'][k] = g
+        _ghi(d, goc)
+        return ch
+
+
+# ---------- dinh dang ----------
+def gia(v):
+    if v is None:
+        return '–'
+    a = abs(v)
+    so = 0 if a >= 10000 else 1 if a >= 1000 else 2 if a >= 10 else 4 if a >= 0.1 else 6 if a >= 0.001 else 8
+    return '{:,.{}f}'.format(v, so).replace(',', '§').replace('.', ',').replace('§', '.')
+
+
+def pt(v, dau=True, so=1):
+    return '–' if v is None else (('{:+.%df}' if dau else '{:.%df}') % so).format(v * 100).replace('.', ',') + '%'
+
+
+def _ten(sym):
+    return sym[:-4] if sym.endswith('USDT') else sym
+
+
+def trong_yen_lang(yl, bay_gio):
+    if not yl.get('bat'):
+        return False
+    h, tu, den = _dt.datetime.fromtimestamp(bay_gio / 1000).hour, yl['tu'], yl['den']
+    return (tu <= h < den) if tu < den else (h >= tu or h < den) if tu != den else False
+
+
+# ---------- cac phep kiem (ham thuan) ----------
+def kiem_ngoai_vung(sym, gia_nay, luc_nen, du_bao_cu, do_dung=None):
+    """du_bao_cu: du bao 1d co target_ts ~ gio dong nen moi nhat (q05, q95, price_now, created_ts)."""
+    if gia_nay is None or not du_bao_cu:
+        return None
+    lo, hi = du_bao_cu['q05'], du_bao_cu['q95']
+    if lo <= gia_nay <= hi:
+        return None
+    phia = 'TRÊN' if gia_nay > hi else 'DƯỚI'
+    dd = ('Theo kiểm định lùi, vùng 90%% của ô này trúng %s (%d lần) – tức việc ra ngoài như thế này xảy ra khoảng %s số lần.'
+          % (pt(do_dung['hit90'], False, 0), do_dung['n'], pt(1 - do_dung['hit90'], False, 0))) if do_dung and do_dung.get('n') else \
+        'Độ đúng của vùng 90% ô này: chưa đo.'
+    return dict(loai='ngoai_vung_90', coin=sym, khoa='%s|%d' % (sym, du_bao_cu.get('created_ts') or 0),
+                tieu_de='%s ra %s vùng 90%% của dự báo 1 ngày' % (_ten(sym), phia),
+                noi_dung='Giá đóng nến 1 giờ %s; dự báo lập 24 giờ trước (lúc giá %s) cho vùng 90%% là %s – %s. Biến động 24 giờ: %s. %s Cảnh báo này nói về ĐỘ LỚN biến động, không nói giá sẽ đi tiếp hay quay lại.'
+                % (gia(gia_nay), gia(du_bao_cu.get('price_now')), gia(lo), gia(hi),
+                   pt(gia_nay / du_bao_cu['price_now'] - 1) if du_bao_cu.get('price_now') else '–', dd))
+
+
+def kiem_gay_moc(sym, khung_ht):
+    """khung_ht: {khung: dict(state, break, time, close, swing_hi, swing_lo)} cua 1 coin."""
+    out = []
+    for k in KHUNG_GAY:
+        h = (khung_ht or {}).get(k) or {}
+        b = h.get('break')
+        if b not in (1, -1):
+            continue
+        out.append(dict(loai='gay_moc', coin=sym, khoa='%s|%s|%s|%d' % (sym, k, h.get('time'), b),
+                        tieu_de='%s khung %s: %s' % (_ten(sym), TEN_KHUNG[k], 'phá đỉnh gần nhất' if b == 1 else 'thủng đáy gần nhất'),
+                        noi_dung='Nến %s vừa đóng ở %s, %s. Xu hướng khung này hiện: %s. Đây là thay đổi cấu trúc đỉnh – đáy (mô tả hiện trạng); '
+                                 'giá trị dự báo của tín hiệu này: xem dòng "Kiểm chứng" của khung ở trang Xu hướng.'
+                        % (TEN_KHUNG[k], gia(h.get('close')), 'trên đỉnh gần nhất (phá cấu trúc giảm)' if b == 1 else 'dưới đáy gần nhất (gãy cấu trúc tăng)',
+                           TT.get(h.get('state'), '–'))))
+    return out
+
+
+def cap_nhat_doi(sym, khung_ht, doi_cu, bay_gio):
+    """Theo doi thoi diem doi trang thai tung khung. doi_cu = {khung: [state, tu_ms, chieu]} -> (doi_moi, su_kien | None)."""
+    moi = {}
+    for k, h in (khung_ht or {}).items():
+        st = h.get('state')
+        if st is None:
+            continue
+        cu = (doi_cu or {}).get(k)
+        if not cu:
+            moi[k] = [st, None, 0]                     # lan dau thay: khong coi la "vua doi"
+        elif cu[0] != st:
+            moi[k] = [st, bay_gio, 1 if st > cu[0] else -1]
+        else:
+            moi[k] = cu
+    for chieu in (1, -1):
+        ds = sorted(k for k, v in moi.items() if v[1] and v[2] == chieu and bay_gio - v[1] <= NGAY)
+        vua = [k for k in ds if moi[k][1] == bay_gio]
+        if len(ds) >= 3 and vua:
+            ten = ', '.join(TEN_KHUNG.get(k, k) for k in sorted(ds, key=list(TEN_KHUNG).index))
+            return moi, dict(loai='doi_nhieu_khung', coin=sym, khoa='%s|%d|%s' % (sym, chieu, '+'.join(ds)),
+                             tieu_de='%s: %d khung đổi xu hướng theo chiều %s' % (_ten(sym), len(ds), 'LÊN' if chieu == 1 else 'XUỐNG'),
+                             noi_dung='Trong 24 giờ qua các khung %s cùng đổi trạng thái theo chiều %s (hiện: %s). Xu hướng là mô tả hiện trạng; '
+                                      'chỉ khung nào ghi "đã kiểm chứng" ở trang Xu hướng mới có giá trị dự báo hướng.'
+                             % (ten, 'lên' if chieu == 1 else 'xuống', ', '.join('%s %s' % (TEN_KHUNG.get(k, k), TT[moi[k][0]]) for k in ds)))
+    return moi, None
+
+
+def kiem_vung_rong(sym, rong_nay, rong_30_ngay, he_so=1.5, lap=None):
+    """rong = nua do rong vung 70% / gia. rong_30_ngay: danh sach cac lan du bao 1d truoc do."""
+    if not rong_nay or len(rong_30_ngay or []) < 48:
+        return None
+    tv = statistics.median(rong_30_ngay)
+    if not tv or rong_nay < he_so * tv:
+        return None
+    return dict(loai='vung_rong', coin=sym, khoa='%s|%s' % (sym, _dt.datetime.fromtimestamp((lap or 0) / 1000).strftime('%Y%m%d')),
+                tieu_de='%s: vùng dự báo 1 ngày rộng bất thường' % _ten(sym),
+                noi_dung='Vùng 70%% khung 1 ngày hiện ±%s, gấp %s lần mức giữa 30 ngày qua (±%s; %d lần dự báo). Mô hình đang ước tính biến động sắp tới lớn hơn thường lệ; '
+                         'không nói gì về chiều tăng hay giảm.' % (pt(rong_nay, False), ('%.1f' % (rong_nay / tv)).replace('.', ','), pt(tv, False), len(rong_30_ngay)))
+
+
+# ---------- gom du lieu that ----------
+def _du_lieu_coin(c, sym):
+    r = c.execute("SELECT open_time, close FROM klines WHERE symbol=? AND interval='1h' ORDER BY open_time DESC LIMIT 1", (sym,)).fetchone()
+    if not r:
+        return None
+    dong_nen = r[0] + GIO
+    cu = c.execute("SELECT created_ts, price_now, q05, q95 FROM forecasts WHERE symbol=? AND horizon='1d' AND target_ts BETWEEN ? AND ? "
+                   'ORDER BY ABS(target_ts-?) LIMIT 1', (sym, dong_nen - GIO, dong_nen + GIO, dong_nen)).fetchone()
+    moi = c.execute("SELECT created_ts, price_now, q15, q85 FROM forecasts WHERE symbol=? AND horizon='1d' ORDER BY created_ts DESC LIMIT 1", (sym,)).fetchone()
+    ls = []
+    if moi:
+        ls = [(x[1] - x[0]) / 2 / x[2] for x in c.execute(
+            "SELECT q15, q85, price_now FROM forecasts WHERE symbol=? AND horizon='1d' AND created_ts BETWEEN ? AND ? AND price_now>0",
+            (sym, moi[0] - 30 * NGAY, moi[0] - 1))]
+    return dict(gia=r[1], luc_nen=dong_nen,
+                du_bao_cu=dict(zip(('created_ts', 'price_now', 'q05', 'q95'), cu)) if cu else None,
+                rong_nay=((moi[3] - moi[2]) / 2 / moi[1]) if moi and moi[1] else None, lap=moi[0] if moi else None, rong_ls=ls)
+
+
+def _json(goc, ten):
+    try:
+        with open(os.path.join(goc, 'reports', ten), encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _watchlist(goc):
+    try:
+        sys.path.insert(0, os.path.join(goc, 'giao_dien'))
+        import trang_coin
+        return list(trang_coin._watchlist())
+    except Exception:
+        return ['BTCUSDT']
+
+
+def tim_su_kien(goc=None, bay_gio=None, coins=None, doi_cu=None, he_so=1.5):
+    """-> (ds su kien, doi_moi). Chi doc."""
+    goc = goc or GOC
+    bay_gio = bay_gio or int(time.time() * 1000)
+    coins = coins or _watchlist(goc)
+    ht = (_json(goc, 'xu_huong_hien_tai.json') or {}).get('coin') or {}
+    kd = (_json(goc, 'kiem_dinh_lui.json') or {}).get('ket_qua') or {}
+    p = os.path.join(goc, 'data', 'btc.sqlite')
+    ra, doi_moi = [], dict(doi_cu or {})
+    c = sqlite3.connect('file:%s?mode=ro' % p.replace('\\', '/'), uri=True, timeout=30) if os.path.isfile(p) else None
+    try:
+        for s in coins:
+            dl = _du_lieu_coin(c, s) if c else None
+            if dl:
+                ch = ((kd.get(s) or {}).get('1d') or {}).get('chon') or None
+                ra.append(kiem_ngoai_vung(s, dl['gia'], dl['luc_nen'], dl['du_bao_cu'], ch))
+                ra.append(kiem_vung_rong(s, dl['rong_nay'], dl['rong_ls'], he_so, dl['lap']))
+            if s in ht:
+                ra += kiem_gay_moc(s, ht[s])
+                doi_moi[s], sk = cap_nhat_doi(s, ht[s], (doi_cu or {}).get(s), bay_gio)
+                ra.append(sk)
+    finally:
+        if c:
+            c.close()
+    return [x for x in ra if x], doi_moi
+
+
+def tin_nhan(sk):
+    ten, uu, _, _ = LOAI[sk['loai']]
+    return '%s %s\n%s\n(%s)' % ('🔴' if uu == 'cao' else '🟡', sk['tieu_de'], sk['noi_dung'], GHI_CHU)
+
+
+def quet(goc=None, bay_gio=None, gui=None, coins=None):
+    """Goi tu lich moi gio. Tra ds su kien da ghi nhan lan nay (moi cai co them da_gui / ly_do)."""
+    goc = goc or GOC
+    bay_gio = bay_gio or int(time.time() * 1000)
+    with _KHOA:
+        d = doc(goc)
+        ch = d['cau_hinh']
+        if not ch['bat']:
+            return []
+        sks, d['doi'] = tim_su_kien(goc, bay_gio, coins, d['doi'], ch.get('he_so_vung_rong', 1.5))
+        if gui is None and ch['telegram']:
+            import lavita_van_hanh as VH
+            gui = lambda t: VH.gui_telegram(VH._html(t))                      # noqa: E731
+        yen = trong_yen_lang(ch['yen_lang'], bay_gio)
+        ra, cho_moi = [], []
+        for sk in d['cho']:                                                    # tin thuong bi hoan trong gio yen lang
+            if yen:
+                cho_moi.append(sk)
+            elif ch['telegram'] and gui:
+                gui('(hoãn từ giờ yên lặng) ' + tin_nhan(sk))
+        for sk in sks:
+            if not ch['loai'].get(sk['loai'], True):
+                continue
+            ten, uu, gian, _ = LOAI[sk['loai']]
+            k = sk['loai'] + '|' + sk['khoa']
+            cung = sk['loai'] + '|' + sk['coin']                               # chong don dap: cung loai + cung coin trong khoang gian cach
+            if k in d['da_bao'] or bay_gio - d['da_bao'].get(cung, 0) < gian * GIO:
+                continue
+            d['da_bao'][k] = d['da_bao'][cung] = bay_gio
+            sk.update(luc=bay_gio, uu_tien=uu, ten_loai=ten, da_gui=False, ly_do='')
+            if not (ch['telegram'] and gui):
+                sk['ly_do'] = 'Telegram tắt / chưa lưu token'
+            elif yen and uu != 'cao':
+                sk['ly_do'] = 'giờ yên lặng – gửi sau'
+                cho_moi.append(dict(sk))
+            else:
+                sk['da_gui'] = bool(gui(tin_nhan(sk)))
+                sk['ly_do'] = '' if sk['da_gui'] else 'gửi Telegram không được'
+            d['nhat_ky'].append(sk)
+            ra.append(sk)
+        d['cho'] = cho_moi[-20:]
+        d['nhat_ky'] = d['nhat_ky'][-300:]
+        moc = bay_gio - 30 * NGAY
+        d['da_bao'] = {k: v for k, v in d['da_bao'].items() if v >= moc}
+        _ghi(d, goc)
+    return ra
+
+
+if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')
+    if '--xem' in sys.argv:                       # chi xem, khong ghi, khong gui
+        for x in tim_su_kien()[0]:
+            print(tin_nhan(x), '\n')
+    else:
+        for x in quet():
+            print(x['tieu_de'], '| gửi:', x['da_gui'], x['ly_do'])

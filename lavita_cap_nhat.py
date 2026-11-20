@@ -68,6 +68,11 @@ def main():
                     log.info('Canh bao rieng: %s', nd)
             except Exception:
                 log.exception('Canh bao rieng loi')
+            try:                                    # Q3: canh bao tu dong (chong trung, gio yen lang) - loi khong lam hong lan cap nhat
+                for sk in __import__('lavita_canh_bao_tm').quet(str(GOC)):
+                    log.info('Canh bao tu dong: %s (gui: %s %s)', sk['tieu_de'], sk['da_gui'], sk['ly_do'])
+            except Exception:
+                log.exception('Canh bao tu dong loi')
         import lavita_kiem_du_lieu as KD
         kiem = _buoc(log, loi, 'Kiem du lieu', KD.kiem, str(cfg.db_path))
         if kiem:
