@@ -53,7 +53,7 @@ class TestKhung(unittest.TestCase):
             self.assertIn(s, d)
         # moi muc menu theo ke hoach, dung thu tu; moi muc co <section id="p-...">
         menu = [m[1] for m in K.muc_menu()]
-        self.assertEqual(menu, ['coin', 'chi-tiet', 'xu-huong', 'canh-bao', 'suc-khoe', 'van-hanh', 'cai-dat', 'bao-cao-tuan', 'y-nghia'])
+        self.assertEqual(menu, ['coin', 'chi-tiet', 'xu-huong', 'quyet-dinh', 'canh-bao', 'suc-khoe', 'van-hanh', 'cai-dat', 'bao-cao-tuan', 'y-nghia'])
         for ma in menu:
             self.assertIn('data-p="%s"' % ma, d)
             self.assertEqual(d.count('id="p-%s"' % ma), 1, ma)
@@ -110,13 +110,13 @@ class TestNapModule(unittest.TestCase):
         for f in ('khung.css',):
             shutil.copy(os.path.join(K.THU_MUC, f), self.td)
         K.THU_MUC = self.td
-        K.DS_MODULE = ['xu_huong', 'van_hanh']
+        K.DS_MODULE = ['xu_huong', 'van_hanh', 'quyet_dinh']
         sys.path.insert(0, self.td)
-        self.mod_cu = {m: sys.modules.pop(m) for m in ('xu_huong', 'van_hanh', 'trang_hong') if m in sys.modules}
+        self.mod_cu = {m: sys.modules.pop(m) for m in ('xu_huong', 'van_hanh', 'quyet_dinh', 'trang_hong') if m in sys.modules}
 
     def tearDown(self):
         K.THU_MUC, K.DS_MODULE, sys.path[:], K.TRANGS, K.LOI_NAP, K.T = self.cu
-        for m in ('xu_huong', 'van_hanh', 'trang_hong'):
+        for m in ('xu_huong', 'van_hanh', 'quyet_dinh', 'trang_hong'):
             sys.modules.pop(m, None)
         sys.modules.update(self.mod_cu)
         shutil.rmtree(self.td, ignore_errors=True)
@@ -139,7 +139,7 @@ class TestNapModule(unittest.TestCase):
         self.assertIn('Trang này lỗi khi nạp', h)                       # cho Van hanh bao loi, app van co
         self.assertIn('RuntimeError: hong', h)
         self.assertIn('id="p-trang_hong"', h)
-        self.assertEqual([m[1] for m in K.muc_menu()][:2], ['xu-huong', 'van-hanh'])
+        self.assertEqual([m[1] for m in K.muc_menu()][:3], ['xu-huong', 'quyet-dinh', 'van-hanh'])
 
 
 class TestMangNoiBo(unittest.TestCase):

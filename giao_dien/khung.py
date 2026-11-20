@@ -27,11 +27,13 @@ sys.path.insert(0, THU_MUC)
 import mang_noi_bo as MNB  # noqa: E402
 
 CONG = 8766
-DS_MODULE = ['trang_coin', 'xu_huong', 'van_hanh']        # nap truoc theo thu tu nay; sau do moi trang_*.py con lai
+DS_MODULE = ['trang_coin', 'xu_huong', 'quyet_dinh', 'van_hanh']        # nap truoc theo thu tu nay; sau do moi trang_*.py con lai
 SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">%s</svg>'
 KHE = {   # cho cam co dinh tren menu: neu module chua co -> trang "chua cai"
     'xu-huong': dict(ten='Xu hướng', thu_tu=30, module='xu_huong', phan='P1 – xu hướng đa khung',
                      icon=SVG % '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>'),
+    'quyet-dinh': dict(ten='Ra quyết định', thu_tu=35, module='quyet_dinh', phan='P5 – công cụ ra quyết định',
+                       icon=SVG % '<path d="M3 6h18M7 12h10M10 18h4"/>'),
     'van-hanh': dict(ten='Vận hành', thu_tu=60, module='van_hanh', phan='P3 – vận hành chắc chắn',
                      icon=SVG % '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
 }
