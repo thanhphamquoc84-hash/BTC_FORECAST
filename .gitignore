@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.log
+# du lieu / moi truong rieng tren may (khong vao Git)
+_python/
+.venv/
+.env
+data/
+logs/
+reports/
+models/*
+!models/.keep
+giao_dien.json
