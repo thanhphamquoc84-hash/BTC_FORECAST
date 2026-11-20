@@ -26,6 +26,17 @@ def gan(goc=None, watchlist=None, bat_dau=None, py=None, can_venv=None):
             _G[k] = v
 
 
+def _gan_mac_dinh():
+    """Khung nhieu trang (P4) nap thang module nay: muon ham watchlist / chay viec nen cua trang coin (nap luc goi, tranh vong import)."""
+    if _G['watchlist'] and _G['bat_dau']:
+        return
+    try:
+        import trang_coin as C
+        gan(C.GOC, C._watchlist, C._bat_dau, C._py, C._can_venv)
+    except Exception:
+        pass
+
+
 def _doc_json(ten):
     p = os.path.join(_G['goc'], 'reports', ten)
     try:
@@ -273,6 +284,7 @@ def ma_tran(ht):
 
 
 def xu_huong(q=None):
+    _gan_mac_dinh()
     q = q or {}
     ht, kc, kd = _doc_json('xu_huong_hien_tai.json'), _doc_json('xu_huong.json'), _doc_json('kiem_dinh_lui.json')
     w = _G['watchlist']() if _G['watchlist'] else ['BTCUSDT']
@@ -292,6 +304,7 @@ def xu_huong(q=None):
 
 def xu_huong_chay(d):
     """Nut: chay lavita_xu_huong.py (kiem chung + trang thai) hoac chi trang thai hien tai."""
+    _gan_mac_dinh()
     if not _G['bat_dau']:
         raise RuntimeError('Chưa gắn trình chạy việc nền')
     if _G['can_venv']:
@@ -328,7 +341,7 @@ HTML = r'''
 
 JS = r'''
 // ================= XU HUONG & VUNG GIA (giao_dien/xu_huong.py) =================
-let xhD=null;const XHM='coin';
+let xhD=null;const XHM=(typeof XH_MA!='undefined')?XH_MA:'coin';
 const xhMau=s=>s==1?'var(--ok)':s==-1?'var(--er)':'var(--mu)',xhNen=s=>s==1?'var(--okbg)':s==-1?'var(--erbg)':'transparent',xhMui=s=>s==1?'▲':s==-1?'▼':'◆';
 const xhGia=v=>v==null?'–':(Math.abs(v)>=10000?v.toLocaleString('vi-VN',{maximumFractionDigits:0}):Math.abs(v)>=1000?v.toLocaleString('vi-VN',{maximumFractionDigits:1}):Math.abs(v)>=10?v.toLocaleString('vi-VN',{maximumFractionDigits:2}):v.toLocaleString('vi-VN',{maximumSignificantDigits:4}));
 const xhPT=v=>v==null?'–':(v*100).toLocaleString('vi-VN',{maximumFractionDigits:0})+'%';
@@ -364,3 +377,39 @@ $('#xhHT').onclick=async()=>{try{const r=await api('/api/mr/'+XHM,{lenh:'xu_huon
 $('#xhKC').onclick=async()=>{try{const r=await api('/api/mr/'+XHM,{lenh:'xu_huong_chay'});toast(r.thong_bao||'Đã bắt đầu')}catch(x){toast(x.message,1)}};
 setInterval(()=>{if(typeof trang=='undefined'||trang==XHM)xhTai(xhD&&xhD.coin)},10*60000);
 '''
+
+
+# ---------- Hop dong module trang cho khung nhieu trang (P4: docs ghi chu P4_HOP_DONG_MODULE_TRANG.md) ----------
+# Khung cu (1 trang coin): trang_coin.py ghep HTML/JS/GET/POST o tren, API qua /api/mr/coin.
+# Khung moi: nap TRANG duoi day (trang rieng 'xu-huong', API /api/mr/xu-huong) va BO phan ghep XH.* trong trang_coin.py
+# (khong ghep ca hai: JS khai bien 2 lan se loi).
+ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-5 4 4 9-9"/>'
+        '<path d="M3 21h18"/></svg>')
+TRANG = dict(
+    ma='xu-huong', ten='Xu hướng', icon=ICON,
+    html='<section class="page" id="p-xu-huong"><div class="top"><div><h1>Xu hướng</h1><div class="sub">6 khung 1 giờ → 1 tháng · '
+         'kiểm chứng không nhìn trước · <b>tham khảo, không phải khuyến nghị đầu tư</b></div></div></div><div class="wrap">'
+         + HTML + '</div></section>',
+    js="const XH_MA='xu-huong';\n" + JS, khi_mo=KHI_MO, get=GET, post=POST, quyen=QUYEN)
+
+
+def bao_cao_tuan_html():
+    """Doan HTML cho bao cao tuan PDF (P4): ket luan kiem chung theo khung + dong thuan top 50."""
+    import html as H
+    d = xu_huong({})
+    if not d['co'] and not d['tong_ket']:
+        return '<p class="mu">Chưa có dữ liệu xu hướng.</p>'
+    lop = {'co': 'ok', 'nguoc': 'wa'}
+    out = ['<table><tr><th>Khung</th><th>Kiểm chứng xu hướng</th><th>Chi tiết</th></tr>']
+    for t in d['tong_ket']:
+        out.append('<tr><td>%s</td><td class="%s">%s</td><td class="mu">%s</td></tr>' % (
+            H.escape(t['ten']), lop.get(t['ma'], ''), H.escape(t['ket_luan']), H.escape(t['chi_tiet'])))
+    out.append('</table>')
+    mt = d['ma_tran']
+    tang = [c['symbol'][:-4] for c in mt if c['dong_thuan'] == 1]
+    giam = [c['symbol'][:-4] for c in mt if c['dong_thuan'] == -1]
+    out.append('<p>Đồng thuận 4 giờ + 1 ngày + 1 tuần (%d coin): <span class="ok">TĂNG %d</span>%s · <span class="er">GIẢM %d</span>%s. '
+               'Chỉ là mô tả trạng thái.</p>' % (len(mt), len(tang), (' (' + ', '.join(tang[:15]) + ')') if tang else '',
+                                                  len(giam), (' (' + ', '.join(giam[:15]) + ')') if giam else ''))
+    out.append('<p class="mu">%s</p>' % H.escape(d.get('tieu_chi') or ''))
+    return ''.join(out)

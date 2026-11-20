@@ -137,6 +137,15 @@ class GhepTrang(unittest.TestCase):
         self.assertEqual(goi[0][1], [['py.exe', 'lavita_xu_huong.py', '--hien-tai']])
         self.assertEqual(goi[1][1], [['py.exe', 'lavita_xu_huong.py']])
 
+    def test_hop_dong_trang_p4(self):
+        T = XH.TRANG
+        self.assertEqual(T['ma'], 'xu-huong')
+        self.assertIn('id="p-xu-huong"', T['html'])
+        self.assertTrue(T['js'].startswith("const XH_MA='xu-huong';"))
+        self.assertIn('xu_huong', T['get'])
+        self.assertIn('xu_huong_chay', T['post'])
+        self.assertIsInstance(XH.bao_cao_tuan_html(), str)
+
     def test_moc_lich(self):
         with open(os.path.join(GOC, 'lavita_cap_nhat.py'), encoding='utf-8') as f:
             self.assertIn("__import__('lavita_xu_huong').moi_gio(", f.read())
