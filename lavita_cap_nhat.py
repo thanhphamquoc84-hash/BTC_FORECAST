@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """LAVITA (20/11/2026) - 1 lan cap nhat theo lich Windows (thay cho 'run.py daemon' chay 24/7).
 Moi lan (moi gio): pipeline.hourly_job = tai gia moi, cham du bao den han, du bao lai, canh bao xu huong / BTC hoi / pha vung.
-Dung gio bao cao (config daily_report_time, mac dinh 07): them daily_job (bao cao ngay - gui Telegram neu co .env).
+Dung gio bao cao (config daily_report_time, mac dinh 07): them daily_job (bao cao ngay - gui Telegram).
+Token Telegram: Windows Credential Manager (lavita_bi_mat.py, nhap tren trang) truoc, .env cu sau.
 Chu nhat 03 gio: them weekly_job (lam moi danh sach top 50 + huan luyen lai).
 Khoa file chong chay chong (lan truoc chua xong -> bo qua lan nay). Nhat ky: logs\\lich.log
 """
@@ -17,6 +18,8 @@ sys.path.insert(0, str(GOC))
 
 
 def main():
+    import lavita_bi_mat
+    lavita_bi_mat.nap_va_che()        # token Telegram tu Credential Manager (truoc load_config), che token trong nhat ky
     (GOC / 'logs').mkdir(exist_ok=True)
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s',
                         handlers=[logging.FileHandler(GOC / 'logs' / 'lich.log', encoding='utf-8'), logging.StreamHandler(sys.stdout)])
