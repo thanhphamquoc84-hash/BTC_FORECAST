@@ -330,7 +330,25 @@ const CN_YN=[
  ['So với vùng dự báo 1 ngày','Giá trực tiếp đang ở trong / ngoài vùng 70% (viền đậm: ngoài 90%) của dự báo 1 ngày gần nhất.'],
  ['Giảm (nhịp)','BTC hồi: mức giảm từ đỉnh xuống đáy trong 24 giờ.'],
  ['Hồi','BTC hồi: phần đã lấy lại so với nhịp giảm. Dấu hiệu sớm / xác nhận = ngưỡng đã kiểm định.'],
- ['Biên độ','Nửa độ rộng vùng 70% theo % giá – mức dao động thường gặp của khung đó.']];
+ ['Biên độ','Nửa độ rộng vùng 70% theo % giá – mức dao động thường gặp của khung đó.'],
+ ['Biên độ 70%','Bộ lọc: nửa độ rộng vùng 70% của khung đã chọn theo % giá – coin biến động mạnh có biên độ lớn.'],
+ ['Vị trí trong vùng','Bộ lọc: giá hiện tại đứng ở đâu trong phân phối dự báo của khung đã chọn – dưới vùng 70% / 90% là đã rơi sâu hơn mức thường gặp, trên vùng là đã tăng vượt.'],
+ ['Mạnh/yếu so với BTC','Điểm 0–100 từ "Mạnh / yếu so với BTC": ≥ 60 mạnh hơn phần lớn top 50 sau khi trừ ảnh hưởng của BTC, < 40 yếu hơn.'],
+ ['Xu hướng','Trạng thái TĂNG / ĐI NGANG / GIẢM của 3 khung 4 giờ · 1 ngày · 1 tuần (từ trang Xu hướng) – mô tả hiện trạng, chưa chắc có giá trị dự báo.'],
+ ['Lãi/lỗ','Mô phỏng: tổng lãi/lỗ cả giai đoạn khi mỗi lệnh dùng toàn bộ vốn (lãi kép), đã trừ phí và trượt giá. Danh mục: giá trị hiện tại trừ vốn bỏ ra.'],
+ ['Sụt giảm lớn nhất','Mức tụt lớn nhất của vốn từ đỉnh cũ xuống đáy sau đó trong giai đoạn (tính cả lỗ chưa chốt) – cho biết lúc tệ nhất anh phải chịu lỗ bao nhiêu.'],
+ ['Số lệnh','Số lần vào – ra trong mô phỏng. Dưới ~30 lệnh thì kết quả rất dễ do vài lệnh may.'],
+ ['Tỷ lệ thắng','Phần trăm số lệnh có lãi sau phí. Tỷ lệ thắng cao chưa chắc lãi nếu lệnh lỗ lớn hơn lệnh lãi.'],
+ ['Lãi TB mỗi lệnh','Lãi/lỗ trung bình một lệnh, đã trừ phí + trượt giá.'],
+ ['Thời gian cầm coin','Phần thời gian của giai đoạn mà quy tắc đang cầm coin (còn lại để tiền mặt).'],
+ ['Mua rồi giữ','Mốc so sánh: mua ở đầu giai đoạn, giữ đến cuối (có phí + trượt giá 2 đầu). Quy tắc không hơn mốc này thì không đáng công.'],
+ ['Vào lệnh ngẫu nhiên','Mốc so sánh: vào lệnh ở thời điểm ngẫu nhiên cùng tần suất, ra cùng cách, chạy 200 lần. Quy tắc phải hơn ≥ 95% số lần này mới có dấu hiệu không phải may rủi.'],
+ ['Quá khớp','Thử nhiều quy tắc rồi chọn cái đẹp nhất trên quá khứ: cái đẹp nhất thường chỉ hợp với chính quá khứ đó và kém đi khi dùng thật. Nên kiểm lại trên coin / giai đoạn khác.'],
+ ['Phí + trượt giá','Phí giao dịch mỗi chiều (mặc định 0,1%) + chênh lệch giá khi khớp (mặc định 0,05%) – trừ cả lúc vào và lúc ra.'],
+ ['Giá vốn','Giá trung bình anh đã mua (anh tự nhập).'],
+ ['Tỷ trọng','Phần giá trị của coin trong tổng danh mục.'],
+ ['Theo vùng dự báo (thận trọng)','Cộng cạnh dưới vùng 90% của từng coin trong khung đó: 90% khả năng giá trị danh mục sau khung không thấp hơn mức này (giả định mọi coin cùng xuống đáy vùng một lúc nên thận trọng).'],
+ ['Theo lịch sử 2 năm','Trong 2 năm qua, với tỷ trọng hiện tại, 95% số khoảng cùng độ dài danh mục giảm ít hơn mức này (5% trường hợp xấu nhất). Khung tuần / tháng ít khoảng độc lập nên kém chắc.']];
 function cnYNVe(){const e=$('#cnYN');if(!e||e.dataset.ok)return;e.dataset.ok=1;
  e.innerHTML='<div style="display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:4px 14px">'+CN_YN.map(([k,v])=>`<b>${esc(k)}</b><span>${esc(v)}</span>`).join('')+'</div>'+
   '<div class="hint sm">Mọi vùng giá là phân phối xác suất do mô hình tính, đã kiểm chứng trên dữ liệu quá khứ; quá khứ không bảo đảm tương lai. Tham khảo, không phải khuyến nghị đầu tư.</div>'}
