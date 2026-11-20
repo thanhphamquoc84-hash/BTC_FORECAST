@@ -159,6 +159,46 @@ class ChampionChallenger(unittest.TestCase):
             self.assertEqual(so['1m']['dang_dung']['ten'], 'thu')
             self.assertEqual(len(json.loads((d / 'phien_ban.json').read_text(encoding='utf-8'))['1m']['lich_su']), 2)
 
+@unittest.skipUnless(CO_PD, 'can pandas')
+class VungIV(unittest.TestCase):
+    def _du_lieu(self, n=24 * 500, seed=7):
+        idx = pd.date_range('2023-01-01', periods=n, freq='h', tz='UTC').as_unit('ns')
+        rng = np.random.default_rng(seed)
+        r = rng.standard_normal(n) * 0.005                       # bien dong thuc ~ 47% / nam
+        c = pd.Series(100 * np.exp(np.cumsum(r)), index=idx)
+        dvol = pd.Series(70.0, index=idx)                        # IV cao hon thuc te ~1,5 lan
+        return c, np.log(c).diff(), dvol
+
+    def test_cong_thuc(self):
+        from btcf import vung_iv as vi
+        self.assertAlmostEqual(vi.phuong_sai_iv(50.0, 8760), 0.25)
+        s = vi.sigma_tron([0.04, 0.04], [0.16, np.nan], 0.5)
+        self.assertAlmostEqual(s[0], 0.1 ** 0.5)
+        self.assertAlmostEqual(s[1], 0.2)                        # thieu IV -> GARCH 100%
+        self.assertAlmostEqual(vi.he_so_iv(np.full(100, 0.1), np.full(100, 0.04)), 0.5)
+
+    def test_hieu_chuan_keo_iv_cao_ve_dung_ty_le_va_khong_nhin_truoc(self):
+        import lavita_p2_iv as iv
+        c, r1, dvol = self._du_lieu()
+        a = iv.kiem_iv(c, r1, dvol, ['1d'], 120, 30, 'X', cho_ngay=200)
+        cs = {b: iv.chi_so_vung(g, iv.COT_Q) for b, g in a.groupby('bien_the')}
+        self.assertGreater(cs['iv_tho']['hit70'], 0.85)          # IV tho qua rong
+        self.assertAlmostEqual(cs['w100']['hit70'], 0.70, delta=0.10)
+        self.assertAlmostEqual(cs['iv_c']['hit90'], 0.90, delta=0.08)
+        self.assertLess(a[a.bien_the == 'iv_c'].c_iv.mean(), 0.8)
+        self.assertEqual(set(a[a.bien_the == 'tu_chon'].w_chon.unique()) - {0.0, 0.25, 0.5, 0.75, 1.0}, set())
+        # sua gia SAU moc x: du bao truoc do (da biet het du lieu can) khong doi
+        x = c.index[-24 * 40]
+        c2 = c.copy()
+        c2.loc[x:] *= np.linspace(1, 2, len(c2.loc[x:]))
+        b = iv.kiem_iv(c2, np.log(c2).diff(), dvol, ['1d'], 120, 30, 'X', cho_ngay=200)
+        tx = int(x.value // 10 ** 6)
+        k = ['bien_the', 't']
+        ka = a[a.t < tx - 24 * H].sort_values(k)[iv.COT_Q].values
+        kb = b[b.t < tx - 24 * H].sort_values(k)[iv.COT_Q].values
+        self.assertGreater(len(ka), 100)
+        self.assertTrue(np.allclose(ka, kb))
+
 
 if __name__ == '__main__':
     unittest.main()
