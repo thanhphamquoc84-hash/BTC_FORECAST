@@ -61,6 +61,7 @@ def main():
             id_tu = VH.id_du_bao_cuoi(str(cfg.db_path))
             VH.thu_lai(lambda: pipeline.hourly_job(cfg, db), ten='hourly_job')
             _buoc(log, loi, 'Phien ban mo hinh', VH.ghi_phien_ban, str(cfg.db_path), id_tu, str(cfg.model_dir))
+            __import__('lavita_xu_huong').moi_gio(cfg.db_path)   # P1: xu huong 6 khung (tu bat loi; kiem chung lai moi 7 ngay)
             try:                                    # canh bao do anh tu dat tren trang (Telegram neu chon) - loi khong lam hong lan cap nhat
                 import lavita_canh_bao_rieng
                 for nd in lavita_canh_bao_rieng.kiem_tra_lich(str(cfg.db_path)):

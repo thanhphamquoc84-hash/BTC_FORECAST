@@ -330,7 +330,20 @@ const CN_YN=[
  ['So với vùng dự báo 1 ngày','Giá trực tiếp đang ở trong / ngoài vùng 70% (viền đậm: ngoài 90%) của dự báo 1 ngày gần nhất.'],
  ['Giảm (nhịp)','BTC hồi: mức giảm từ đỉnh xuống đáy trong 24 giờ.'],
  ['Hồi','BTC hồi: phần đã lấy lại so với nhịp giảm. Dấu hiệu sớm / xác nhận = ngưỡng đã kiểm định.'],
- ['Biên độ','Nửa độ rộng vùng 70% theo % giá – mức dao động thường gặp của khung đó.']];
+ ['Biên độ','Nửa độ rộng vùng 70% theo % giá – mức dao động thường gặp của khung đó.'],
+ ['Xu hướng','Trạng thái TĂNG / ĐI NGANG / GIẢM của khung, chấm từ 3 tiêu chí (cấu trúc đỉnh đáy, giá so với MA, động lượng), mỗi tiêu chí −1/0/+1: tổng ≥ +2 là TĂNG, ≤ −2 là GIẢM. Chỉ dùng nến đã đóng; khung X dùng nến X (khung 4 giờ = nến 4 giờ).'],
+ ['Điểm xu hướng','Tổng 3 tiêu chí, từ −3 đến +3. +3 = cả 3 tiêu chí cùng tăng; 0 = lẫn lộn.'],
+ ['Lý do','3 tiêu chí tạo nên xu hướng: ▲ ủng hộ tăng, ▼ ủng hộ giảm, ◆ trung tính.'],
+ ['Cấu trúc đỉnh đáy','Hai đỉnh và hai đáy gần nhất đã xác nhận (cần vài nến bên phải nên không nhìn trước): đỉnh và đáy cao dần = tăng, thấp dần = giảm.'],
+ ['Đường trung bình (MA)','Giá đóng nến trung bình 50 nến gần nhất (khung tháng 12 nến). Giá trên MA và MA dốc lên = ủng hộ tăng.'],
+ ['Động lượng','Thay đổi giá trong nửa chiều dài MA (25 nến), chỉ tính khi vượt vùng nhiễu ±0,25 độ lệch chuẩn.'],
+ ['Mốc gãy','Mức giá đóng nến làm gãy cấu trúc: đang TĂNG mà nến đóng dưới đáy gần nhất → cấu trúc chuyển xấu; đang GIẢM mà đóng trên đỉnh gần nhất → bắt đầu đảo lên. Tín hiệu luôn đến sau đỉnh / đáy thật.'],
+ ['Độ đúng đã đo','Vùng 70% / 90% đã trúng bao nhiêu: KĐ lùi = kiểm định lùi ~1 năm; 30 ngày = dự báo thật đã đến hạn. Đạt khi gần 70% / 90%.'],
+ ['Kiểm chứng xu hướng','Đo trên toàn bộ lịch sử (không nhìn trước): sau khi khung ở trạng thái này, 1 nến sau và N nến sau giá tăng bao nhiêu % số lần, so với tỷ lệ nền. Chỉ ghi "nghiêng tăng / giảm" khi chênh lệch có ý nghĩa thống kê (CI 95% không chứa 0, ≥30 mẫu, hai nửa lịch sử cùng chiều).'],
+ ['Tỷ lệ nền','Tỷ lệ giá tăng sau N nến tính trên mọi thời điểm (không phân biệt xu hướng) – mức "đoán bừa" để so.'],
+ ['Nghiêng tăng / giảm','Kiểm chứng cho thấy sau trạng thái này giá tăng (giảm) nhiều hơn tỷ lệ nền một cách có ý nghĩa thống kê.'],
+ ['Đảo chiều','Kiểm chứng có ý nghĩa nhưng NGƯỢC chiều: sau TĂNG giá lại hơi hay giảm (thường gặp ở khung ngắn, chênh 1–3 điểm %, chưa trừ phí).'],
+ ['Đồng thuận','Coin có cùng trạng thái TĂNG (hoặc GIẢM) ở cả 3 khung 4 giờ, 1 ngày, 1 tuần. Chỉ là mô tả, xem kiểm chứng trước khi dựa vào.']];
 function cnYNVe(){const e=$('#cnYN');if(!e||e.dataset.ok)return;e.dataset.ok=1;
  e.innerHTML='<div style="display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:4px 14px">'+CN_YN.map(([k,v])=>`<b>${esc(k)}</b><span>${esc(v)}</span>`).join('')+'</div>'+
   '<div class="hint sm">Mọi vùng giá là phân phối xác suất do mô hình tính, đã kiểm chứng trên dữ liệu quá khứ; quá khứ không bảo đảm tương lai. Tham khảo, không phải khuyến nghị đầu tư.</div>'}
