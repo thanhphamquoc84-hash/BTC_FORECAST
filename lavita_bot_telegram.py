@@ -196,6 +196,9 @@ def _ghi_tt(goc, tt):
     os.replace(p + '.tam', p)
 
 
+BO_QUA = []          # cac tin bi bo qua gan day (chat id + ten nguoi gui)
+
+
 def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None):
     """1 lo getUpdates -> (offset moi, so tin da tra loi, so tin bo qua). Chi tra loi chat_duoc."""
     off, tra, bo = None, 0, 0
@@ -204,6 +207,9 @@ def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None):
         m = u.get('message') or {}
         if str((m.get('chat') or {}).get('id')) != str(chat_duoc) or not m.get('text'):
             bo += 1
+            ch, ng = m.get('chat') or {}, m.get('from') or {}       # ghi lai ai nhan (khong phai bi mat) de anh doi chieu chat id
+            BO_QUA.append('chat %s (%s, @%s)' % (ch.get('id'), ng.get('first_name'), ng.get('username')))
+            del BO_QUA[:-20]
             continue
         try:
             tl = tra_loi(m['text'], goc, bay_gio)
@@ -234,7 +240,7 @@ def vong_lap(goc=None):
                 tt['offset'] = off
                 _ghi_tt(goc, tt)
             if tra or bo:
-                print(time.strftime('%H:%M'), 'tra loi %d, bo qua %d (khong phai chat cua anh)' % (tra, bo))
+                print(time.strftime('%H:%M'), 'tra loi %d, bo qua %d (khong phai chat da luu)%s' % (tra, bo, (': ' + '; '.join(BO_QUA[-bo:])) if bo else ''))
         except Exception as e:                         # khong in str(e): URL co token
             print(time.strftime('%H:%M'), 'loi mang / Telegram:', type(e).__name__, getattr(e, 'code', ''))
             time.sleep(30)
