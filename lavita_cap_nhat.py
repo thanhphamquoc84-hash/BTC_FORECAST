@@ -37,6 +37,12 @@ def main():
         t0 = time.time()
         log.info('=== Cap nhat theo lich %s', now.strftime('%d/%m/%Y %H:%M'))
         pipeline.hourly_job(cfg, db)
+        try:                                    # canh bao do anh tu dat tren trang (Telegram neu chon) - loi khong lam hong lan cap nhat
+            import lavita_canh_bao_rieng
+            for nd in lavita_canh_bao_rieng.kiem_tra_lich(str(cfg.db_path)):
+                log.info('Canh bao rieng: %s', nd)
+        except Exception:
+            log.exception('Canh bao rieng loi')
         if now.hour == int(cfg.daily_report_time.split(':')[0]):
             pipeline.daily_job(cfg, db)
         if now.weekday() == 6 and now.hour == 3:
