@@ -112,11 +112,13 @@ class TestNapModule(unittest.TestCase):
         K.THU_MUC = self.td
         K.DS_MODULE = ['xu_huong', 'van_hanh']
         sys.path.insert(0, self.td)
+        self.mod_cu = {m: sys.modules.pop(m) for m in ('xu_huong', 'van_hanh', 'trang_hong') if m in sys.modules}
 
     def tearDown(self):
         K.THU_MUC, K.DS_MODULE, sys.path[:], K.TRANGS, K.LOI_NAP, K.T = self.cu
         for m in ('xu_huong', 'van_hanh', 'trang_hong'):
             sys.modules.pop(m, None)
+        sys.modules.update(self.mod_cu)
         shutil.rmtree(self.td, ignore_errors=True)
 
     def viet(self, ten, noi_dung):
