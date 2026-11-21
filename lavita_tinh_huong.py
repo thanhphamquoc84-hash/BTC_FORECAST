@@ -1,0 +1,292 @@
+# -*- coding: utf-8 -*-
+"""LAVITA D7 (21/11/2026) - SO TAY TINH HUONG khung ngan: khi 1 tinh huong xay ra tren nen 1 gio thi sau do gia thuong di the nao.
+
+Moi tinh huong la 1 dieu kien CO DINH tinh tai nen DA DONG (khong nhin truoc, khong do tham so cho dep).
+Voi moi tinh huong x tam giu (1, 2, 4, 8, 24 nen) do thay doi gia tu gia dong nen do, mau khong chong lan.
+Chia doi lich su: HOC (truoc NAM_KIEM) de chon chieu + tam giu co loi trung binh SAU PHI cao nhat;
+KIEM (tu NAM_KIEM) de xem lua chon do con dung khong - chi tinh huong qua duoc phan KIEM moi ghi DAT.
+Phi gia dinh PHI (ca vao lan ra). Chieu "giam" chi co y nghia voi nguoi co cong cu ban khong / de tranh mua.
+Chi doc CSDL (sqlite chi doc), khong goi mang. Ket qua: reports\\tinh_huong\\tong_hop.json.
+Tham khao, khong phai khuyen nghi dau tu.
+"""
+import json
+import os
+import sys
+
+GOC = os.path.dirname(os.path.abspath(__file__))
+PHI = 0.002                   # 0,1% moi chieu x 2
+TAM = (1, 2, 4, 8, 24)        # so nen 1 gio giu
+NAM_KIEM = 2024               # tu nam nay tro di la phan KIEM (khong dung de chon)
+MAU_KIEM = 300                # so lan toi thieu o phan KIEM (gop moi coin)
+TY_LE_COIN = 0.6              # ty le coin co loi sau phi o phan KIEM de ghi DAT
+GHI_CHU = ('Đo trên quá khứ, giá vào giả định là giá đóng nến, phí giả định %.1f%% cả vào lẫn ra; chưa tính trượt giá. '
+           'Quá khứ không bảo đảm tương lai. Tham khảo, không phải khuyến nghị đầu tư.' % (PHI * 100))
+
+TINH_HUONG = [
+    ('rsi_30', 'RSI(14) dưới 30 (quá bán)'),
+    ('rsi_20', 'RSI(14) dưới 20 (quá bán sâu)'),
+    ('rsi_70', 'RSI(14) trên 70 (quá mua)'),
+    ('rsi_80', 'RSI(14) trên 80 (quá mua mạnh)'),
+    ('bb_duoi', 'Đóng dưới dải Bollinger dưới'),
+    ('bb_tren', 'Đóng trên dải Bollinger trên'),
+    ('bb_duoi_xh_tang', 'Đóng dưới Bollinger dưới, xu hướng ngày đang TĂNG'),
+    ('bb_duoi_xh_giam', 'Đóng dưới Bollinger dưới, xu hướng ngày đang GIẢM'),
+    ('bb_tren_xh_tang', 'Đóng trên Bollinger trên, xu hướng ngày đang TĂNG'),
+    ('bb_tren_xh_giam', 'Đóng trên Bollinger trên, xu hướng ngày đang GIẢM'),
+    ('nen_giam_manh', 'Nến giảm rất mạnh (quá 3 lần mức dao động thường)'),
+    ('nen_tang_manh', 'Nến tăng rất mạnh (quá 3 lần mức dao động thường)'),
+    ('do_5', '5 nến giảm liên tiếp'),
+    ('xanh_5', '5 nến tăng liên tiếp'),
+    ('kl_lon_do', 'Khối lượng gấp 3 lần thường, nến giảm'),
+    ('kl_lon_xanh', 'Khối lượng gấp 3 lần thường, nến tăng'),
+    ('pha_dinh_20', 'Đóng trên đỉnh 20 nến trước'),
+    ('pha_day_20', 'Đóng dưới đáy 20 nến trước'),
+    ('btc_roi_2', 'BTC rơi từ 2% trở lên trong 1 giờ'),
+    ('btc_tang_2', 'BTC tăng từ 2% trở lên trong 1 giờ'),
+    ('rau_duoi', 'Nến rút chân dài (râu dưới) khi giá đang dưới MA20'),
+    ('rau_tren', 'Nến râu trên dài khi giá đang trên MA20'),
+]
+TEN = dict(TINH_HUONG)
+
+
+# ====================== TINH ======================
+def dieu_kien(kl, btc_ret=None):
+    """kl: nen 1h (open, high, low, close, volume), chi so thoi gian tang dan. btc_ret: Series thay doi 1 gio cua BTC (cung chi so thoi gian) hoac None.
+    -> dict ma -> mang bool; chi dung du lieu toi nen do."""
+    import numpy as np
+    import pandas as pd
+    o, h, l, c, v = (kl[x].astype(float) for x in ('open', 'high', 'low', 'close', 'volume'))
+    ret = c.pct_change()
+    d = c.diff()
+    w = dict(alpha=1 / 14, adjust=False, min_periods=14)
+    len_, xuong = d.clip(lower=0).ewm(**w).mean(), (-d).clip(lower=0).ewm(**w).mean()
+    rsi = 100 - 100 / (1 + len_ / xuong.replace(0, np.nan))
+    rsi = rsi.where(xuong > 0, 100.0).where(len_.notna())
+    ma20, sd = c.rolling(20).mean(), c.rolling(20).std(ddof=0)
+    ma_ngay = c.rolling(1200).mean()                       # MA 50 ngay tinh tren nen gio
+    tang, giam = c > ma_ngay, c < ma_ngay
+    bbd, bbt = c < ma20 - 2 * sd, c > ma20 + 2 * sd
+    sig = ret.rolling(100).std().shift(1)                  # muc dao dong thuong (khong gom nen dang xet)
+    do, xanh = (c < o).astype(int), (c > o).astype(int)
+    kl_lon = v > 3 * v.rolling(20).mean().shift(1)
+    be = (h - l).replace(0, np.nan)
+    tr = pd.concat([h - l, (h - c.shift(1)).abs(), (l - c.shift(1)).abs()], axis=1).max(axis=1)
+    atr = tr.ewm(**w).mean().shift(1)
+    rong = (h - l) >= 1.5 * atr
+    ra = {
+        'rsi_30': rsi < 30, 'rsi_20': rsi < 20, 'rsi_70': rsi > 70, 'rsi_80': rsi > 80,
+        'bb_duoi': bbd, 'bb_tren': bbt,
+        'bb_duoi_xh_tang': bbd & tang, 'bb_duoi_xh_giam': bbd & giam, 'bb_tren_xh_tang': bbt & tang, 'bb_tren_xh_giam': bbt & giam,
+        'nen_giam_manh': ret < -3 * sig, 'nen_tang_manh': ret > 3 * sig,
+        'do_5': do.rolling(5).sum() == 5, 'xanh_5': xanh.rolling(5).sum() == 5,
+        'kl_lon_do': kl_lon & (c < o), 'kl_lon_xanh': kl_lon & (c > o),
+        'pha_dinh_20': c > h.rolling(20).max().shift(1), 'pha_day_20': c < l.rolling(20).min().shift(1),
+        'rau_duoi': ((np.minimum(o, c) - l) / be >= 0.6) & rong & (c < ma20),
+        'rau_tren': ((h - np.maximum(o, c)) / be >= 0.6) & rong & (c > ma20),
+    }
+    if btc_ret is not None:
+        b = btc_ret.reindex(kl.index)
+        ra['btc_roi_2'], ra['btc_tang_2'] = b <= -0.02, b >= 0.02
+    return {k: np.asarray(x.fillna(False), dtype=bool) for k, x in ra.items()}
+
+
+def khong_chong(vi_tri, cach):
+    """Chon cac vi tri cach nhau it nhat `cach` nen (lay tu trai sang) -> mau khong chong lan."""
+    if cach <= 1:
+        return list(vi_tri)
+    ra, moc = [], -10 ** 9
+    for i in vi_tri:
+        if i >= moc + cach:
+            ra.append(int(i))
+            moc = i
+    return ra
+
+
+def _gom(f, ym):
+    """-> {yyyymm: [n, tong, so_tang, so_giam]}"""
+    import numpy as np
+    ra = {}
+    for m in np.unique(ym):
+        g = f[ym == m]
+        ra[int(m)] = [int(len(g)), float(g.sum()), int((g > 0).sum()), int((g < 0).sum())]
+    return ra
+
+
+def cham_coin(kl, btc_ret=None):
+    """-> {'_nen': {H: {yyyymm: [n, tong, so_tang, so_giam]}} (MOI nen - muc so sanh "vao bat ky luc nao"), ma: {H: {yyyymm: [...]}}}.
+    tong = tong thay doi gia sau H nen; su kien cua tinh huong lay khong chong lan."""
+    import numpy as np
+    dk = dieu_kien(kl, btc_ret)
+    c = kl['close'].astype(float).values
+    ym = (kl.index.year * 100 + kl.index.month).values
+    ra = {'_nen': {}}
+    for H in TAM:
+        tat = np.arange(len(c) - H)
+        ra['_nen'][H] = _gom(c[tat + H] / c[tat] - 1, ym[tat])
+    for ma, m in dk.items():
+        vt = np.flatnonzero(m)
+        ra[ma] = {}
+        for H in TAM:
+            chon = np.array([i for i in khong_chong(vt, H) if i + H < len(c)], dtype=int)
+            ra[ma][H] = _gom(c[chon + H] / c[chon] - 1, ym[chon]) if len(chon) else {}
+    return ra
+
+
+def _cong(thang, kiem):
+    """Gop cac thang thuoc phan hoc (kiem=False) / kiem (True) -> [n, tong, so_tang, so_giam]."""
+    ra = [0, 0.0, 0, 0]
+    for m, x in thang.items():
+        if (m // 100 >= NAM_KIEM) == kiem:
+            ra = [a + b for a, b in zip(ra, x)]
+    return ra
+
+
+def _gop_coin(coin_kq, ma, H):
+    ra = {}
+    for kq in coin_kq.values():
+        for m, x in kq.get(ma, {}).get(H, {}).items():
+            ra[m] = [a + b for a, b in zip(ra.get(m, [0, 0.0, 0, 0]), x)]
+    return ra
+
+
+def tong_hop(coin_kq):
+    """coin_kq: {coin: cham_coin(...)} -> danh sach tinh huong da xep.
+    Chon chieu + tam giu o phan HOC theo muc HON so voi "vao bat ky luc nao" tru phi; bao ket qua cua lua chon do o phan KIEM."""
+    ra = []
+    nen = {H: _gop_coin(coin_kq, '_nen', H) for H in TAM}
+    for ma, ten in TINH_HUONG:
+        sk = {H: _gop_coin(coin_kq, ma, H) for H in TAM}
+        chon = None
+        for H in TAM:
+            e, b = _cong(sk[H], False), _cong(nen[H], False)
+            if e[0] >= MAU_KIEM and b[0]:
+                for chieu in (1, -1):
+                    hon = chieu * (e[1] / e[0] - b[1] / b[0]) - PHI
+                    if chon is None or hon > chon[2]:
+                        chon = (H, chieu, hon)
+        d = dict(ma=ma, ten=ten, n_hoc=_cong(sk[1], False)[0], n_kiem=_cong(sk[1], True)[0], nhan='it_mau')
+        if chon:
+            H, chieu, hon_hoc = chon
+            e, b = _cong(sk[H], True), _cong(nen[H], True)
+            n = e[0]
+            d.update(tam=H, chieu=chieu, hon_hoc=round(hon_hoc, 5), n=n)
+            if n and b[0]:
+                tb_e, tb_b = e[1] / n, b[1] / b[0]
+                so_coin = co_loi = 0
+                for kq in coin_kq.values():
+                    x = _cong(kq.get(ma, {}).get(H, {}), True)
+                    if x[0] >= 20:
+                        so_coin += 1
+                        co_loi += chieu * x[1] / x[0] - PHI > 0
+                lech = []                                   # tung thang: su kien - nen thuong (nhieu coin cung gio la 1 dot -> dem theo thang)
+                for m, x in sk[H].items():
+                    y = nen[H].get(m)
+                    if m // 100 >= NAM_KIEM and x[0] >= 10 and y and y[0]:
+                        lech.append(chieu * (x[1] / x[0] - y[1] / y[0]))
+                M = len(lech)
+                tb = sum(lech) / M if M else 0.0
+                sd = (sum((v - tb) ** 2 for v in lech) / (M - 1)) ** 0.5 if M > 1 else 0.0
+                d.update(truoc_phi=round(chieu * tb_e, 5), loi_kiem=round(chieu * tb_e - PHI, 5), nen_thuong=round(chieu * tb_b, 5),
+                         hon_nen=round(chieu * (tb_e - tb_b), 5), dung=round((e[2] if chieu > 0 else e[3]) / n, 4),
+                         dung_nen=round((b[2] if chieu > 0 else b[3]) / b[0], 4), so_coin=so_coin, coin_co_loi=int(co_loi),
+                         so_thang=M, thang_hon=sum(v > 0 for v in lech), t=round(tb / (sd / M ** 0.5), 2) if sd > 0 else 0.0)
+            if hon_hoc <= 0:
+                d['nhan'] = 'khong'                 # ngay o phan HOC cung khong hon "vao bat ky luc nao" du de bu phi
+            elif n < MAU_KIEM or d.get('so_thang', 0) < 6:
+                d['nhan'] = 'it_mau'
+            elif d['loi_kiem'] > 0 and d['hon_nen'] > 0 and d['t'] >= 2 and so_coin and co_loi / so_coin >= TY_LE_COIN:
+                d['nhan'] = 'dat'
+            elif d['loi_kiem'] > 0 and d['hon_nen'] > 0:
+                d['nhan'] = 'yeu'                   # co loi nhung chua chac khac "vao bat ky luc nao" / khong deu giua cac coin
+            else:
+                d['nhan'] = 'mat'                   # phan HOC hon, phan KIEM khong con
+        ra.append(d)
+    thu_tu = dict(dat=0, yeu=1, mat=2, khong=3, it_mau=4)
+    ra.sort(key=lambda d: (thu_tu[d['nhan']], -(d.get('hon_nen') or -9)))
+    return ra
+
+
+NHAN = {'dat': 'ĐẠT', 'yeu': 'YẾU', 'mat': 'MẤT TÁC DỤNG', 'khong': 'KHÔNG BÙ ĐƯỢC PHÍ', 'it_mau': 'ÍT MẪU'}
+
+
+def _pt(v, so=2):
+    return '—' if v is None else ('%+.*f%%' % (so, v * 100)).replace('.', ',')
+
+
+def van_ban(ds):
+    dong = ['SỔ TAY TÌNH HUỐNG – khung 1 giờ (chọn trên dữ liệu trước %d, kiểm trên dữ liệu từ %d)' % (NAM_KIEM, NAM_KIEM)]
+    for i, d in enumerate(ds, 1):
+        if 'loi_kiem' not in d:
+            dong.append('%d. %s: ÍT MẪU (%d lần)' % (i, d['ten'], d['n_hoc'] + d['n_kiem']))
+            continue
+        dong.append('%d. %s → %s' % (i, d['ten'], NHAN[d['nhan']]))
+        dong.append('   Lịch sử nghiêng về: giá %s trong %d giờ tới. Phần kiểm: %d lần, đúng chiều %s (lúc thường %s); mỗi lần trước phí %s, '
+                    'sau phí %s, lúc thường %s → hơn lúc thường %s; %d/%d coin có lời sau phí; hơn lúc thường ở %d/%d tháng (t = %s).'
+                    % ('TĂNG' if d['chieu'] > 0 else 'GIẢM', d['tam'], d['n'], _pt(d['dung'], 1).lstrip('+'), _pt(d['dung_nen'], 1).lstrip('+'),
+                       _pt(d['truoc_phi']), _pt(d['loi_kiem']), _pt(d['nen_thuong']), _pt(d['hon_nen']),
+                       d['coin_co_loi'], d['so_coin'], d['thang_hon'], d['so_thang'], ('%.1f' % d['t']).replace('.', ',')))
+    dong.append(GHI_CHU)
+    return '\n'.join(dong)
+
+
+# ====================== CHAY ======================
+def _doc_nen(db_path, coin):
+    import sqlite3
+    import pandas as pd
+    c = sqlite3.connect('file:%s?mode=ro' % str(db_path).replace('\\', '/'), uri=True)
+    try:
+        df = pd.read_sql_query("SELECT open_time, open, high, low, close, volume FROM klines WHERE symbol=? AND interval='1h' ORDER BY open_time",
+                               c, params=(coin,))
+    finally:
+        c.close()
+    df.index = pd.to_datetime(df.pop('open_time'), unit='ms')
+    return df
+
+
+def chay(coins, db_path, goc=None, in_ra=print):
+    import time
+    goc = goc or GOC
+    btc = _doc_nen(db_path, 'BTCUSDT')
+    btc_ret = btc['close'].astype(float).pct_change()
+    kq = {}
+    for i, coin in enumerate(coins, 1):
+        kl = btc if coin == 'BTCUSDT' else _doc_nen(db_path, coin)
+        if len(kl) < 3000:
+            in_ra('%s: bo qua (chi %d nen)' % (coin, len(kl)))
+            continue
+        kq[coin] = cham_coin(kl, btc_ret)
+        in_ra('%d/%d %s (%d nen)' % (i, len(coins), coin, len(kl)))
+    ds = tong_hop(kq)
+    tm = os.path.join(goc, 'reports', 'tinh_huong')
+    os.makedirs(tm, exist_ok=True)
+    ra = dict(tao_luc=int(time.time() * 1000), so_coin=len(kq), phi=PHI, nam_kiem=NAM_KIEM, tinh_huong=ds, ghi_chu=GHI_CHU)
+    tam = os.path.join(tm, 'tong_hop.json.tmp')
+    with open(tam, 'w', encoding='utf-8') as f:
+        json.dump(ra, f, ensure_ascii=False)
+    os.replace(tam, os.path.join(tm, 'tong_hop.json'))
+    return ra
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description='So tay tinh huong khung 1 gio (chi doc CSDL)')
+    ap.add_argument('--coin', nargs='*')
+    ap.add_argument('--goc', default=GOC)
+    ap.add_argument('--db')
+    a = ap.parse_args(argv)
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except Exception:
+        pass
+    db = a.db or os.path.join(a.goc, 'data', 'btc.sqlite')
+    coins = a.coin
+    if not coins:
+        with open(os.path.join(os.path.dirname(db), 'universe.json'), encoding='utf-8') as f:
+            coins = [c['symbol'] for c in json.load(f)['coins']]
+    ra = chay(coins, db, a.goc)
+    print(van_ban(ra['tinh_huong']))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,97 @@
+# -*- coding: utf-8 -*-
+"""D7 - so tay tinh huong khung 1 gio: dieu kien khong nhin truoc, mau khong chong lan, chon o phan HOC - kiem o phan KIEM."""
+import os, sys, unittest
+
+GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, GOC)
+import numpy as np
+import pandas as pd
+import lavita_tinh_huong as TH
+
+
+def nen(n=4000, hat=1, bat_dau='2023-06-01'):
+    r = np.random.default_rng(hat)
+    c = 100 * np.exp(np.cumsum(r.normal(0, 0.01, n)))
+    o = np.r_[c[0], c[:-1]]
+    h, l = np.maximum(o, c) * (1 + r.uniform(0, 0.004, n)), np.minimum(o, c) * (1 - r.uniform(0, 0.004, n))
+    return pd.DataFrame(dict(open=o, high=h, low=l, close=c, volume=r.uniform(50, 150, n)), index=pd.date_range(bat_dau, periods=n, freq='1h'))
+
+
+class DieuKien(unittest.TestCase):
+    def test_du_tinh_huong_va_co_xay_ra(self):
+        kl = nen()
+        dk = TH.dieu_kien(kl, kl['close'].pct_change())
+        self.assertEqual(set(dk), set(TH.TEN))
+        self.assertGreaterEqual(len(TH.TINH_HUONG), 20)
+        for ma, m in dk.items():
+            self.assertEqual(len(m), len(kl), ma)
+        for ma in ('rsi_30', 'bb_duoi', 'bb_tren', 'pha_dinh_20', 'do_5', 'bb_duoi_xh_giam'):
+            self.assertGreater(dk[ma].sum(), 0, ma)
+        self.assertTrue((dk['rsi_20'] <= dk['rsi_30']).all())                       # sau hon la tap con
+        self.assertTrue(((dk['bb_duoi_xh_tang'] | dk['bb_duoi_xh_giam']) <= dk['bb_duoi']).all())
+
+    def test_khong_nhin_truoc(self):
+        kl = nen()
+        sau = kl.copy()
+        sau.iloc[3000:] *= 1.7                                                       # doi tuong lai
+        a, b = TH.dieu_kien(kl, kl['close'].pct_change()), TH.dieu_kien(sau, sau['close'].pct_change())
+        for ma in a:
+            self.assertTrue((a[ma][:3000] == b[ma][:3000]).all(), ma)
+
+    def test_khong_co_btc_thi_bo_2_tinh_huong_btc(self):
+        dk = TH.dieu_kien(nen())
+        self.assertNotIn('btc_roi_2', dk)
+
+
+class Cham(unittest.TestCase):
+    def test_khong_chong(self):
+        self.assertEqual(TH.khong_chong([1, 2, 3, 10, 11, 30], 4), [1, 10, 30])
+        self.assertEqual(TH.khong_chong([1, 2, 3], 1), [1, 2, 3])
+        self.assertEqual(TH.khong_chong([], 8), [])
+
+    def test_cham_coin_theo_thang(self):
+        kl = nen(6000, bat_dau='2023-09-01')                                         # vat qua dau 2024
+        kq = TH.cham_coin(kl, kl['close'].pct_change())
+        x = kq['bb_duoi'][1]
+        self.assertGreater(TH._cong(x, False)[0], 0)
+        self.assertGreater(TH._cong(x, True)[0], 0)
+        self.assertEqual(TH._cong(kq['_nen'][1], False)[0] + TH._cong(kq['_nen'][1], True)[0], len(kl) - 1)   # nen thuong = moi nen
+        self.assertLessEqual(TH._cong(kq['bb_duoi'][24], False)[0], TH._cong(x, False)[0])   # tam dai: it mau hon vi khong chong lan
+
+    def _kq(self, hoc, kiem, nen_tb=0.0):
+        """hoc / kiem: loi trung binh moi lan cua tinh huong o tam 4; 12 thang moi phan, 40 lan / thang; nen thuong = nen_tb."""
+        def thang(tb, nam, lech=0.002):
+            return {nam * 100 + m: [40, 40 * (tb + (lech if m % 2 else -lech)), 24, 16] for m in range(1, 13)}
+        ra = {'_nen': {H: {**thang(nen_tb, 2023, 0), **thang(nen_tb, 2025, 0)} for H in TH.TAM}}
+        ra['rsi_30'] = {H: {**thang(hoc if H == 4 else nen_tb, 2023), **thang(kiem if H == 4 else nen_tb, 2025)} for H in TH.TAM}
+        return ra
+
+    def _d(self, kq, so=3):
+        return [x for x in TH.tong_hop({'C%d' % i: kq for i in range(so)}) if x['ma'] == 'rsi_30'][0]
+
+    def test_tong_hop_chon_o_hoc_kiem_o_kiem(self):
+        d = self._d(self._kq(0.01, 0.008))
+        self.assertEqual((d['tam'], d['chieu'], d['nhan']), (4, 1, 'dat'))
+        self.assertAlmostEqual(d['loi_kiem'], 0.008 - TH.PHI)
+        self.assertEqual((d['coin_co_loi'], d['so_coin'], d['thang_hon'], d['so_thang']), (3, 3, 12, 12))
+        self.assertEqual(self._d(self._kq(0.01, -0.004))['nhan'], 'mat')             # hoc hon, kiem am
+        self.assertEqual(self._d(self._kq(0.001, 0.001))['nhan'], 'khong')           # hon it hon phi
+        d = self._d(self._kq(-0.01, -0.009))
+        self.assertEqual((d['chieu'], d['nhan']), (-1, 'dat'))
+
+    def test_loi_do_thi_truong_tang_chung_khong_duoc_tinh(self):
+        """Tinh huong +1% nhung luc thuong cung +1% (thi truong tang chung) -> khong hon luc thuong -> khong DAT."""
+        d = self._d(self._kq(0.01, 0.01, nen_tb=0.01))
+        self.assertNotEqual(d['nhan'], 'dat')
+        self.assertIn(d['nhan'], ('khong', 'mat', 'yeu'))
+
+    def test_van_ban_khong_khuyen_mua_ban(self):
+        vb = TH.van_ban(TH.tong_hop({'A': self._kq(0.01, 0.008)}))
+        self.assertIn('không phải khuyến nghị đầu tư', vb)
+        self.assertIn('lúc thường', vb)
+        for cam in ('nên mua', 'nên bán', 'Nên mua', 'Nên bán'):
+            self.assertNotIn(cam, vb)
+
+
+if __name__ == '__main__':
+    unittest.main()
