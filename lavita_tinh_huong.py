@@ -153,11 +153,11 @@ def _gop_coin(coin_kq, ma, H):
     return ra
 
 
-def tong_hop(coin_kq, khung='1h'):
+def tong_hop(coin_kq, khung='1h', tam=None, chieu_ds=(1, -1)):
     """coin_kq: {coin: cham_coin(...)} -> danh sach tinh huong da xep.
     Chon chieu + tam giu o phan HOC theo muc HON so voi "vao bat ky luc nao" tru phi; bao ket qua cua lua chon do o phan KIEM."""
     ra = []
-    TAM = TAM_KHUNG[khung]
+    TAM = tam or TAM_KHUNG[khung]
     nen = {H: _gop_coin(coin_kq, '_nen', H) for H in TAM}
     for ma, ten in TINH_HUONG:
         sk = {H: _gop_coin(coin_kq, ma, H) for H in TAM}
@@ -165,11 +165,11 @@ def tong_hop(coin_kq, khung='1h'):
         for H in TAM:
             e, b = _cong(sk[H], False), _cong(nen[H], False)
             if e[0] >= MAU_KIEM and b[0]:
-                for chieu in (1, -1):
+                for chieu in chieu_ds:
                     hon = chieu * (e[1] / e[0] - b[1] / b[0]) - PHI
                     if chon is None or hon > chon[2]:
                         chon = (H, chieu, hon)
-        d = dict(ma=ma, ten=ten, khung=khung, n_hoc=_cong(sk[1], False)[0], n_kiem=_cong(sk[1], True)[0], nhan='it_mau')
+        d = dict(ma=ma, ten=ten, khung=khung, n_hoc=_cong(sk[TAM[0]], False)[0], n_kiem=_cong(sk[TAM[0]], True)[0], nhan='it_mau')
         if chon:
             H, chieu, hon_hoc = chon
             e, b = _cong(sk[H], True), _cong(nen[H], True)
@@ -193,7 +193,7 @@ def tong_hop(coin_kq, khung='1h'):
                 sd = (sum((v - tb) ** 2 for v in lech) / (M - 1)) ** 0.5 if M > 1 else 0.0
                 d.update(truoc_phi=round(chieu * tb_e, 5), loi_kiem=round(chieu * tb_e - PHI, 5), nen_thuong=round(chieu * tb_b, 5),
                          hon_nen=round(chieu * (tb_e - tb_b), 5), dung=round((e[2] if chieu > 0 else e[3]) / n, 4),
-                         dung_nen=round((b[2] if chieu > 0 else b[3]) / b[0], 4), so_coin=so_coin, coin_co_loi=int(co_loi),
+                         dung_nen=round((b[2] if chieu > 0 else b[3]) / b[0], 4), cham=round(e[3] / n, 4), cham_nen=round(b[3] / b[0], 4), so_coin=so_coin, coin_co_loi=int(co_loi),
                          so_thang=M, thang_hon=sum(v > 0 for v in lech), t=round(tb / (sd / M ** 0.5), 2) if sd > 0 else 0.0)
             if hon_hoc <= 0:
                 d['nhan'] = 'khong'                 # ngay o phan HOC cung khong hon "vao bat ky luc nao" du de bu phi
@@ -208,6 +208,92 @@ def tong_hop(coin_kq, khung='1h'):
         ra.append(d)
     thu_tu = dict(dat=0, yeu=1, mat=2, khong=3, it_mau=4)
     ra.sort(key=lambda d: (thu_tu[d['nhan']], -(d.get('hon_nen') or -9)))
+    return ra
+
+
+# ====================== CHOT LOI THEO GIA CAO NHAT TRONG 24 GIO ======================
+CUA_SO = 24                                   # so nen 1 gio sau khi mua
+MUC_LOI = (0.01, 0.02, 0.03)                  # muc loi SAU PHI muon chot (dat lenh ban san o gia mua x (1 + muc + PHI))
+MUC_CAT = (None, 0.03, 0.05)                  # cat lo: khong / -3% / -5% (cham la ban, van mat phi)
+PHUONG_AN = [(L, C) for L in MUC_LOI for C in MUC_CAT]
+
+
+def ten_pa(pa):
+    L, C = pa
+    return 'chốt lời %+.0f%%, %s' % (L * 100, 'không cắt lỗ' if C is None else 'cắt lỗ −%.0f%%' % (C * 100))
+
+
+def ket_qua_chot(c, h, l, vt, pa):
+    """Mua o gia dong nen vt; trong CUA_SO nen sau: gia CAO NHAT cham muc chot -> loi L; gia THAP NHAT cham muc cat truoc (hoac cung nen) -> lo C + phi;
+    khong cham gi -> ban o gia dong nen cuoi. -> (loi sau phi cua tung lan, co cham muc chot khong)."""
+    import numpy as np
+    L, C = pa
+    k = vt[:, None] + 1 + np.arange(CUA_SO)[None, :]
+    gia = c[vt]
+    ch = h[k] >= (gia * (1 + L + PHI))[:, None]
+    t_chot = np.where(ch.any(axis=1), ch.argmax(axis=1), CUA_SO + 1)
+    if C is None:
+        t_cat = np.full(len(vt), CUA_SO + 2)
+    else:
+        ct = l[k] <= (gia * (1 - C))[:, None]
+        t_cat = np.where(ct.any(axis=1), ct.argmax(axis=1), CUA_SO + 2)
+    cuoi = c[vt + CUA_SO] / gia - 1 - PHI
+    duoc = (t_chot < t_cat) & (t_chot <= CUA_SO)                                   # cung nen: tinh la cat lo truoc (than trong)
+    loi = np.where(duoc, L, np.where(t_cat <= CUA_SO, -(C or 0) - PHI, cuoi))
+    return loi, duoc
+
+
+def _gom_chot(loi, duoc, ym):
+    import numpy as np
+    ra = {}
+    for m in np.unique(ym):
+        g = ym == m
+        x = loi[g]
+        ra[int(m)] = [int(len(x)), float(x.sum()) + PHI * len(x), int((x > 0).sum()), int(duoc[g].sum())]   # tong + PHI: tong_hop tru PHI lai
+    return ra
+
+
+def cham_coin_chot(kl, btc_ret=None):
+    """Nhu cham_coin nhung khoa la PHUONG_AN; moi o [n, tong loi (+phi), so lan CO LOI, so lan cham muc chot]. Nen 1 gio."""
+    import numpy as np
+    dk = dieu_kien(kl, btc_ret)
+    c, h, l = (kl[x].astype(float).values for x in ('close', 'high', 'low'))
+    ym = (kl.index.year * 100 + kl.index.month).values
+    tat = np.arange(len(c) - CUA_SO)
+    ra = {'_nen': {}}
+    for pa in PHUONG_AN:
+        ra['_nen'][pa] = _gom_chot(*ket_qua_chot(c, h, l, tat, pa), ym[tat]) if len(tat) else {}
+    for ma, m in dk.items():
+        vt = np.flatnonzero(m)
+        vt = vt[np.diff(vt, prepend=-10 ** 9) >= CUA_SO]
+        vt = vt[vt + CUA_SO < len(c)]
+        ra[ma] = {pa: (_gom_chot(*ket_qua_chot(c, h, l, vt, pa), ym[vt]) if len(vt) else {}) for pa in PHUONG_AN}
+    return ra
+
+
+def van_ban_chot(ds):
+    dong = ['MUA KHI CÓ TÌNH HUỐNG, ĐẶT SẴN GIÁ CHỐT LỜI TRONG 24 GIỜ – nến 1 giờ (chọn trước %d, kiểm từ %d)' % (NAM_KIEM, NAM_KIEM)]
+    for i, d in enumerate(ds, 1):
+        if 'loi_kiem' not in d:
+            dong.append('%d. %s: ÍT MẪU (%d lần)' % (i, d['ten'], d['n_hoc'] + d['n_kiem']))
+            continue
+        dong.append('%d. %s → %s' % (i, d['ten'], NHAN[d['nhan']]))
+        dong.append('   Phương án tốt nhất ở phần học: %s. Phần kiểm: %d lần; chạm mức chốt %s (lúc thường %s); có lời %s (lúc thường %s); '
+                    'trung bình mỗi lần sau phí %s (lúc thường %s); %d/%d coin có lời; hơn lúc thường ở %d/%d tháng (t = %s).'
+                    % (ten_pa(d['tam']), d['n'], _pt(d['cham'], 1).lstrip('+'), _pt(d['cham_nen'], 1).lstrip('+'), _pt(d['dung'], 1).lstrip('+'),
+                       _pt(d['dung_nen'], 1).lstrip('+'), _pt(d['loi_kiem']), _pt(d['nen_thuong'] - PHI),
+                       d['coin_co_loi'], d['so_coin'], d['thang_hon'], d['so_thang'], ('%.1f' % d['t']).replace('.', ',')))
+    dong.append(GHI_CHU)
+    return chr(10).join(dong)
+
+
+def bang_nen_chot(coin_kq):
+    """Luc thuong (mua bat ky luc nao), phan KIEM: moi phuong an -> (ty le cham muc chot, ty le co loi, loi trung binh sau phi)."""
+    ra = []
+    for pa in PHUONG_AN:
+        b = _cong(_gop_coin(coin_kq, '_nen', pa), True)
+        if b[0]:
+            ra.append((ten_pa(pa), b[3] / b[0], b[2] / b[0], b[1] / b[0] - PHI))
     return ra
 
 
@@ -253,7 +339,7 @@ def _doc_nen(db_path, coin, khung='1h'):
     return df
 
 
-def chay(coins, db_path, goc=None, in_ra=print, khung='1h'):
+def chay(coins, db_path, goc=None, in_ra=print, khung='1h', chot=False):
     import time
     goc = goc or GOC
     btc = _doc_nen(db_path, 'BTCUSDT', khung)
@@ -264,16 +350,19 @@ def chay(coins, db_path, goc=None, in_ra=print, khung='1h'):
         if len(kl) < 3000 * (60 // KHUNG[khung]):
             in_ra('%s: bo qua (chi %d nen)' % (coin, len(kl)))
             continue
-        kq[coin] = cham_coin(kl, btc_ret, khung)
+        kq[coin] = cham_coin_chot(kl, btc_ret) if chot else cham_coin(kl, btc_ret, khung)
         in_ra('%d/%d %s (%d nen)' % (i, len(coins), coin, len(kl)))
-    ds = tong_hop(kq, khung)
+    ds = tong_hop(kq, khung, PHUONG_AN, (1,)) if chot else tong_hop(kq, khung)
+    ten_file = 'chot_loi' if chot else 'tong_hop_%s' % khung
     tm = os.path.join(goc, 'reports', 'tinh_huong')
     os.makedirs(tm, exist_ok=True)
     ra = dict(tao_luc=int(time.time() * 1000), khung=khung, so_coin=len(kq), phi=PHI, nam_kiem=NAM_KIEM, tinh_huong=ds, ghi_chu=GHI_CHU)
-    tam = os.path.join(tm, 'tong_hop_%s.json.tmp' % khung)
+    if chot:
+        ra['luc_thuong'] = bang_nen_chot(kq)
+    tam = os.path.join(tm, ten_file + '.json.tmp')
     with open(tam, 'w', encoding='utf-8') as f:
         json.dump(ra, f, ensure_ascii=False)
-    os.replace(tam, os.path.join(tm, 'tong_hop_%s.json' % khung))
+    os.replace(tam, os.path.join(tm, ten_file + '.json'))
     return ra
 
 
@@ -285,6 +374,7 @@ def main(argv=None):
     ap.add_argument('--db')
     ap.add_argument('--khung', default='1h', choices=list(KHUNG))
     ap.add_argument('--universe')
+    ap.add_argument('--chot', action='store_true', help='do phuong an chot loi theo gia cao nhat trong 24 gio (nen 1h)')
     a = ap.parse_args(argv)
     try:
         sys.stdout.reconfigure(encoding='utf-8')
@@ -295,8 +385,11 @@ def main(argv=None):
     if not coins:
         with open(a.universe or os.path.join(os.path.dirname(db), 'universe.json'), encoding='utf-8') as f:
             coins = [c['symbol'] for c in json.load(f)['coins']]
-    ra = chay(coins, db, a.goc, khung=a.khung)
-    print(van_ban(ra['tinh_huong']))
+    ra = chay(coins, db, a.goc, khung=a.khung, chot=a.chot)
+    if a.chot:
+        for ten, cham, co_loi, tb in ra['luc_thuong']:
+            print('LUC THUONG | %s | cham %.1f%% | co loi %.1f%% | trung binh %+.2f%%' % (ten, cham * 100, co_loi * 100, tb * 100))
+    print(van_ban_chot(ra['tinh_huong']) if a.chot else van_ban(ra['tinh_huong']))
     return 0
 
 

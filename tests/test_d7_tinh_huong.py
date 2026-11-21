@@ -103,5 +103,54 @@ class Cham(unittest.TestCase):
             self.assertNotIn(cam, vb)
 
 
+class ChotLoi(unittest.TestCase):
+    def _nen(self, cao, thap, dong_cuoi):
+        """1 lan mua o gia 100 tai nen 0; 24 nen sau: cao / thap la {vi tri: gia}; con lai dung yen o 100."""
+        n = TH.CUA_SO + 1
+        c, h, l = np.full(n, 100.0), np.full(n, 100.0), np.full(n, 100.0)
+        for i, g in cao.items():
+            h[i] = g
+        for i, g in thap.items():
+            l[i] = g
+        c[-1] = dong_cuoi
+        return c, h, l, np.array([0])
+
+    def test_cham_muc_chot_thi_loi_dung_muc(self):
+        loi, duoc = TH.ket_qua_chot(*self._nen({5: 101.3}, {}, 100), (0.01, None))
+        self.assertTrue(duoc[0])
+        self.assertAlmostEqual(loi[0], 0.01)
+        loi, duoc = TH.ket_qua_chot(*self._nen({5: 101.1}, {}, 100), (0.01, None))     # +1,1% chua du 1% + phi 0,2%
+        self.assertFalse(duoc[0])
+        self.assertAlmostEqual(loi[0], -TH.PHI)                                        # ban o gia dong nen cuoi = hoa, mat phi
+
+    def test_khong_cham_thi_ban_cuoi_ngay(self):
+        loi, duoc = TH.ket_qua_chot(*self._nen({}, {7: 90}, 93), (0.02, None))
+        self.assertFalse(duoc[0])
+        self.assertAlmostEqual(loi[0], -0.07 - TH.PHI)
+
+    def test_cat_lo_truoc_va_cung_nen_tinh_la_cat(self):
+        loi, duoc = TH.ket_qua_chot(*self._nen({9: 103}, {4: 96}, 103), (0.02, 0.03))  # cat lo o nen 4, truoc khi len
+        self.assertFalse(duoc[0])
+        self.assertAlmostEqual(loi[0], -0.03 - TH.PHI)
+        loi, duoc = TH.ket_qua_chot(*self._nen({4: 103}, {4: 96}, 103), (0.02, 0.03))  # cung nen -> than trong: cat lo
+        self.assertFalse(duoc[0])
+        loi, duoc = TH.ket_qua_chot(*self._nen({3: 103}, {4: 96}, 90), (0.02, 0.03))   # chot truoc
+        self.assertTrue(duoc[0])
+        self.assertAlmostEqual(loi[0], 0.02)
+
+    def test_cham_coin_chot_va_tong_hop(self):
+        kl = nen(6000, bat_dau='2023-09-01')
+        kq = TH.cham_coin_chot(kl, kl['close'].pct_change())
+        self.assertEqual(set(kq['_nen']), set(TH.PHUONG_AN))
+        x = TH._cong(kq['_nen'][(0.01, None)], True)
+        self.assertGreaterEqual(x[2], x[3])                                            # cham muc chot thi chac chan co loi
+        ds = TH.tong_hop({'A': kq, 'B': kq}, '1h', TH.PHUONG_AN, (1,))
+        self.assertEqual(len(ds), len(TH.TINH_HUONG))
+        self.assertTrue(all(d.get('chieu', 1) == 1 for d in ds))                       # chi xet chieu mua
+        vb = TH.van_ban_chot(ds)
+        self.assertIn('không phải khuyến nghị đầu tư', vb)
+        self.assertEqual(len(TH.bang_nen_chot({'A': kq})), len(TH.PHUONG_AN))
+
+
 if __name__ == '__main__':
     unittest.main()
