@@ -94,5 +94,7 @@ body.thu-gon nav a,body.thu-gon .side-foot a{justify-content:center;padding:9px 
  .toast{left:10px;right:10px;bottom:10px}.toast div{max-width:none}
  input,select{max-width:100%}
  #p-xu-huong table{min-width:900px}
+ #tmCH table{min-width:640px}#p-chi-so #csBang table{min-width:620px}
+ pre{white-space:pre-wrap;word-break:break-word;font-size:12px}.btn.sm{padding:7px 10px}
 }
 @media print{aside,#dau,#phu,.toast,.btn{display:none!important}main{height:auto;overflow:visible}body{display:block}}

@@ -70,4 +70,14 @@ Xong khi: test nút bấm; chụp thử trang ở bề ngang 375 px.
   Cài đặt + "Xem thử" + "Gửi thử qua Telegram" ở trang Cảnh báo tự động; bot `/bantin`, `/bantin tuan`. Cấu hình `data\ban_tin.json`. 10 test.
   Chưa kiểm thử thật: chưa gửi tin thật nào qua Telegram (nội dung đã xem thử với số liệu thật). Lưu ý: bản báo cáo ngày kiểu cũ (`pipeline.daily_job`, 07:00) vẫn giữ nguyên –
   nếu anh thấy 2 tin buổi sáng thì báo để tắt bản cũ.
+- 21/11 – D5 XONG trên nhánh `d4-5-dien-thoai` (xếp trên D4), chờ anh duyệt: bot có NÚT BẤM (bàn phím trả lời của Telegram, bấm nút = gửi đúng lệnh đó):
+  hàng coin đang theo dõi, /bantin /xuhuong /canhbao, /danhmuc /chiso /trogiup; vừa hỏi 1 coin thì thêm hàng khung (4h, 1d, 1w) + biểu đồ + chỉ số của coin đó.
+  Giao diện: khung đã có sẵn bố cục màn hình hẹp (menu trượt); thêm quy tắc cho bảng cài đặt cảnh báo, bảng chỉ số, khung xem thử bản tin, nút to hơn.
+  Đã xem thử ở bề ngang 375 px: trang Chỉ số và Cảnh báo tự động không tràn ngang, bảng rộng cuộn trong thẻ. 7 test.
+  Chưa kiểm thử thật: nút bấm chưa thử trên Telegram thật (cần gộp main rồi khởi động lại bot). Xem giao diện từ ngoài nhà: KHÔNG làm (cần mở cổng mạng – hỏi anh riêng).
+- 21/11 – D3: kiểm tra lại tác vụ `LAVITA_COIN_TU_BAT` – đang bật, lần chạy gần nhất 12:12 kết quả 0, giao diện 8766 đang nghe trên 127.0.0.1. Không đổi gì.
+- 21/11 – Toàn bộ `unittest discover -s tests` trên nhánh `d4-5-dien-thoai`: 287 test đạt (4 bỏ qua, 1 lỗi dự kiến có sẵn).
+- CÁCH GỘP (khi anh nói "gộp"): các nhánh xếp chồng D0 → D2 → D1 → D4 → D5, gộp cả đợt bằng `git merge --ff-only refs/heads/d4-5-dien-thoai`, hoặc từng phần theo đúng thứ tự đó.
+  Sau khi gộp: (1) mở trang Chỉ số bấm "Đo lại" (3 phút); (2) chạy `.venv\Scripts\python.exe lavita_canh_bao_kc.py` (1,5 phút); (3) khởi động lại bot + giao diện
+  (tắt 2 cửa sổ, `LAVITA_COIN_TU_BAT` tự bật lại trong 10 phút) để có nút bấm và trang mới.
   D2 – chưa kiểm thử thật: chưa có tin cảnh báo thật nào được gửi kèm câu mới (chờ lần cảnh báo kế tiếp sau khi gộp và sau lần đo Chủ nhật / chạy tay `lavita_canh_bao_kc.py`). Kết quả thật đang nằm ở `E:\THANH\BTC_FORECAST_D4\reports\chi_so\` – sau khi gộp main cần bấm "Đo lại" 1 lần (3 phút).

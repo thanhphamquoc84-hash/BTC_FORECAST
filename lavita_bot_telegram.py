@@ -282,7 +282,7 @@ def gui_anh_tg(tk, chat, anh, chu='', _mo=None):
         return json.loads(r.read().decode('utf-8'))
 
 
-def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None):
+def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None, ban_phim=None):
     """1 lo getUpdates -> (offset moi, so tin da tra loi, so tin bo qua). Chi tra loi chat_duoc."""
     off, tra, bo = None, 0, 0
     for u in cap_nhat:
@@ -306,10 +306,34 @@ def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None):
                 tl = ''
             except Exception as e:
                 tl = 'Không gửi được ảnh biểu đồ (%s). %s' % (type(e).__name__, tl.get('chu', ''))
-        for doan in cat(tl):
-            gui(doan)
+        cac = cat(tl)
+        for i, doan in enumerate(cac):
+            if ban_phim and i == len(cac) - 1:         # D5: nut bam di kem phan cuoi cua cau tra loi
+                gui(doan, ban_phim(m['text']))
+            else:
+                gui(doan)
         tra += 1
     return off, tra, bo
+
+
+# ---------- D5: nut bam thay cho go lenh (ban phim tra loi cua Telegram; bam nut = gui dung dong lenh do) ----------
+LENH_CHUNG = ('start', 'trogiup', 'help', 'suckhoe', 'xuhuong', 'canhbao', 'boicanh', 'chienluoc', 'chiso', 'theodoi', 'bantin', 'danhmuc', 'bieudo')
+
+
+def ban_phim(text='', coins=None):
+    """Ban phim nut bam theo ngu canh: vua hoi 1 coin -> hang dau la cac khung + bieu do + chi so cua coin do. -> reply_markup."""
+    coins = [s[:-4].lower() if s.upper().endswith('USDT') else s.lower() for s in (coins or ['BTCUSDT'])][:4]
+    tu = (text or '').strip().split()
+    lenh = tu[0][1:].split('@')[0].lower() if tu and tu[0].startswith('/') else ''
+    ma = tu[1].lower() if lenh in ('bieudo', 'chiso') and len(tu) > 1 else lenh
+    hang = []
+    if ma and ma not in LENH_CHUNG and ma.isalnum() and len(ma) <= 12:
+        ma = ma[:-4] if ma.endswith('usdt') else ma
+        hang.append(['/%s 4h' % ma, '/%s 1d' % ma, '/%s 1w' % ma])
+        hang.append(['/%s' % ma, '/bieudo %s' % ma, '/chiso %s' % ma])
+    hang.append(['/' + c for c in coins])
+    hang += [['/bantin', '/xuhuong', '/canhbao'], ['/danhmuc', '/chiso', '/trogiup']]
+    return dict(keyboard=[[dict(text=t) for t in h] for h in hang], resize_keyboard=True, is_persistent=True)
 
 
 def nhip(goc):
@@ -327,7 +351,15 @@ def vong_lap(goc=None):
     if not (tk and chat):
         print('Chua luu token / chat id Telegram (trang Cai dat / Chay). Khong chay bot.')
         return 2
-    gui = lambda t: _goi(tk, 'sendMessage', dict(chat_id=chat, text=t, disable_web_page_preview=True), 20)      # noqa: E731
+    gui = lambda t, bp=None: _goi(tk, 'sendMessage', dict(chat_id=chat, text=t, disable_web_page_preview=True, **(dict(reply_markup=bp) if bp else {})), 20)      # noqa: E731
+
+    def phim(text):                                    # D5: nut bam theo danh sach coin dang theo doi (doc lai moi lan, loi -> BTC)
+        try:
+            XH = _mods()[1]
+            XH._gan_mac_dinh()
+            return ban_phim(text, XH._G['watchlist']() if XH._G['watchlist'] else None)
+        except Exception:
+            return ban_phim(text)
     tt = _doc_tt(goc)
     print('Bot Telegram dang chay (chi doc). Dong cua so nay de tat.')
     lan_gs = 0
@@ -335,7 +367,7 @@ def vong_lap(goc=None):
         nhip(goc)                                      # nhip song cho lavita_tu_bat.py (biet bot con chay)
         try:
             r = _goi(tk, 'getUpdates', dict(offset=tt.get('offset'), timeout=50, allowed_updates=['message']), 70)
-            off, tra, bo = xu_ly(r.get('result') or [], chat, gui, goc, gui_anh=lambda a, c: gui_anh_tg(tk, chat, a, c))
+            off, tra, bo = xu_ly(r.get('result') or [], chat, gui, goc, gui_anh=lambda a, c: gui_anh_tg(tk, chat, a, c), ban_phim=phim)
             if off:
                 tt['offset'] = off
                 _ghi_tt(goc, tt)
