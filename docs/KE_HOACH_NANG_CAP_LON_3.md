@@ -64,3 +64,11 @@ Mô hình chung 50 coin cho khung 1 ngày / 1 tuần / 1 tháng; vùng nền HAR
   Benjamini-Hochberg 10%), trang "Chiến lược theo coin", lệnh bot `/chienluoc`, tự chạy lại Chủ nhật 05 giờ. Kết quả 21/11 (`reports\chien_luoc\ket_qua.json`):
   ĐẠT 0 · chưa đủ bằng chứng 6 (DOGE, ENA, ETC, NEAR, POL, QNT) · không đạt 34 · không đủ dữ liệu 10.
   CHƯA LÀM: theo dõi tín hiệu về sau và tự chấm (chỉ có ý nghĩa khi có quy tắc ĐẠT); báo Telegram khi quy tắc ĐẠT thỏa điều kiện vào.
+- R1 ĐÃ GỘP main (`4577a71`). R2 trên nhánh `r2-hoan-thien`, chờ duyệt:
+  - Bot: `/danhmuc` (giá trị, lãi/lỗ, rủi ro 1 ngày, nếu BTC giảm 10/20%), `/bieudo btc` (ảnh PNG giá 7 ngày + vùng dự báo, `lavita_bieu_do.py`).
+  - `lavita_canh_bao_kc.py` → `reports\canh_bao_kiem_chung.json`: sau cảnh báo ra dưới / trên vùng 90% và vùng rộng, 24 giờ sau giá đi thế nào (vùng thay thế từ biến động 90 ngày,
+    vì lịch sử dự báo thật còn ngắn); câu kiểm chứng gắn vào tin cảnh báo + bảng ở trang Cảnh báo tự động; tự đo lại Chủ nhật 05 giờ.
+    Kết quả 21/11: ra DƯỚI vùng 90% → 24 giờ sau tăng nhiều hơn bình thường rõ ở 18/48 coin; ra TRÊN → không khác bình thường (45/48); vùng rộng → biến động sau đó lớn hơn ở 39/48 coin.
+  - Cảnh báo "Rủi ro danh mục vượt ngưỡng" (ngưỡng % đặt ở trang Cảnh báo tự động, mặc định 10%).
+  - Trang Công cụ rủi ro: so sánh 2–5 quy tắc tự đặt (tham số riêng).
+  - CHƯA LÀM: kiểm chứng riêng cho gãy mốc / nhiều khung đổi xu hướng (dùng kiểm chứng của trang Xu hướng).

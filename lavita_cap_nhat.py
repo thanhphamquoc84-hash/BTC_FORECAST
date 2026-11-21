@@ -124,6 +124,7 @@ def main():
                     with open(GOC / 'data' / 'universe.json', encoding='utf-8') as f:
                         coins = [c['symbol'] for c in _json.load(f)['coins']]
                     log.info('Chien luoc: %s', CL.chay(coins, str(GOC), in_ra=lambda *a: None)['dem'])
+                    __import__('lavita_canh_bao_kc').chay(coins, str(GOC))          # R2: do lai "sau canh bao gia di the nao"
                 _buoc(log, loi, 'Kiem thu chien luoc', _chien_luoc)
         sl = VH.sao_luu(str(cfg.db_path))
         if sl.get('loi'):

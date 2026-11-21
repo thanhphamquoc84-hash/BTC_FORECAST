@@ -86,6 +86,9 @@ def nk_xoa(d):
     return dict(thong_bao='Đã xóa', nhat_ky=CC.nk_xem(_db_path(), _goc()))
 
 
+KHOA_QT = ('vao', 'vao_n', 'vao_pct', 'vung', 'vung_khung', 'ra_giu', 'ra_cat_lo', 'ra_chot_loi')
+
+
 def so_sanh(d):
     """So 5 dieu kien vao voi CUNG coin, giai doan va cach ra."""
     d = d or {}
@@ -94,10 +97,21 @@ def so_sanh(d):
         raise RuntimeError('Chưa cài môi trường .venv (cần pandas).')
     chung = {k: d.get(k) for k in ('ngay', 'ra_giu', 'ra_cat_lo', 'ra_chot_loi', 'phi') if d.get(k) not in (None, '')}
     chung.update(coin=CC.chuan_coin(d.get('coin') or 'BTC'), ngau_nhien=100)
-    vao = [v for v in (d.get('vao') or VAO) if v in VAO][:5]
-    if len(vao) < 2:
-        raise ValueError('Chọn ít nhất 2 điều kiện vào để so sánh')
-    r = subprocess.run([py, os.path.join(_goc(), 'lavita_so_sanh.py'), '--db', _db_path()], input=json.dumps(dict(ds=[dict(chung, vao=v) for v in vao])).encode('utf-8'),
+    if isinstance(d.get('ds'), list):               # R2: quy tac tu dat (2-5 quy tac, moi cai tham so rieng; cung coin + giai doan)
+        if not 2 <= len(d['ds']) <= 5:
+            raise ValueError('Cần 2 đến 5 quy tắc để so sánh')
+        chung = {k: v for k, v in chung.items() if k in ('coin', 'ngay', 'phi', 'ngau_nhien')}
+        ds = []
+        for x in d['ds']:
+            if not isinstance(x, dict) or x.get('vao') not in VAO:
+                raise ValueError('Quy tắc sai dạng')
+            ds.append(dict(chung, **{k: x[k] for k in KHOA_QT if x.get(k) not in (None, '')}))
+    else:
+        vao = [v for v in (d.get('vao') or VAO) if v in VAO][:5]
+        if len(vao) < 2:
+            raise ValueError('Chọn ít nhất 2 điều kiện vào để so sánh')
+        ds = [dict(chung, vao=v) for v in vao]
+    r = subprocess.run([py, os.path.join(_goc(), 'lavita_so_sanh.py'), '--db', _db_path()], input=json.dumps(dict(ds=ds)).encode('utf-8'),
                        capture_output=True, timeout=540, cwd=_goc(), env=dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1'),
                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     try:
@@ -122,7 +136,12 @@ HTML = r'''<section class="page" id="p-cong-cu">
    Coin <input id="ssCoin" value="BTC" size="6" __O__> Số ngày <input id="ssNgay" value="365" size="4" __O__> Giữ tối đa <input id="ssGiu" value="72" size="4" __O__> giờ ·
    Cắt lỗ <input id="ssCL" value="0" size="3" __O__> % · Chốt lời <input id="ssCLoi" value="0" size="3" __O__> % (0 = không dùng) <button class="btn sm pri" id="ssChay">So sánh</button></div>
    <div class="hint sm">Cùng coin, cùng giai đoạn, cùng cách ra; chỉ khác điều kiện vào. Có phí và trượt giá. Xếp hạng theo nửa đầu rồi xem nửa sau để biết thứ hạng có giữ được không. Máy đang bận có thể mất vài phút.</div>
-   <div id="ssKQ" class="sm" style="margin-top:8px"></div></div>
+   <div id="ssKQ" class="sm" style="margin-top:8px"></div>
+   <details style="margin-top:10px"><summary style="cursor:pointer"><b>Hoặc so sánh quy tắc tự đặt (2–5 quy tắc, tham số riêng)</b></summary>
+    <div class="sm" style="margin-top:6px">Dùng coin và số ngày ở trên. "N giờ" và "X %" chỉ dùng cho cách vào có ghi N, X; vùng 70/90 chỉ dùng cho cách vào theo vùng (khung 1 ngày).</div>
+    <div id="ssQT" class="sm" style="overflow-x:auto;margin-top:6px"></div>
+    <div style="margin-top:6px"><button class="btn sm" id="ssThem">+ Thêm quy tắc</button> <button class="btn sm pri" id="ssChay2">So sánh quy tắc tự đặt</button></div>
+    <div id="ssKQ2" class="sm" style="margin-top:8px"></div></details></div>
   <div class="card"><h2>Nhật ký quyết định</h2><div class="sm">
    Coin <input id="nkCoin" value="BTC" size="6" __O__> <select id="nkHD" __O__></select> Giá lúc quyết định <input id="nkGia" size="9" __O__> Mốc dừng (nếu có) <input id="nkDung" size="9" __O__><br>
    <input id="nkLyDo" placeholder="Lý do (bắt buộc): vì sao quyết định như vậy?" style="width:100%;margin-top:6px"> <input id="nkKV" placeholder="Kỳ vọng / điều kiện sẽ đổi ý (tùy chọn)" style="width:100%;margin-top:6px">
@@ -149,13 +168,22 @@ $('#ccCoin').addEventListener('change',()=>{$('#ccVao').value='';ccTai()});
 $('#ccTinh').onclick=async()=>{try{const q=new URLSearchParams({lenh:'co_vi_the',coin:$('#ccCoin').value,von:$('#ccVon').value,rui_ro:$('#ccRR').value,gia_vao:$('#ccVao').value,gia_dung:$('#ccDung').value});
  const r=await api('/api/mr/cong-cu?'+q);$('#ccKQ').innerHTML=`<div>Mua tối đa <b>${ccSo(r.so_luong,6)}</b> ${esc($('#ccCoin').value.toUpperCase())} ≈ <b>${ccSo(r.gia_tri)} USDT</b> (${ccPt(r.ty_le_von,0).replace('+','')} vốn). Mốc dừng cách giá vào ${ccPt(-r.khoang_dung)}; nếu chạm mốc, mất khoảng <b>${ccSo(r.mat_neu_cham)} USDT</b> (đã tính phí 2 đầu).</div>`+r.canh_bao.map(c=>'<div style="color:var(--wa)">⚠ '+esc(c)+'</div>').join('')+'<div class="hint sm">'+esc(r.ghi_chu)+'</div>'}
  catch(e){$('#ccKQ').innerHTML='<span style="color:var(--er)">'+esc(e.message)+'</span>'}};
-$('#ssChay').onclick=async()=>{const b=$('#ssChay');b.disabled=true;b.textContent='Đang chạy…';$('#ssKQ').innerHTML='<span class="mu">Đang mô phỏng 5 quy tắc…</span>';
- try{const r=await api('/api/mr/cong-cu',{lenh:'so_sanh',coin:$('#ssCoin').value,ngay:$('#ssNgay').value,ra_giu:$('#ssGiu').value,ra_cat_lo:$('#ssCL').value,ra_chot_loi:$('#ssCLoi').value});
+const ssVAO={ngoai_vung_duoi:'Giá dưới cạnh dưới vùng',ngoai_vung_tren:'Giá trên cạnh trên vùng',pha_dinh:'Vượt đỉnh N giờ',giam_manh:'Giảm ≥ X% trong N giờ',tren_tb:'Cắt lên trung bình N giờ'};
+let ssDS=[{vao:'ngoai_vung_duoi',vao_n:24,vao_pct:10,vung:90,ra_giu:72,ra_cat_lo:0,ra_chot_loi:0},{vao:'pha_dinh',vao_n:24,vao_pct:10,vung:90,ra_giu:72,ra_cat_lo:5,ra_chot_loi:10}];
+function ssVeQT(){const o='style="width:70px;padding:3px 5px"';$('#ssQT').innerHTML='<table><thead><tr><th>#</th><th>Cách vào</th><th>N giờ</th><th>X %</th><th>Vùng</th><th>Giữ tối đa (giờ)</th><th>Cắt lỗ %</th><th>Chốt lời %</th><th></th></tr></thead><tbody>'+ssDS.map((r,i)=>`<tr data-ssi="${i}"><td>${i+1}</td><td><select data-k="vao" style="width:auto;padding:3px 5px">${Object.entries(ssVAO).map(([k,v])=>`<option value="${k}"${k===r.vao?' selected':''}>${esc(v)}</option>`).join('')}</select></td><td><input data-k="vao_n" value="${r.vao_n}" ${o}></td><td><input data-k="vao_pct" value="${r.vao_pct}" ${o}></td><td><select data-k="vung" style="width:auto;padding:3px 5px"><option${r.vung==90?' selected':''}>90</option><option${r.vung==70?' selected':''}>70</option></select></td><td><input data-k="ra_giu" value="${r.ra_giu}" ${o}></td><td><input data-k="ra_cat_lo" value="${r.ra_cat_lo}" ${o}></td><td><input data-k="ra_chot_loi" value="${r.ra_chot_loi}" ${o}></td><td>${ssDS.length>2?'<button class="btn sm" data-ssx="1">Bỏ</button>':''}</td></tr>`).join('')+'</tbody></table>'}
+function ssDoc(){$$('#ssQT tr[data-ssi]').forEach(tr=>{const r=ssDS[+tr.dataset.ssi];tr.querySelectorAll('[data-k]').forEach(e=>{r[e.dataset.k]=e.dataset.k==='vao'?e.value:+String(e.value).replace(',','.')})})}
+ssVeQT();
+$('#ssThem').onclick=()=>{ssDoc();if(ssDS.length>=5)return toast('Tối đa 5 quy tắc',1);ssDS.push(Object.assign({},ssDS[ssDS.length-1]));ssVeQT()};
+$('#ssQT').addEventListener('click',e=>{const b=e.target.closest('[data-ssx]');if(!b)return;ssDoc();ssDS.splice(+b.closest('tr').dataset.ssi,1);ssVeQT()});
+$('#ssChay2').onclick=()=>{ssDoc();ssChayChung($('#ssChay2'),$('#ssKQ2'),'So sánh quy tắc tự đặt',{lenh:'so_sanh',coin:$('#ssCoin').value,ngay:$('#ssNgay').value,ds:ssDS})};
+$('#ssChay').onclick=()=>ssChayChung($('#ssChay'),$('#ssKQ'),'So sánh',{lenh:'so_sanh',coin:$('#ssCoin').value,ngay:$('#ssNgay').value,ra_giu:$('#ssGiu').value,ra_cat_lo:$('#ssCL').value,ra_chot_loi:$('#ssCLoi').value});
+async function ssChayChung(b,kq,nhan,than){b.disabled=true;b.textContent='Đang chạy…';kq.innerHTML='<span class="mu">Đang mô phỏng…</span>';
+ try{const r=await api('/api/mr/cong-cu',than);
   const m=v=>v==null?'':'color:'+(v>=0?'var(--ok)':'var(--er)');
-  $('#ssKQ').innerHTML='<table><thead><tr><th>Quy tắc</th><th>Số lệnh</th><th>Lãi cả kỳ</th><th>Mua rồi giữ</th><th>Sụt giảm lớn nhất</th><th>Tỷ lệ thắng</th><th>Hơn ngẫu nhiên</th><th>Nửa đầu</th><th>Nửa sau</th></tr></thead><tbody>'+
+  kq.innerHTML='<table><thead><tr><th>Quy tắc</th><th>Số lệnh</th><th>Lãi cả kỳ</th><th>Mua rồi giữ</th><th>Sụt giảm lớn nhất</th><th>Tỷ lệ thắng</th><th>Hơn ngẫu nhiên</th><th>Nửa đầu</th><th>Nửa sau</th></tr></thead><tbody>'+
    r.ds.map(x=>x.co?`<tr><td>${esc(x.ten)}</td><td>${x.so_lenh}</td><td style="${m(x.lai)}">${ccPt(x.lai)}</td><td>${ccPt(x.mua_giu)}</td><td>${ccPt(x.sut_giam)}</td><td>${x.ty_le_thang==null?'–':ccPt(x.ty_le_thang,0).replace('+','')}</td><td>${x.hon_ngau_nhien==null?'–':ccPt(x.hon_ngau_nhien,0).replace('+','')}</td><td style="${m(x.nua_dau)}">${ccPt(x.nua_dau)}</td><td style="${m(x.nua_sau)}">${ccPt(x.nua_sau)}</td></tr>`:`<tr><td>${esc(x.ten)}</td><td colspan="8" class="mu">${esc(x.loi)}</td></tr>`).join('')+'</tbody></table>'+
    '<ul style="margin:8px 0 0 18px;padding:0">'+r.nhan_xet.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>'}
- catch(e){$('#ssKQ').innerHTML='<span style="color:var(--er)">'+esc(e.message)+'</span>'}b.disabled=false;b.textContent='So sánh'};
+ catch(e){kq.innerHTML='<span style="color:var(--er)">'+esc(e.message)+'</span>'}b.disabled=false;b.textContent=nhan}
 $('#nkGhi').onclick=async()=>{try{const r=await api('/api/mr/cong-cu',{lenh:'nk_them',coin:$('#nkCoin').value,hanh_dong:$('#nkHD').value,gia:$('#nkGia').value,moc_dung:$('#nkDung').value,ly_do:$('#nkLyDo').value,ky_vong:$('#nkKV').value});
  toast(r.thong_bao);$('#nkLyDo').value='';$('#nkKV').value='';ccVeNK(r.nhat_ky)}catch(e){toast(e.message,1)}};
 $('#nkDS').addEventListener('click',e=>{const b=e.target.closest('[data-nkx]');if(b)hoi('Xóa dòng nhật ký?','Không khôi phục được.',async()=>{try{const r=await api('/api/mr/cong-cu',{lenh:'nk_xoa',id:b.dataset.nkx});toast(r.thong_bao);ccVeNK(r.nhat_ky)}catch(x){toast(x.message,1)}})});

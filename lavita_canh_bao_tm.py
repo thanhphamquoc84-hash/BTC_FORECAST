@@ -23,9 +23,10 @@ LOAI = {   # ma: (ten, uu tien, gian cach gio, mo ta)
     'gay_moc': ('Gãy mốc xu hướng', 'cao', 24, 'Khung 4 giờ / 1 ngày / 1 tuần vừa đóng nến phá đỉnh hoặc thủng đáy gần nhất.'),
     'doi_nhieu_khung': ('Nhiều khung đổi xu hướng', 'thuong', 24, 'Từ 3 khung trở lên đổi xu hướng cùng chiều trong 24 giờ.'),
     'vung_rong': ('Biến động dự báo tăng bất thường', 'thuong', 24, 'Vùng 70% khung 1 ngày rộng hơn hẳn mức thường gặp 30 ngày qua.'),
+    'rui_ro_danh_muc': ('Rủi ro danh mục vượt ngưỡng', 'cao', 24, 'Rủi ro 1 ngày (mức 90%) của cả danh mục vượt ngưỡng % anh đặt. Cần nhập danh mục ở trang Ra quyết định.'),
 }
 KHUNG_GAY = ('4h', '1d', '1w')
-MAC_DINH = dict(bat=True, telegram=True, loai={k: True for k in LOAI}, yen_lang=dict(bat=True, tu=22, den=7), he_so_vung_rong=1.5)
+MAC_DINH = dict(bat=True, telegram=True, loai={k: True for k in LOAI}, yen_lang=dict(bat=True, tu=22, den=7), he_so_vung_rong=1.5, nguong_danh_muc=10)
 GHI_CHU = 'Tham khảo, không phải khuyến nghị đầu tư.'
 _KHOA = threading.Lock()
 
@@ -75,6 +76,11 @@ def luu_cau_hinh(q, goc=None):
                 if not 0 <= g <= 23:
                     raise ValueError('Giờ yên lặng phải từ 0 đến 23')
                 ch['yen_lang'][k] = g
+        if 'nguong_danh_muc' in q:
+            n = float(q['nguong_danh_muc'])
+            if not 1 <= n <= 90:
+                raise ValueError('Ngưỡng rủi ro danh mục phải từ 1 đến 90 (%)')
+            ch['nguong_danh_muc'] = n
         _ghi(d, goc)
         return ch
 
@@ -215,7 +221,7 @@ def _watchlist(goc):
         return ['BTCUSDT']
 
 
-def tim_su_kien(goc=None, bay_gio=None, coins=None, doi_cu=None, he_so=1.5):
+def tim_su_kien(goc=None, bay_gio=None, coins=None, doi_cu=None, he_so=1.5, nguong=10):
     """-> (ds su kien, doi_moi). Chi doc."""
     goc = goc or GOC
     bay_gio = bay_gio or int(time.time() * 1000)
@@ -239,7 +245,38 @@ def tim_su_kien(goc=None, bay_gio=None, coins=None, doi_cu=None, he_so=1.5):
     finally:
         if c:
             c.close()
-    return [x for x in ra if x], doi_moi
+    try:                                                  # R2: rui ro danh muc (danh muc anh nhap o trang Ra quyet dinh)
+        import lavita_cong_cu as CC
+        ra.append(kiem_danh_muc(CC.danh_muc_tom_tat(goc), nguong, bay_gio))
+    except Exception:
+        pass
+    kc = (_json(goc, 'canh_bao_kiem_chung.json') or {}).get('coin') or {}
+    return [them_kiem_chung(x, kc) for x in ra if x], doi_moi
+
+
+def them_kiem_chung(sk, kc):
+    """Gan cau 'trong qua khu, sau canh bao loai nay gia di the nao' (lavita_canh_bao_kc.py). Chua do -> ghi ro."""
+    loai = {'ngoai_vung_90': 'ngoai_vung_duoi' if 'DƯỚI' in sk.get('tieu_de', '') else 'ngoai_vung_tren', 'vung_rong': 'vung_rong'}.get(sk['loai'])
+    if not loai:
+        return sk
+    x = ((kc.get(sk['coin']) or {}).get('loai') or {}).get(loai)
+    sk['kiem_chung'] = dict(n=x['n'], ket_luan=x['ket_luan'], khac_nen=x['khac_nen']) if x else None
+    sk['noi_dung'] += (' Kiểm chứng quá khứ (%d lần tương tự): %s.' % (x['n'], x['ket_luan'])) if x and x.get('n') else ' Kiểm chứng quá khứ của loại cảnh báo này: chưa đo.'
+    return sk
+
+
+def kiem_danh_muc(tt, nguong_pct=10, bay_gio=None):
+    """tt: lavita_cong_cu.danh_muc_tom_tat. Bao khi rui ro 1 ngay (muc 90%) cua ca danh muc vuot nguong % gia tri."""
+    if not tt or not tt.get('co') or tt.get('rui_ro_1d_pct') is None or -tt['rui_ro_1d_pct'] * 100 < nguong_pct:
+        return None
+    ngay = _dt.datetime.fromtimestamp((bay_gio or time.time() * 1000) / 1000).strftime('%Y%m%d')
+    nang = sorted((d for d in tt['dong'] if d['mat_1d'] is not None), key=lambda d: d['mat_1d'])[:3]
+    return dict(loai='rui_ro_danh_muc', coin='DANH_MUC', khoa=ngay,
+                tieu_de='Danh mục: rủi ro 1 ngày vượt %g%%' % nguong_pct,
+                noi_dung='Nếu mọi coin cùng rơi về mép dưới vùng 90%% của 1 ngày, danh mục (%s USDT) mất khoảng %s USDT (%s) – vượt ngưỡng %g%% anh đặt. '
+                         'Nặng nhất: %s. Mỗi coin riêng lẻ chỉ xấu hơn mép đó khoảng 1/20 lần; đây là ước tính thống kê, không phải mức chặn lỗ.'
+                % (gia(tt['tong']), gia(-tt['rui_ro_1d']), pt(tt['rui_ro_1d_pct']), nguong_pct,
+                   ', '.join('%s %s' % (_ten(d['coin']), gia(d['mat_1d'])) for d in nang)))
 
 
 def tin_nhan(sk):
@@ -256,7 +293,7 @@ def quet(goc=None, bay_gio=None, gui=None, coins=None):
         ch = d['cau_hinh']
         if not ch['bat']:
             return []
-        sks, d['doi'] = tim_su_kien(goc, bay_gio, coins, d['doi'], ch.get('he_so_vung_rong', 1.5))
+        sks, d['doi'] = tim_su_kien(goc, bay_gio, coins, d['doi'], ch.get('he_so_vung_rong', 1.5), ch.get('nguong_danh_muc', 10))
         if gui is None and ch['telegram']:
             import lavita_van_hanh as VH
             gui = lambda t: VH.gui_telegram(VH._html(t))                      # noqa: E731

@@ -216,3 +216,75 @@ def nk_xem(db_path, goc=None, bay_gio=None):
         if c:
             c.close()
     return out
+
+
+# ---------- 4. tom tat danh muc (R2: bot /danhmuc + canh bao rui ro danh muc) ----------
+def danh_muc_doc(goc=None):
+    try:
+        with open(os.path.join(goc or GOC, 'data', 'danh_muc.json'), encoding='utf-8') as f:
+            return [x for x in json.load(f).get('ds', []) if isinstance(x, dict) and RE_COIN.fullmatch(str(x.get('coin', '')))]
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def danh_muc_tom_tat(goc=None, db_path=None):
+    """Gia tri, lai / lo so voi gia von, rui ro 1 ngay theo vung 90% (mep duoi q05 cua tung coin, cong lai = gia dinh cac coin cung xau mot luc).
+    -> dict(co, tong, von, lai, rui_ro_1d, rui_ro_1d_pct, dong, thieu_gia, thieu_vung)."""
+    goc = goc or GOC
+    ds = danh_muc_doc(goc)
+    db_path = db_path or os.path.join(goc, 'data', 'btc.sqlite')
+    if not ds or not os.path.isfile(str(db_path)):
+        return dict(co=False, so_dong=len(ds))
+    c = _mo(db_path)
+    dong, thieu_gia, thieu_vung = [], [], []
+    try:
+        for x in ds:
+            s = x['coin']
+            g = c.execute("SELECT close FROM klines WHERE symbol=? AND interval='1h' ORDER BY open_time DESC LIMIT 1", (s,)).fetchone()
+            if not g:
+                thieu_gia.append(s)
+                continue
+            v = c.execute("SELECT price_now, q05, q95 FROM forecasts WHERE symbol=? AND horizon='1d' ORDER BY created_ts DESC LIMIT 1", (s,)).fetchone()
+            gt = x['so_luong'] * g[0]
+            mat = gt * (v[1] / v[0] - 1) if v and v[0] else None
+            if mat is None:
+                thieu_vung.append(s)
+            dong.append(dict(coin=s, so_luong=x['so_luong'], gia=g[0], gia_von=x.get('gia_von') or 0, gia_tri=gt, von=x['so_luong'] * (x.get('gia_von') or 0),
+                             lai=gt - x['so_luong'] * (x.get('gia_von') or 0) if x.get('gia_von') else None, mat_1d=mat))
+    finally:
+        c.close()
+    tong = sum(d['gia_tri'] for d in dong)
+    von = sum(d['von'] for d in dong if d['gia_von'])
+    rr = sum(d['mat_1d'] for d in dong if d['mat_1d'] is not None)
+    co_vung = sum(d['gia_tri'] for d in dong if d['mat_1d'] is not None)
+    return dict(co=bool(dong), so_dong=len(ds), tong=tong, von=von, lai=(sum(d['gia_tri'] for d in dong if d['gia_von']) - von) if von else None,
+                rui_ro_1d=rr, rui_ro_1d_pct=(rr / tong) if tong else None, phan_co_vung=(co_vung / tong) if tong else None,
+                dong=sorted(dong, key=lambda d: -d['gia_tri']), thieu_gia=sorted(set(thieu_gia)), thieu_vung=sorted(set(thieu_vung)))
+
+
+def _so(v, n=2):
+    return '–' if v is None else '{:,.{}f}'.format(v, n).replace(',', '§').replace('.', ',').replace('§', '.')
+
+
+def _pt(v, n=1):
+    return '–' if v is None else ('%+.*f' % (n, v * 100)).replace('.', ',') + '%'
+
+
+def danh_muc_van_ban(tt, kich_ban=None):
+    """Van ban thuan cho Telegram."""
+    if not tt.get('co'):
+        return 'Chưa nhập danh mục (trang Ra quyết định → Danh mục).' if not tt.get('so_dong') else 'Chưa có giá cho các coin trong danh mục.'
+    d = ['DANH MỤC', '• Giá trị: %s USDT%s' % (_so(tt['tong']), (' · lãi / lỗ so với giá vốn: %s USDT (%s)' % (_so(tt['lai']), _pt(tt['lai'] / tt['von']))) if tt.get('lai') is not None and tt['von'] else '')]
+    for x in tt['dong'][:15]:
+        d.append('• %s: %s USDT (%s danh mục)%s' % (x['coin'][:-4], _so(x['gia_tri']), _pt(x['gia_tri'] / tt['tong'], 0).lstrip('+'),
+                                                    (', so với giá vốn ' + _pt(x['gia'] / x['gia_von'] - 1)) if x['gia_von'] else ''))
+    if tt['rui_ro_1d']:
+        d.append('• Rủi ro 1 ngày (mức 90%%): nếu mọi coin cùng rơi về mép dưới vùng 90%%, danh mục mất khoảng %s USDT (%s). Mỗi coin riêng lẻ chỉ xấu hơn mức đó khoảng 1/20 lần.'
+                 % (_so(-tt['rui_ro_1d']), _pt(tt['rui_ro_1d_pct'])))
+    if tt['thieu_vung']:
+        d.append('• Chưa có vùng dự báo (không tính vào rủi ro): ' + ', '.join(s[:-4] for s in tt['thieu_vung']))
+    if tt['thieu_gia']:
+        d.append('• Chưa có giá: ' + ', '.join(s[:-4] for s in tt['thieu_gia']))
+    if kich_ban and kich_ban.get('co'):
+        d.append('• Nếu BTC giảm: ' + ' · '.join('%s → danh mục %s' % (_pt(x['btc'], 0), _pt(x['mat_pct'])) for x in kich_ban['ds']) + ' (ước tính theo độ nhạy 1 năm)')
+    return '\n'.join(d + ['', GHI_CHU])

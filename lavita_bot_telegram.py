@@ -26,6 +26,8 @@ MUI = {1: '▲', 0: '▬', -1: '▼'}
 TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             '/btc – đọc kết quả BTC (thay bằng mã coin khác: /eth, /sol…)\n'
             '/btc 4h – chi tiết 1 khung (1h, 4h, 8h, 1d, 1w, 1m)\n'
+            '/bieudo btc – ảnh biểu đồ giá 7 ngày + vùng dự báo\n'
+            '/danhmuc – giá trị, lãi / lỗ, rủi ro 1 ngày của danh mục\n'
             '/xuhuong – xu hướng 6 khung các coin đang theo dõi\n'
             '/canhbao – 5 cảnh báo tự động gần nhất\n'
             '/boicanh – tâm lý, funding, dòng tiền, coin mạnh / yếu so với BTC\n'
@@ -175,6 +177,26 @@ def tra_loi(text, goc=None, bay_gio=None):
         return BC.van_ban(BC.tong_hop(goc, 'BTCUSDT', bay_gio, sorted(XH._universe())))
     if lenh == 'chienluoc':
         return _chien_luoc(goc)
+    if lenh == 'danhmuc':
+        import lavita_cong_cu as CC
+        tt = CC.danh_muc_tom_tat(goc)
+        kb = None
+        if tt.get('co'):
+            gt = {}
+            for x in tt['dong']:
+                gt[x['coin']] = gt.get(x['coin'], 0) + x['gia_tri']
+            kb = CC.kich_ban_btc(gt, CC.beta_btc(os.path.join(goc, 'data', 'btc.sqlite'), sorted(gt)), muc=(10, 20))
+        return CC.danh_muc_van_ban(tt, kb)
+    if lenh == 'bieudo':
+        ma = (tu[1] if len(tu) > 1 else 'btc').upper()
+        if not ma.isalnum() or len(ma) > 16:
+            return TRO_GIUP
+        sym = ma + ('' if ma.endswith('USDT') else 'USDT')
+        import lavita_bieu_do as BD
+        anh = BD.ve(goc, sym)
+        if not anh:
+            return 'Chưa có dữ liệu để vẽ biểu đồ %s.' % ma
+        return dict(anh=anh, chu='%s – giá 7 ngày và vùng dự báo. Đọc chi tiết: /%s. Tham khảo, không phải khuyến nghị đầu tư.' % (ma, ma.lower().replace('usdt', '')))
     if not lenh.isalnum() or len(lenh) > 12:
         return TRO_GIUP
     sym = lenh.upper() + ('' if lenh.upper().endswith('USDT') else 'USDT')
@@ -232,7 +254,19 @@ def _ghi_tt(goc, tt):
 BO_QUA = []          # cac tin bi bo qua gan day (chat id + ten nguoi gui)
 
 
-def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None):
+def gui_anh_tg(tk, chat, anh, chu='', _mo=None):
+    """sendPhoto (multipart tu viet, chi thu vien chuan)."""
+    bien = '----lavita%d' % int(time.time() * 1000)
+    phan = b''
+    for k, v in (('chat_id', str(chat)), ('caption', chu[:1000])):
+        phan += ('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (bien, k, v)).encode('utf-8')
+    phan += ('--%s\r\nContent-Disposition: form-data; name="photo"; filename="bieu_do.png"\r\nContent-Type: image/png\r\n\r\n' % bien).encode() + anh + ('\r\n--%s--\r\n' % bien).encode()
+    req = urllib.request.Request('https://api.telegram.org/bot%s/sendPhoto' % tk, data=phan, headers={'Content-Type': 'multipart/form-data; boundary=' + bien})
+    with (_mo or urllib.request.urlopen)(req, timeout=40) as r:
+        return json.loads(r.read().decode('utf-8'))
+
+
+def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None):
     """1 lo getUpdates -> (offset moi, so tin da tra loi, so tin bo qua). Chi tra loi chat_duoc."""
     off, tra, bo = None, 0, 0
     for u in cap_nhat:
@@ -248,6 +282,14 @@ def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None):
             tl = tra_loi(m['text'], goc, bay_gio)
         except Exception as e:                         # 1 lenh loi khong lam chet bot; khong lo chi tiet
             tl = 'Lỗi khi đọc số liệu (%s). Thử lại sau hoặc gõ /suckhoe.' % type(e).__name__
+        if isinstance(tl, dict):                       # tra loi bang anh (bieu do); khong gui duoc anh -> gui chu
+            try:
+                if not gui_anh:
+                    raise RuntimeError('khong co kenh gui anh')
+                gui_anh(tl['anh'], tl.get('chu', ''))
+                tl = ''
+            except Exception as e:
+                tl = 'Không gửi được ảnh biểu đồ (%s). %s' % (type(e).__name__, tl.get('chu', ''))
         for doan in cat(tl):
             gui(doan)
         tra += 1
@@ -277,7 +319,7 @@ def vong_lap(goc=None):
         nhip(goc)                                      # nhip song cho lavita_tu_bat.py (biet bot con chay)
         try:
             r = _goi(tk, 'getUpdates', dict(offset=tt.get('offset'), timeout=50, allowed_updates=['message']), 70)
-            off, tra, bo = xu_ly(r.get('result') or [], chat, gui, goc)
+            off, tra, bo = xu_ly(r.get('result') or [], chat, gui, goc, gui_anh=lambda a, c: gui_anh_tg(tk, chat, a, c))
             if off:
                 tt['offset'] = off
                 _ghi_tt(goc, tt)
