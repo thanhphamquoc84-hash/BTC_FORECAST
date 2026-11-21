@@ -266,6 +266,20 @@ def muc_adx(goc, coins, bay_gio=None, toi_da=6):
             a['n'], a['so_ngay'], a['cham'], _pt(a['lai_tb'], 2), '' if a['du'] else ' (còn ít, chưa kết luận)'))
     else:
         ra.append('• Từ khi theo dõi: chưa có lần nào được chấm. Quá khứ từ 2024: chạm +1%% %.0f%% số lần; riêng năm 2026 chỉ hòa vốn.' % (a['qua_khu']['cham'][1] * 100))
+    g = TD.tom_tat_vg(goc)
+    ra.append('ADX + VÙNG GIÁ (coin TĂNG + BTC TĂNG: mua chờ ở cận dưới biên độ 70%, bán ở giá đóng cũ)')
+    if g['cho']:
+        ra.append('• Lệnh chờ mô phỏng hôm nay: ' + ', '.join('%s mua %s' % (x['coin'][:-4], _gia(x['mua'])) for x in g['cho'][:8])
+                  + (' và %d coin khác' % (len(g['cho']) - 8) if len(g['cho']) > 8 else ''))
+    else:
+        ra.append('• Hôm nay không có lệnh chờ mô phỏng (cần cả BTC và coin báo TĂNG ở nến ngày).')
+    hq = [x for x in g['gan_day'] if bay_gio and bay_gio - x['luc'] <= 2 * 24 * 3600 * 1000]
+    if hq:
+        kh = [x for x in hq if x['khop']]
+        ra.append('• Hôm qua: %d lệnh chờ, khớp %d%s' % (len(hq), len(kh), (': ' + ', '.join('%s %s' % (x['coin'][:-4], _pt(x['lai'], 1)) for x in kh[:8])) if kh else ''))
+    if g['khop']:
+        ra.append('• Từ khi theo dõi: %d lệnh chờ, khớp %d, có lời %d, trung bình %s mỗi lần khớp sau phí%s.' % (
+            g['dat'], g['khop'], g['thang'], _pt(g['lai_tb'], 2), '' if g['du'] else ' (còn ít, chưa kết luận)'))
     ra.append('  Cách đọc: ADX báo TĂNG / GIẢM là mô tả 14 nến vừa qua, KHÔNG phải dự báo. Luật ở mức đang theo dõi, phần mềm không đặt lệnh. Chi tiết: /adx btc · /theodoi')
     return ra
 

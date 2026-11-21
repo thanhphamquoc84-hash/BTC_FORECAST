@@ -35,7 +35,7 @@ def doc(goc=None):
             d = json.load(f)
     except (OSError, ValueError):
         d = {}
-    for k, v in (('cho', []), ('xong', []), ('dem', {}), ('dem_nen', {}), ('dem_cl', {}), ('dem_th', {}), ('dem_adx', {}), ('da_ghi', {})):
+    for k, v in (('cho', []), ('xong', []), ('dem', {}), ('dem_nen', {}), ('dem_cl', {}), ('dem_th', {}), ('dem_adx', {}), ('dem_vg', {}), ('da_ghi', {})):
         d.setdefault(k, v)
     return d
 
@@ -351,7 +351,7 @@ def _adx_ngay(nen):
     return (x['tt'], x['adx'], r[-1] / sig) if sig > 0 else None
 
 
-def ghi_adx_lui(d, c, coins, bay_gio):
+def ghi_adx_lui(d, c, coins, bay_gio, vg=None):
     """Moi ngay 1 lan, khi nen ngay (UTC) vua dong: BTC bao TANG + coin bao TANG + nen ngay vua dong giam hon 1 sigma -> ghi so (gia vao = gia dong nen ngay)."""
     ngay = bay_gio // NGAY * NGAY                       # gio DONG cua nen ngay moi nhat
     if d.get('adx_ngay') == ngay:
@@ -371,6 +371,11 @@ def ghi_adx_lui(d, c, coins, bay_gio):
         if not nen or nen[-1][0] != ngay:
             continue
         x = _adx_ngay(nen)
+        if vg and x and x[0] == 1:                      # H5: to hop ADX + vung gia (coin TANG + BTC TANG) - ghi lenh cho mo phong
+            try:
+                ghi_vung_gia(d, c, coin, ngay, nen[-1][3], x[1], vg, bay_gio)
+            except Exception:
+                pass
         if not x or x[0] != 1 or x[2] >= -ADX_SIGMA:
             continue
         khoa = 'adx|%s|%s|%d' % (ADX_MA, coin, ngay)
@@ -410,6 +415,87 @@ def cham_adx_lui(d, c, bay_gio):
     return so
 
 
+# ---------- to hop ADX + VUNG GIA khung ngay (H5, 22/11/2026): coin TANG + BTC TANG, dat mua cho o can duoi bien do 70%, ban o gia dong cu ----------
+VG_MA = 'vg_tang_can_duoi'
+VG_MUC = '70'
+# Ket qua do tren QUA KHU ngay 22/11/2026 (45 coin khong tinh BTC, mo phong bang nen 1 gio, phi 0,2%, tinh THEO LAN KHOP): nam -> (so lan khop, ty le co loi, loi tb)
+VG_QK = dict(ten='Coin TĂNG + BTC TĂNG: đặt mua chờ ở cận dưới biên độ 70%, bán ở giá đóng cũ', khop=0.15, so_lan_kiem=791, so_ngay_kiem=119, lai_kiem=0.0053, giua_kiem=0.0040,
+             te_5=-0.053, te_nhat=-0.146, ngay_te_nhat=-0.070,
+             nam={'2020': (251, 0.59, 0.0107), '2021': (225, 0.66, 0.0289), '2022': (23, 0.52, 0.0072), '2023': (431, 0.59, 0.0078),
+                  '2024': (254, 0.60, 0.0102), '2025': (161, 0.58, 0.0041), '2026': (376, 0.55, 0.0025)})
+VG_CHOT = ('ĐANG THEO DÕI (22/11/2026): khi nến ngày đóng mà cả BTC và coin đều báo TĂNG (ADX), một lệnh mua chờ đặt ở cận dưới biên độ 70% của ngày tới '
+           '(thấp hơn giá đóng khoảng 1,45 lần mức dao động một ngày) khớp khoảng 15% số lần; khớp rồi thì đặt bán ở giá đóng cũ, không chạm thì bán cuối ngày. '
+           'Trong quá khứ mỗi lần khớp trung bình có lời nhỏ sau phí ở mọi năm 2020–2026, nhưng mỏng dần (2026: +0,25%) và không có cắt lỗ (lần xấu nhất −14,6%). '
+           'Lợi thế đến từ vùng giá; ADX chỉ giúp kết quả đều hơn.')
+
+
+def _can_duoi(c, coin, luc, gia, tk):
+    """Can duoi bien do 70% cua ngay toi, tinh tu nen 1 gio DONG truoc `luc` (giong lavita_bien_do.tinh_hien_tai). -> gia dat mua hoac None."""
+    import lavita_bien_do as BD
+    r = c.execute("SELECT close FROM klines WHERE symbol=? AND interval='1h' AND open_time<? ORDER BY open_time DESC LIMIT ?", (coin, luc, BD.CUA_SO_TV + BD.SPAN * 6)).fetchall()[::-1]
+    hs = ((tk.get('he_so') or {}).get('1d') or {}).get(VG_MUC)
+    if len(r) < BD.SPAN * 3 or not hs:
+        return None
+    s, tv = BD.sigma_hien_tai([float(x[0]) for x in r], None)
+    s = BD.keo(s, tv, BD.g_cua(tk, '1d')) * 24 ** 0.5
+    return gia * (1 - hs['B'] * s) if 0 < hs['B'] * s < 0.9 else None
+
+
+def ghi_vung_gia(d, c, coin, ngay, gia, adx, tk, bay_gio):
+    """Ghi 1 lenh cho mo phong (goi tu ghi_adx_lui khi BTC TANG va coin TANG). -> True neu ghi moi."""
+    khoa = 'vg|%s|%s|%d' % (VG_MA, coin, ngay)
+    if khoa in d['da_ghi']:
+        return False
+    mua = _can_duoi(c, coin, ngay, gia, tk)
+    if not mua:
+        return False
+    d['da_ghi'][khoa] = bay_gio
+    d['cho'].append(dict(k='vg', coin=coin, ma=VG_MA, luc=ngay, gia=gia, mua=mua, ban=gia, adx=round(adx, 1)))
+    return True
+
+
+def cham_vung_gia(d, c, bay_gio):
+    """Het ngay ke tiep: lenh mua khop khi day 1 nen gio <= gia dat; chi tinh ban o gia dong cu tu nen SAU nen khop; khong cham thi ban o gia dong cuoi ngay. Tru phi."""
+    con, so = [], 0
+    for e in d['cho']:
+        if e['k'] != 'vg':
+            con.append(e)
+            continue
+        rows = c.execute("SELECT high, low, close FROM klines WHERE symbol=? AND interval='1h' AND open_time>=? AND open_time<? ORDER BY open_time",
+                         (e['coin'], e['luc'], e['luc'] + NGAY)).fetchall() if bay_gio >= e['luc'] + NGAY else []
+        if len(rows) < 22:
+            if bay_gio - e['luc'] <= (24 + HET_HAN_NGAY * 24) * GIO:
+                con.append(e)
+            continue
+        k = next((i for i, x in enumerate(rows) if float(x[1]) <= e['mua']), None)
+        dem = d['dem_vg'].setdefault(e['ma'], [0, 0, 0, 0.0, 0])          # so lenh dat, so lan khop, so lan co loi, tong loi (sau phi), so lan ban duoc o gia dong cu
+        dem[0] += 1
+        if k is None:
+            d['xong'].append(dict(e, cham_luc=bay_gio, khop=False, dung=False, lai=0.0))
+        else:
+            cham = any(float(x[0]) >= e['ban'] for x in rows[k + 1:])
+            lai = (e['ban'] if cham else float(rows[-1][2])) / e['mua'] - 1 - PHI_TH
+            dem[1] += 1
+            dem[2] += int(lai > 0)
+            dem[3] += lai
+            dem[4] += int(cham)
+            d['xong'].append(dict(e, cham_luc=bay_gio, khop=True, dung=lai > 0, lai=lai, cham=bool(cham)))
+        so += 1
+    d['cho'] = con
+    return so
+
+
+def tom_tat_vg(goc=None):
+    """To hop ADX + vung gia dang theo doi: cau chot + so qua khu + so tu khi theo doi + lenh cho dang dat. Cho trang ADX, ban tin, bot."""
+    d = doc(goc)
+    v = d['dem_vg'].get(VG_MA) or [0, 0, 0, 0.0, 0]
+    xong = [e for e in d['xong'] if e.get('k') == 'vg']
+    return dict(ma=VG_MA, chot=VG_CHOT, qua_khu=VG_QK, phi=PHI_TH, dat=v[0], khop=v[1], thang=v[2], lai_tb=v[3] / v[1] if v[1] else None, cham=v[4], du=v[1] >= MAU_KET_LUAN,
+                so_ngay=len({e['luc'] for e in xong if e.get('khop')}),
+                cho=[dict(coin=e['coin'], luc=e['luc'], gia=e['gia'], mua=e['mua'], ban=e['ban']) for e in d['cho'] if e['k'] == 'vg'],
+                gan_day=[dict(coin=e['coin'], luc=e['luc'], mua=e['mua'], khop=e['khop'], lai=e['lai'], cham=e.get('cham', False)) for e in xong][-40:][::-1])
+
+
 def tom_tat_adx(goc=None):
     """Luat ADX dang theo doi: cau chot + so qua khu + so tu khi theo doi + cac lan dang cho cham. Cho trang ADX va bot."""
     d = doc(goc)
@@ -445,7 +531,10 @@ def chay(goc=None, db_path=None, bay_gio=None, coins=None, dk_vao=_dk_vao, cham_
         kq.update(cham_th=cham_tinh_huong(d, c, bay_gio), moi_th=ghi_tinh_huong(d, c, coins or _universe(goc), bay_gio))
         d.setdefault('adx_bat_dau', bay_gio)
         try:                                         # H3: luat ADX khung ngay - loi rieng khong lam hong so
-            kq.update(cham_adx=cham_adx_lui(d, c, bay_gio), moi_adx=ghi_adx_lui(d, c, coins_adx or _universe(goc), bay_gio))
+            kq.update(cham_adx=cham_adx_lui(d, c, bay_gio), cham_vg=cham_vung_gia(d, c, bay_gio))
+            so_vg = sum(1 for e in d['cho'] if e['k'] == 'vg')
+            kq.update(moi_adx=ghi_adx_lui(d, c, coins_adx or _universe(goc), bay_gio, vg=__import__('lavita_bien_do').doc_thong_ke(goc)))
+            kq['moi_vg'] = sum(1 for e in d['cho'] if e['k'] == 'vg') - so_vg
         except Exception as e:
             kq['loi_adx'] = '%s: %s' % (type(e).__name__, e)
     finally:
@@ -463,7 +552,7 @@ def moi_gio(goc=None, db_path=None, log=None):
     """Goi tu lich moi gio. Khong bao gio nem loi."""
     try:
         kq = chay(goc, db_path)
-        if log and any(kq.get(k) for k in ('moi_cs', 'cham_cs', 'moi_cl', 'cham_cl', 'moi_th', 'cham_th', 'moi_adx', 'cham_adx', 'loi_adx')):
+        if log and any(kq.get(k) for k in ('moi_cs', 'cham_cs', 'moi_cl', 'cham_cl', 'moi_th', 'cham_th', 'moi_adx', 'cham_adx', 'moi_vg', 'cham_vg', 'loi_adx')):
             log('Theo doi tin hieu: %s' % kq)
     except Exception as e:
         if log:
@@ -530,6 +619,12 @@ def van_ban(goc=None):
                   'đặt sẵn bán +1%%: trung bình %s%% mỗi lần sau phí%s.' % (a['n'], a['so_ngay'], a['cham'], CSO._pt(a['lai_tb'], True, 2), '' if a['du'] else ' – còn ít, chưa kết luận'))
     else:
         ra.append('• Luật ADX (coin đang tăng, vừa lùi mạnh, BTC tăng – khung ngày): chưa có lần nào được chấm.')
+    g = tom_tat_vg(goc)
+    if g['dat']:
+        ra.append('• ADX + vùng giá (coin TĂNG + BTC TĂNG, mua chờ ở cận dưới biên độ 70%%): %d lệnh chờ đã chấm, khớp %d; %d lần có lời, trung bình %s%% mỗi lần khớp sau phí%s.' % (
+            g['dat'], g['khop'], g['thang'], CSO._pt(g['lai_tb'], True, 2) if g['khop'] else '–', '' if g['du'] else ' – còn ít, chưa kết luận'))
+    if g['cho']:
+        ra.append('• ADX + vùng giá: đang có %d lệnh chờ mô phỏng (%s).' % (len(g['cho']), ', '.join(x['coin'].replace('USDT', '') for x in g['cho'][:12])))
     if a['cho']:
         ra.append('• Luật ADX đang chờ chấm: ' + ', '.join(x['coin'].replace('USDT', '') for x in a['cho']) + '.')
     return '\n'.join(ra + ['', t['ghi_chu']])

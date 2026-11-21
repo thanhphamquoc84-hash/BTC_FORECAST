@@ -33,7 +33,7 @@ def tt(q=None):
     return dict(co=coin in tat, coin=coin, ds_coin=ds, tao_luc=ht.get('tao_luc'), du_lieu=tat.get(coin), bang=bang,
                 xu_huong={k: v.get('state') for k, v in (xh.get(coin) or {}).items()},
                 khung=[dict(ma=k, ten=t) for k, t, _ in AD.KHUNG], n=AD.N, nguong=AD.NGUONG, nguong_yeu=AD.NGUONG_YEU, lui=AD.LUI,
-                so_sanh=AD.so_sanh(goc), ghi_chu=AD.GHI_CHU, nhan_dinh=AD.NHAN_DINH, luat=TD.tom_tat_adx(goc))
+                so_sanh=AD.so_sanh(goc), ghi_chu=AD.GHI_CHU, nhan_dinh=AD.NHAN_DINH, luat=TD.tom_tat_adx(goc), vg=TD.tom_tat_vg(goc))
 
 
 HTML = r'''<section class="page" id="p-adx">
@@ -67,6 +67,11 @@ HTML = r'''<section class="page" id="p-adx">
    <div class="hint sm">Điều kiện đầy đủ (khung ngày, nến đóng 07:00 giờ Việt Nam): BTC có ADX trên 25 và +DI lớn hơn −DI; coin cũng vậy; nến ngày của coin vừa đóng giảm nhiều hơn 1 lần mức dao động thường (50 nến ngày).
     Cách chấm: giá vào = giá đóng nến ngày đó; nếu đỉnh nến ngày kế tiếp cao hơn từ 1% thì coi như bán được ở +1%, không thì tính theo giá đóng nến ngày kế tiếp; trừ phí 0,2%.
     Phần mềm KHÔNG đặt lệnh, chỉ ghi sổ và tự chấm. Cột "Từ khi theo dõi" là số liệu mới, không sửa lại được – đủ 100 lần mới kết luận. Tham khảo, không phải khuyến nghị đầu tư.</div></div>
+  <div class="card" style="border-left:4px solid var(--wa)"><h2>ADX + vùng giá: mua chờ ở cận dưới vùng <span class="pill wa">đang theo dõi</span></h2>
+   <div id="adVgChot"></div><div id="adVg" class="sm" style="margin-top:8px;overflow-x:auto"><span class="mu">…</span></div>
+   <div class="hint sm">Điều kiện (nến ngày đóng 07:00 giờ Việt Nam): BTC và coin đều có ADX trên 25 với +DI lớn hơn −DI. Giá đặt mua = cận dưới biên độ 70% của ngày tới (trang Vùng giá &amp; mốc), tính tại lúc nến ngày đóng.
+    Cách chấm bằng nến 1 giờ: lệnh mua khớp khi giá chạm mức đặt; từ nến giờ sau đó, giá lên lại giá đóng cũ thì tính bán ở đó, không thì bán ở giá đóng cuối ngày; trừ phí 0,2%. Lệnh không khớp thì bỏ.
+    Không có cắt lỗ. Phần mềm KHÔNG đặt lệnh, đây là lệnh mô phỏng để chấm. Đủ 100 lần khớp mới kết luận. Tham khảo, không phải khuyến nghị đầu tư.</div></div>
   <div class="card"><h2>Tất cả coin</h2><div id="adBang" class="sm" style="overflow-x:auto"><span class="mu">…</span></div>
    <div class="hint sm">Số trong ô là ADX. Màu: <span style="color:var(--ok)">xanh = TĂNG</span>, <span style="color:var(--er)">đỏ = GIẢM</span>, không màu = KHÔNG RÕ (ADX từ 25 trở xuống). Bấm tên coin để xem chi tiết ở trên.</div></div>
  </div>
@@ -122,6 +127,16 @@ async function adTai(){const sel=$('#adCoin');try{const d=await api('/api/mr/adx
    (L.n?`Từ khi theo dõi: ${L.n} lần trong ${L.so_ngay} ngày${L.du?'':' – còn ít, chưa kết luận'}. `:'Từ khi theo dõi: chưa có lần nào được chấm. ')+
    (L.cho.length?'<b>Đang chờ chấm:</b> '+L.cho.map(x=>esc(x.coin.replace('USDT',''))+' (vào '+adG(x.gia)+', '+adLucF(x.luc)+')').join(', ')+'.':'Hiện không có coin nào đang chờ chấm.')+
    (L.kiem_luc?' Lần kiểm gần nhất: nến ngày đóng '+adLucF(L.kiem_luc)+'.':'')+'</div>'}
+ const V=d.vg;if(V){const q=V.qua_khu,pc=v=>v==null?'–':(v*100).toFixed(0)+'%';$('#adVgChot').textContent=V.chot;
+  $('#adVg').innerHTML='<table><thead><tr><th>Năm (quá khứ)</th>'+Object.keys(q.nam).map(n=>`<th>${n}</th>`).join('')+'<th>Từ khi theo dõi</th></tr></thead><tbody>'+
+   '<tr><td><b>Số lần khớp</b></td>'+Object.values(q.nam).map(x=>`<td>${x[0]}</td>`).join('')+`<td>${V.dat?V.khop+' / '+V.dat+' lệnh chờ':'chưa có'}</td></tr>`+
+   '<tr><td><b>Tỷ lệ có lời</b></td>'+Object.values(q.nam).map(x=>`<td>${pc(x[1])}</td>`).join('')+`<td>${V.khop?V.thang+' / '+V.khop:'–'}</td></tr>`+
+   '<tr><td><b>Trung bình mỗi lần khớp, sau phí</b></td>'+Object.values(q.nam).map(x=>`<td>${adPT(x[2],2)}</td>`).join('')+`<td>${V.khop?adPT(V.lai_tb,2):'–'}</td></tr></tbody></table>`+
+   `<div style="margin-top:6px">Quá khứ từ 2024: ${q.so_lan_kiem} lần khớp trong ${q.so_ngay_kiem} ngày, khớp khoảng ${pc(q.khop)} số lệnh chờ; 5% số lần xấu nhất lỗ từ ${adPT(q.te_5,1)}, lần xấu nhất ${adPT(q.te_nhat,1)}, ngày xấu nhất (nhiều coin khớp cùng lúc) trung bình ${adPT(q.ngay_te_nhat,1)}. `+
+   (V.khop?`Từ khi theo dõi: ${V.khop} lần khớp trong ${V.so_ngay} ngày${V.du?'':' – còn ít, chưa kết luận'}.`:'Từ khi theo dõi: chưa có lệnh nào khớp.')+'</div>'+
+   (V.cho.length?'<table style="margin-top:8px"><thead><tr><th>Lệnh chờ mô phỏng hôm nay</th><th>Giá đóng</th><th>Giá đặt mua</th><th>Cách giá đóng</th><th>Giá bán (giá đóng cũ)</th></tr></thead><tbody>'+
+    V.cho.map(x=>`<tr><td><b>${esc(x.coin.replace('USDT',''))}</b></td><td>${adG(x.gia)}</td><td>${adG(x.mua)}</td><td>${adPT(x.mua/x.gia-1,1)}</td><td>${adG(x.ban)}</td></tr>`).join('')+'</tbody></table>'
+    :'<div class="mu" style="margin-top:6px">Hôm nay không có lệnh chờ mô phỏng (cần cả BTC và coin báo TĂNG ở nến ngày).</div>')}
  $('#adBang').innerHTML=d.bang.length?'<table><thead><tr><th>Coin</th>'+d.khung.map(k=>`<th>${esc(k.ten)}</th>`).join('')+'</tr></thead><tbody>'+d.bang.map(r=>`<tr><td><a href="#adx" onclick="adChon('${esc(r.coin)}');return false"><b>${esc(r.coin.replace('USDT',''))}</b></a></td>`+
   d.khung.map(k=>{const o=r.khung[k.ma];return o?`<td class="nowrap" title="${adTen[o.tt]}" style="${o.tt>0?'background:var(--okbg);color:var(--ok)':o.tt<0?'background:var(--erbg);color:var(--er)':''}">${adS(o.adx)}</td>`:'<td class="mu">–</td>'}).join('')+'</tr>').join('')+'</tbody></table>':'<span class="mu">Chưa có số liệu.</span>';
  }catch(e){$('#adKhung').innerHTML='<span class="mu">Lỗi tải: '+esc(e.message)+'</span>'}}

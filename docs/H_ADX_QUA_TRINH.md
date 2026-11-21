@@ -15,6 +15,7 @@ Mọi số liệu chỉ để tham khảo, không phải khuyến nghị đầu 
 3. **Nhận định đã chốt:** ADX báo TĂNG nghĩa là giá đã và đang đi lên mạnh trong 14 nến vừa qua. Đây là mô tả quá khứ gần, không phải dự báo.
 4. Ghép ADX với 21 chỉ số khác nâng tỷ lệ "nến kế tiếp tăng" từ 47–48% lên 52–57%, phần lớn không bù được phí.
 5. **Luật đang theo dõi (chưa phải luật chắc):** ở khung ngày, khi BTC báo TĂNG, coin cũng báo TĂNG và nến ngày vừa đóng giảm mạnh, thì đỉnh nến ngày kế tiếp cao hơn giá đóng từ 1% ở gần 9/10 lần. Riêng năm 2026 luật này chỉ hòa vốn. Đã đưa vào sổ theo dõi để phần mềm tự chấm bằng dữ liệu mới.
+6. **Kết hợp ADX với vùng giá:** lợi thế đến từ vùng giá, không phải ADX. Ở khung ngày, đặt mua chờ ở cận dưới biên độ 70% rồi bán cuối ngày cho trung bình +0,47% mỗi lần khớp sau phí (từ 2024); lọc thêm coin TĂNG + BTC TĂNG thì năm nào cũng dương nhưng mỏng dần (2026: +0,25%). Không có cắt lỗ. Đã đưa vào sổ theo dõi.
 
 ---
 
@@ -290,6 +291,60 @@ Phần lời "từ 2024" chủ yếu đến từ năm 2024. Trong năm 2026, gi�
 
 > ĐANG THEO DÕI (chốt 22/11/2026): khi BTC đang báo TĂNG ở khung ngày (ADX trên 25, +DI lớn hơn −DI), coin cũng đang báo TĂNG mà nến ngày vừa đóng GIẢM MẠNH (giảm nhiều hơn mức dao động thường của coin đó), thì đỉnh nến ngày kế tiếp cao hơn giá đóng từ 1% ở gần 9 trong 10 lần (lúc thường khoảng 7,5 trong 10). Những lần không chạm, giá đóng thấp hơn khoảng 3–4%. Không có BTC tăng thì luật này không đúng. Lợi thế nhỏ, chỉ cho 1 nến ngày.
 
+## Bước 14. Báo cáo hằng ngày qua Telegram
+
+**Anh yêu cầu:** "Hàng ngày gửi báo cáo cho tôi qua Telegram."
+
+**Em làm:** thêm mục ADX vào bản tin sáng (tự gửi mỗi ngày sau 07 giờ, cũng là lúc nến ngày vừa đóng): ADX của BTC ở 5 khung, ADX nến ngày của các coin đang theo dõi, số coin TĂNG / GIẢM / không rõ, tình trạng hai luật đang theo dõi (hôm nay có coin nào thỏa, hôm qua chấm ra sao, tổng từ khi theo dõi). Thêm lệnh bot `/adx btc`.
+
+## Bước 15. Kết hợp ADX với vùng giá
+
+**Anh yêu cầu:** "Kết hợp ADX với vùng giá để tìm ra chiến lược phù hợp."
+
+**Em làm:** mỗi khi nến khung (ngày, 4 giờ) đóng, lấy ADX của coin, ADX của BTC và vùng giá thống kê 70% của khung tới (đúng công thức trang Vùng giá & mốc). Thử 4 cách vào (mua ngay; đặt mua chờ ở cận dưới vùng giá đóng 70%, cận dưới biên độ 50%, cận dưới biên độ 70%) × 4 cách ra (bán cuối khung; đặt bán ở giữa vùng, cận trên vùng giá đóng 70%, cận trên biên độ 70%), mô phỏng bằng nến 1 giờ, phí 0,2%, 45 coin.
+
+**Khung ngày, từ 2024, trung bình mỗi lần khớp:**
+
+| Cách làm | Tỷ lệ khớp | Trung bình mỗi lần, sau phí |
+|---|---|---|
+| Mua ngay ở giá đóng, bán cuối ngày | 100% | −0,16% |
+| Đặt mua ở cận dưới vùng giá đóng 70%, bán cuối ngày | 36% | +0,12% |
+| Đặt mua ở cận dưới biên độ 50%, bán cuối ngày | 27% | +0,23% |
+| Đặt mua ở cận dưới biên độ 70%, bán cuối ngày | 16% | +0,47% |
+
+**ADX thêm được gì:**
+- ADX của coin gần như không thêm gì.
+- ADX của BTC có tác dụng: kém nhất khi BTC không rõ xu hướng; khi BTC báo TĂNG trung bình cao hơn nhưng thất thường (năm 2025: −1,45% mỗi lần).
+- Ghép coin TĂNG + BTC TĂNG cho kết quả đều nhất.
+
+**Tổ hợp đều nhất** – coin TĂNG + BTC TĂNG, đặt mua chờ ở cận dưới biên độ 70%, bán ở giá đóng cũ (không chạm thì bán cuối ngày):
+
+| Năm | Số lần khớp | Tỷ lệ có lời | Trung bình mỗi lần, sau phí |
+|---|---|---|---|
+| 2020 | 251 | 59% | +1,07% |
+| 2021 | 225 | 66% | +2,89% |
+| 2022 | 23 | 52% | +0,72% |
+| 2023 | 431 | 59% | +0,78% |
+| 2024 | 254 | 60% | +1,02% |
+| 2025 | 161 | 58% | +0,41% |
+| 2026 | 376 | 55% | +0,25% |
+
+**Rủi ro và giới hạn:** không có cắt lỗ (từ 2024: 5% số lần xấu nhất lỗ từ 5,3%, lần xấu nhất −14,6%; ngày xấu nhất trung bình −7%); nhiều coin khớp cùng ngày khi thị trường rơi; danh sách coin là top 50 hiện tại nên quá khứ có phần lạc quan; giả định lệnh chờ khớp đúng giá đặt; khung 4 giờ âm khi tính theo lần (−0,09% đến −0,15%).
+
+**Chỗ cần cẩn thận khi đọc số:** đếm "mỗi ngày một phiếu" cho số đẹp hơn nhiều (+1,0% thay vì +0,47%) vì ngày chỉ một coin khớp thường là coin đó sụt riêng rồi bật lại. Tài liệu dùng số theo lần vì sát với tiền thật hơn.
+
+**Kết luận:** lợi thế đến từ vùng giá (mua sâu dưới giá đóng), không phải từ ADX; ADX chỉ giúp kết quả đều hơn.
+
+## Bước 16. Đưa tổ hợp ADX + vùng giá vào sổ
+
+**Anh yêu cầu:** "Đưa vào sổ."
+
+**Em làm:** `lavita_theo_doi.py` thêm `ghi_vung_gia` (ghi lệnh chờ mô phỏng khi nến ngày đóng mà BTC và coin đều báo TĂNG; giá đặt mua lấy đúng công thức của `lavita_bien_do`), `cham_vung_gia` (chấm bằng nến 1 giờ sau một ngày), `tom_tat_vg`. Trang ADX có ô "ADX + vùng giá" với bảng theo năm và danh sách lệnh chờ hôm nay; bản tin sáng và `/theodoi` có thêm dòng. 9 test mới.
+
+**Đối chiếu:** chạy lại bằng chính mã của sổ trên 01/01–20/11/2026 ra 2.525 lệnh chờ, khớp 387 (15%), 55% có lời, trung bình +0,25% mỗi lần – khớp với nghiên cứu (376 lần, 55%, +0,25%).
+
+**Phát hiện khi đối chiếu:** trong 387 lần khớp chỉ có 23 lần giá lên lại được giá đóng cũ trong cùng ngày. Tức gần như mọi lần đều kết thúc bằng "bán cuối ngày"; phần "đặt bán ở giá đóng cũ" hầu như không có tác dụng.
+
 ---
 
 ## Những điều chưa làm, chưa chắc
@@ -312,7 +367,8 @@ Phần lời "từ 2024" chủ yếu đến từ năm 2024. Trong năm 2026, gi�
 | Trang ADX | `giao_dien\trang_adx.py` |
 | Luật trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "luat ADX"), sổ `data\tin_hieu_theo_doi.json` |
 | Test | `tests\test_h1_so_xu_huong.py`, `test_h2_adx.py`, `test_h3_so_adx.py` |
-| Script đo của Bước 2, 6–12 (chạy một lần, không có test) | `docs\h_adx_script\` |
+| Tổ hợp ADX + vùng giá trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "to hop ADX + VUNG GIA"), test `tests	est_h5_so_vung_gia.py` |
+| Script đo của Bước 2, 6–12, 15 (chạy một lần, không có test) | `docs\h_adx_script\` |
 
 Cách chạy lại một script đo, ví dụ Bước 12:
 
