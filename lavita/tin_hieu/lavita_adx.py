@@ -79,7 +79,7 @@ def adx_day(h, l, c, n=N):
     atr, sp, sm = _wilder(tr, n), _wilder(pdm, n), _wilder(mdm, n)
     pdi = [100 * p / a if a > 0 else 0.0 for p, a in zip(sp, atr)]
     mdi = [100 * m / a if a > 0 else 0.0 for m, a in zip(sm, atr)]
-    dx = [100 * abs(p - m) / (p + m) if p + m > 0 else 0.0 for p, m in zip(pdi, mdi)]
+    dx = [100 * abs(p - m) / (p + m) if p + m > 1e-9 else 0.0 for p, m in zip(pdi, mdi)]     # gia dung im (DI ~ 0): khong coi la co xu huong
     return _wilder(dx, n), pdi, mdi
 
 

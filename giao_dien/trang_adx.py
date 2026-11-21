@@ -9,6 +9,7 @@ import json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import lavita_adx as AD          # noqa: E402
 import xu_huong as XH            # noqa: E402
+import lavita_theo_doi as TD     # noqa: E402
 
 
 def _xu_huong(goc):
@@ -32,7 +33,7 @@ def tt(q=None):
     return dict(co=coin in tat, coin=coin, ds_coin=ds, tao_luc=ht.get('tao_luc'), du_lieu=tat.get(coin), bang=bang,
                 xu_huong={k: v.get('state') for k, v in (xh.get(coin) or {}).items()},
                 khung=[dict(ma=k, ten=t) for k, t, _ in AD.KHUNG], n=AD.N, nguong=AD.NGUONG, nguong_yeu=AD.NGUONG_YEU, lui=AD.LUI,
-                so_sanh=AD.so_sanh(goc), ghi_chu=AD.GHI_CHU, nhan_dinh=AD.NHAN_DINH)
+                so_sanh=AD.so_sanh(goc), ghi_chu=AD.GHI_CHU, nhan_dinh=AD.NHAN_DINH, luat=TD.tom_tat_adx(goc))
 
 
 HTML = r'''<section class="page" id="p-adx">
@@ -61,6 +62,11 @@ HTML = r'''<section class="page" id="p-adx">
     <a href="#tu-dien" onclick="adGT('adx');return false">Xem trong Từ điển chỉ số</a></div></div>
   <div class="card"><h2>Đã kiểm chứng: ADX so với cách 3 tiêu chí</h2><div id="adSo" class="sm" style="overflow-x:auto"><span class="mu">…</span></div>
    <div class="hint sm" id="adSoGC"></div></div>
+  <div class="card" style="border-left:4px solid var(--wa)"><h2>Luật đang theo dõi: coin đang tăng, vừa lùi mạnh, BTC tăng <span class="pill wa">đang theo dõi</span></h2>
+   <div id="adLuatChot"></div><div id="adLuat" class="sm" style="margin-top:8px;overflow-x:auto"><span class="mu">…</span></div>
+   <div class="hint sm">Điều kiện đầy đủ (khung ngày, nến đóng 07:00 giờ Việt Nam): BTC có ADX trên 25 và +DI lớn hơn −DI; coin cũng vậy; nến ngày của coin vừa đóng giảm nhiều hơn 1 lần mức dao động thường (50 nến ngày).
+    Cách chấm: giá vào = giá đóng nến ngày đó; nếu đỉnh nến ngày kế tiếp cao hơn từ 1% thì coi như bán được ở +1%, không thì tính theo giá đóng nến ngày kế tiếp; trừ phí 0,2%.
+    Phần mềm KHÔNG đặt lệnh, chỉ ghi sổ và tự chấm. Cột "Từ khi theo dõi" là số liệu mới, không sửa lại được – đủ 100 lần mới kết luận. Tham khảo, không phải khuyến nghị đầu tư.</div></div>
   <div class="card"><h2>Tất cả coin</h2><div id="adBang" class="sm" style="overflow-x:auto"><span class="mu">…</span></div>
    <div class="hint sm">Số trong ô là ADX. Màu: <span style="color:var(--ok)">xanh = TĂNG</span>, <span style="color:var(--er)">đỏ = GIẢM</span>, không màu = KHÔNG RÕ (ADX từ 25 trở xuống). Bấm tên coin để xem chi tiết ở trên.</div></div>
  </div>
@@ -105,6 +111,17 @@ async function adTai(){const sel=$('#adCoin');try{const d=await api('/api/mr/adx
    d.khung.map(k=>{const o=s.khung[k.ma];if(!o)return '';return `<tr><td rowspan="2"><b>${esc(k.ten)}</b></td>${o1(o.adx,'<b>ADX + DI</b>')}<td rowspan="2" class="nowrap mu">${adPT(o.adx.suot)} / ${adPT(o.adx.sut_suot==null?null:-o.adx.sut_suot)}</td></tr><tr>${o1(o.hien_tai,'3 tiêu chí')}</tr>`}).join('')+'</tbody></table>';
   $('#adSoGC').textContent='Đo trên '+s.so_coin+' coin, từ năm '+s.nam_kiem+' đến nay, số là coin ở giữa, đã trừ phí '+(s.phi*200).toFixed(1).replace('.',',')+'% mỗi vòng mua bán. "Dự báo được giá?" = sau TĂNG giá có đi tốt hơn sau GIẢM một cách đáng tin không. '+
    '"Chỉ giữ khi TĂNG" là phép đo để so hai cách tính, không phải chiến lược đã kiểm chứng đầy đủ: chỉ một giai đoạn, phần lớn coin trong đó giảm giá. Đo lúc '+adLucF(s.tao_luc)+'.'}
+ const L=d.luat;if(L){const q=L.qua_khu,pc=v=>v==null?'–':(v*100).toFixed(0)+'%';$('#adLuatChot').textContent=L.chot;
+  $('#adLuat').innerHTML='<table><thead><tr><th></th><th>Quá khứ trước 2024</th><th>Quá khứ từ 2024</th><th>Lúc thường (từ 2024)</th><th>Từ khi theo dõi</th></tr></thead><tbody>'+
+   `<tr><td><b>Đỉnh nến ngày kế tiếp chạm +1%</b></td><td>${pc(q.cham[0])}</td><td>${pc(q.cham[1])}</td><td class="mu">${pc(q.thuong_cham[1])}</td><td>${L.n?L.cham+' / '+L.n+' lần':'chưa có'}</td></tr>`+
+   `<tr><td><b>Đặt sẵn bán +1%: trung bình mỗi lần, sau phí</b></td><td>${adPT(q.lai[0],2)}</td><td>${adPT(q.lai[1],2)}</td><td class="mu">${adPT(q.thuong_lai[1],2)}</td><td>${L.n?adPT(L.lai_tb,2):'chưa có'}</td></tr>`+
+   `<tr><td><b>Nến ngày kế tiếp là nến tăng</b></td><td>${pc(q.tang[0])}</td><td>${pc(q.tang[1])}</td><td class="mu">–</td><td>${L.n?L.tang+' / '+L.n+' lần':'chưa có'}</td></tr>`+
+   `<tr><td><b>Khi không chạm: giá đóng trung bình</b></td><td>${adPT(q.khong_cham_dong[0],1)}</td><td>${adPT(q.khong_cham_dong[1],1)}</td><td class="mu">–</td><td>–</td></tr>`+
+   '</tbody></table>'+`<div style="margin-top:6px">Quá khứ: ${q.so_lan} lần ở ${q.thoi_diem} ngày khác nhau (từ 2024: ${q.thoi_diem_kiem} ngày). `+
+   (q.nam_2026?`<b>Riêng năm 2026 yếu hơn:</b> ${q.nam_2026.so_lan} lần trong ${q.nam_2026.so_ngay} ngày, chạm +1% ${pc(q.nam_2026.cham)}, đặt sẵn bán +1% trung bình ${adPT(q.nam_2026.lai,2)} sau phí (hòa vốn); phần lời từ 2024 chủ yếu đến từ năm 2024. `:'')+
+   (L.n?`Từ khi theo dõi: ${L.n} lần trong ${L.so_ngay} ngày${L.du?'':' – còn ít, chưa kết luận'}. `:'Từ khi theo dõi: chưa có lần nào được chấm. ')+
+   (L.cho.length?'<b>Đang chờ chấm:</b> '+L.cho.map(x=>esc(x.coin.replace('USDT',''))+' (vào '+adG(x.gia)+', '+adLucF(x.luc)+')').join(', ')+'.':'Hiện không có coin nào đang chờ chấm.')+
+   (L.kiem_luc?' Lần kiểm gần nhất: nến ngày đóng '+adLucF(L.kiem_luc)+'.':'')+'</div>'}
  $('#adBang').innerHTML=d.bang.length?'<table><thead><tr><th>Coin</th>'+d.khung.map(k=>`<th>${esc(k.ten)}</th>`).join('')+'</tr></thead><tbody>'+d.bang.map(r=>`<tr><td><a href="#adx" onclick="adChon('${esc(r.coin)}');return false"><b>${esc(r.coin.replace('USDT',''))}</b></a></td>`+
   d.khung.map(k=>{const o=r.khung[k.ma];return o?`<td class="nowrap" title="${adTen[o.tt]}" style="${o.tt>0?'background:var(--okbg);color:var(--ok)':o.tt<0?'background:var(--erbg);color:var(--er)':''}">${adS(o.adx)}</td>`:'<td class="mu">–</td>'}).join('')+'</tr>').join('')+'</tbody></table>':'<span class="mu">Chưa có số liệu.</span>';
  }catch(e){$('#adKhung').innerHTML='<span class="mu">Lỗi tải: '+esc(e.message)+'</span>'}}
