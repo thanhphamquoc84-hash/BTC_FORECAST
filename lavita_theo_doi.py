@@ -216,8 +216,8 @@ def su_kien_dat(goc=None, bay_gio=None):
 PHI_TH, CHOT_TH, GIU_TH, YEN_TH = 0.002, 0.03, 24, 24      # phi vao + ra; muc chot loi sau phi; so gio giu; so nen yen truoc do
 # Ket qua do tren QUA KHU ngay 21/11/2026 (lavita_tinh_huong.py, phan kiem 2024-2026, nen 1 gio, da tru phi 0,2%)
 TH_QK = {
-    'rsi_20': dict(ten='RSI(14) nến 1 giờ dưới 20 (quá bán sâu)', n=1589, co_loi=0.636, lai_chot=0.0028, dung_giu=0.565, lai_giu=0.0086),
-    'rsi_80': dict(ten='RSI(14) nến 1 giờ trên 80 (quá mua mạnh)', n=1728, co_loi=0.618, lai_chot=0.0032, dung_giu=0.494, lai_giu=0.0071),
+    'rsi_20': dict(ten='RSI(14) nến 1 giờ dưới 20 (quá bán sâu)', n=1589, co_loi=0.636, lai_chot=0.0028, dung_giu=0.563, lai_giu=0.0083),
+    'rsi_80': dict(ten='RSI(14) nến 1 giờ trên 80 (quá mua mạnh)', n=1728, co_loi=0.618, lai_chot=0.0032, dung_giu=0.493, lai_giu=0.0070),
 }
 
 
@@ -309,7 +309,7 @@ def su_kien_tinh_huong(goc=None, bay_gio=None):
                        tieu_de='%s: %s' % (ten, q['ten']),
                        noi_dung='%s vừa đóng nến 1 giờ với RSI %s. Trong quá khứ (2024–2026, %d lần, nhiều coin, đã trừ phí 0,2%%): giữ 24 giờ thì %s số lần có lời, '
                                 'trung bình %s mỗi lần; đặt sẵn lệnh bán +3%% thì %s số lần có lời, trung bình %s mỗi lần. Lúc thường (vào bất kỳ lúc nào) trung bình lỗ nhẹ. '
-                                'Chưa tính trượt giá; một lần sai có thể lỗ sâu. Phần mềm KHÔNG đặt lệnh; tình huống này được ghi sổ và tự chấm sau 24 giờ (xem /theodoi). '
+                                'Chưa tính trượt giá; một lần sai có thể lỗ sâu. Phần mềm KHÔNG đặt lệnh; tình huống này được ghi sổ và tự chấm sau 24 giờ (xem /theodoi; bảng tra đầy đủ: /tinhhuong). '
                                 'Quá khứ không bảo đảm tương lai.' % (
                                     ten, ('%.1f' % e['rsi']).replace('.', ','), q['n'], CSO._pt(q['dung_giu'], so=0) + '%', CSO._pt(q['lai_giu'], True, 2) + '%',
                                     CSO._pt(q['co_loi'], so=0) + '%', CSO._pt(q['lai_chot'], True, 2) + '%')))

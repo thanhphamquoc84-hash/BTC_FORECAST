@@ -152,5 +152,38 @@ class ChotLoi(unittest.TestCase):
         self.assertEqual(len(TH.bang_nen_chot({'A': kq})), len(TH.PHUONG_AN))
 
 
+class ThongKe(unittest.TestCase):
+    def test_file_thong_ke_trong_git_va_bang_tra(self):
+        tk = TH.doc_thong_ke(GOC)
+        self.assertIsNotNone(tk, 'thieu thong_ke/tinh_huong.json')
+        self.assertEqual(set(tk['khung']), {'1h', '15m', '5m'})
+        self.assertEqual(len(tk['khung']['1h']['tinh_huong']), len(TH.TINH_HUONG))
+        self.assertIn('chot_loi', tk)
+        self.assertIn('mua_dan', tk)
+        vb = TH.the_tra_cuu(GOC)
+        for can in ('BẢNG TRA TÌNH HUỐNG', 'RSI(14) dưới 20', 'lúc thường', 'Chia 3', 'KHÔNG có lợi thế', 'không phải khuyến nghị đầu tư'):
+            self.assertIn(can, vb, can)
+        for cam in ('nên mua', 'nên bán', 'Nên mua', 'Nên bán'):
+            self.assertNotIn(cam, vb)
+
+    def test_luu_thong_ke_tu_reports(self):
+        import json, tempfile
+        g = tempfile.mkdtemp()
+        os.makedirs(os.path.join(g, 'reports', 'tinh_huong'))
+        with open(os.path.join(g, 'reports', 'tinh_huong', 'tong_hop_1h.json'), 'w', encoding='utf-8') as f:
+            json.dump(dict(so_coin=1, tao_luc=1, tinh_huong=[dict(ma='rsi_20', ten='RSI', nhan='it_mau', n_hoc=1, n_kiem=1)]), f)
+        tk = TH.luu_thong_ke(g)
+        self.assertEqual(list(tk['khung']), ['1h'])
+        self.assertTrue(os.path.isfile(os.path.join(g, 'thong_ke', 'tinh_huong.json')))
+        self.assertIn('BẢNG TRA', TH.the_tra_cuu(g))
+        self.assertIn('Chưa có thống kê', TH.the_tra_cuu(tempfile.mkdtemp()))
+
+    def test_bot_tinhhuong(self):
+        import lavita_bot_telegram as BOT
+        self.assertIn('BẢNG TRA TÌNH HUỐNG', BOT.tra_loi('/tinhhuong', GOC))
+        self.assertIn('/tinhhuong', BOT.TRO_GIUP)
+        self.assertLess(max(len(d) for d in BOT.TRO_GIUP.split(chr(10))), 75)
+
+
 if __name__ == '__main__':
     unittest.main()

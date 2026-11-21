@@ -325,6 +325,100 @@ def van_ban(ds):
     return '\n'.join(dong)
 
 
+# ====================== LUU THONG KE DE TRA CUU (file trong Git: thong_ke\\tinh_huong.json) ======================
+def _file_tk(goc=None):
+    return os.path.join(goc or GOC, 'thong_ke', 'tinh_huong.json')
+
+
+def luu_thong_ke(goc=None, nguon=None):
+    """Gop cac file ket qua trong reports\\tinh_huong (khong vao Git) thanh 1 file thong_ke\\tinh_huong.json (vao Git) de tra cuu ve sau."""
+    import time
+    goc = goc or GOC
+    nguon = nguon or os.path.join(goc, 'reports', 'tinh_huong')
+
+    def lay(ten):
+        try:
+            with open(os.path.join(nguon, ten + '.json'), encoding='utf-8') as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+    ra = dict(lap_luc=int(time.time() * 1000), phi=PHI, nam_kiem=NAM_KIEM, ghi_chu=GHI_CHU, khung={})
+    for k in KHUNG:
+        d = lay('tong_hop_%s' % k)
+        if d:
+            ra['khung'][k] = dict(so_coin=d.get('so_coin'), do_luc=d.get('tao_luc'), tinh_huong=d['tinh_huong'])
+    d = lay('chot_loi')
+    if d:
+        ra['chot_loi'] = dict(so_coin=d.get('so_coin'), do_luc=d.get('tao_luc'), tinh_huong=d['tinh_huong'], luc_thuong=d.get('luc_thuong'))
+    d = lay('mua_dan')
+    if d:
+        ra['mua_dan'] = d['ket_qua']
+    p = _file_tk(goc)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p + '.tmp', 'w', encoding='utf-8') as f:
+        json.dump(ra, f, ensure_ascii=False, indent=1)
+    os.replace(p + '.tmp', p)
+    return ra
+
+
+def doc_thong_ke(goc=None):
+    try:
+        with open(_file_tk(goc), encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _so(v, so=1):
+    return '–' if v is None else ('%.*f' % (so, v * 100)).replace('.', ',')
+
+
+def the_tra_cuu(goc=None, tk=None):
+    """Bang tra nhanh (bot /tinhhuong): tinh huong nao da qua kiem chung, giu bao lau, ty le co loi, loi trung binh, lan xau nhat."""
+    import time
+    tk = tk or doc_thong_ke(goc)
+    if not tk or '1h' not in tk.get('khung', {}):
+        return 'Chưa có thống kê tình huống (chạy lavita_tinh_huong.py rồi lưu thống kê).'
+    ngay = time.strftime('%d/%m/%Y', time.localtime(tk['lap_luc'] / 1000))
+    ra = ['BẢNG TRA TÌNH HUỐNG – nến 1 giờ', 'Đo ngày %s, kiểm trên %d–nay, đã trừ phí %s%%.' % (ngay, tk['nam_kiem'], _so(tk['phi'])), '']
+    ds = tk['khung']['1h']['tinh_huong']
+    chot = {d['ma']: d for d in (tk.get('chot_loi') or {}).get('tinh_huong', [])}
+    co = []
+    for d in ds:
+        c = chot.get(d['ma'], {})
+        if d['nhan'] in ('dat', 'yeu') or c.get('nhan') == 'dat':
+            co.append((d, c))
+    for d, c in co:
+        ra.append('▶ %s – %s' % (d['ten'], NHAN[d['nhan']] if d['nhan'] in ('dat', 'yeu') else 'chỉ ĐẠT khi đặt sẵn giá bán'))
+        if 'loi_kiem' in d:
+            ra.append('  Giữ %s (%s): %d lần, đúng chiều %s%% (lúc thường %s%%), TB %s%% mỗi lần, %d/%d coin có lời.' % (
+                _tg(d), 'nghiêng TĂNG' if d['chieu'] > 0 else 'nghiêng GIẢM', d['n'], _so(d['dung']), _so(d['dung_nen']), _pt(d['loi_kiem']).rstrip('%'),
+                d['coin_co_loi'], d['so_coin']))
+        if c.get('nhan') in ('dat', 'yeu') and 'loi_kiem' in c:
+            ra.append('  Đặt sẵn giá bán (%s, tối đa 24 giờ): chạm %s%%, có lời %s%% (lúc thường %s%%), TB %s%% mỗi lần.' % (
+                ten_pa(tuple(c['tam'])), _so(c['cham']), _so(c['dung']), _so(c['dung_nen']), _pt(c['loi_kiem']).rstrip('%')))
+    md = [x for x in tk.get('mua_dan') or [] if x['nhom'] == 'rsi_20' and x['pa'][2] is None and x['pa'][3] == 24]
+    if md:
+        ra += ['', 'RSI dưới 20 – cách bỏ vốn (bán sau 24 giờ, tính trên toàn bộ vốn dự định):']
+        for x in md:
+            ra.append('  %s: có lời %s%%, TB %s%%, dùng %s%% vốn, 5%% lần xấu nhất %s%%, 1%% lần xấu nhất %s%%.' % (
+                'Mua 1 lần' if x['pa'][0] == 1 else 'Chia 3, mỗi nấc thấp hơn %s%%' % _so(x['pa'][1], 0), _so(x['co_loi']), _pt(x['tb']).rstrip('%'),
+                _so(x['von'], 0), _pt(x['xau_5'], 1).rstrip('%'), _pt(x['xau_1'], 1).rstrip('%')))
+    lt = [x for x in tk.get('mua_dan') or [] if x['nhom'] == 'thuong' and x['pa'][0] == 1 and x['pa'][2] is None and x['pa'][3] == 24]
+    if lt:
+        ra += ['', 'Để so sánh – mua bất kỳ lúc nào, giữ 24 giờ: có lời %s%%, TB %s%% mỗi lần.' % (_so(lt[0]['co_loi']), _pt(lt[0]['tb']).rstrip('%'))]
+    khong = [d['ten'] for d in ds if (d, chot.get(d['ma'], {})) not in co]
+    if khong:
+        ra += ['', 'KHÔNG có lợi thế sau phí (%d tình huống): %s.' % (len(khong), '; '.join(khong))]
+    for k in ('15m', '5m'):
+        x = tk['khung'].get(k)
+        if x:
+            dat = [d['ten'] + ' (giữ %s)' % _tg(d) for d in x['tinh_huong'] if d['nhan'] == 'dat']
+            ra.append('Khung %s: %s.' % ('15 phút' if k == '15m' else '5 phút', ('chỉ ĐẠT: ' + '; '.join(dat)) if dat else 'không tình huống nào đạt'))
+    ra += ['', 'Tỷ lệ có lời cao chưa chắc là có lãi: luôn xem cột TB mỗi lần và lần xấu nhất.', tk.get('ghi_chu', GHI_CHU)]
+    return '\n'.join(ra)
+
+
 # ====================== CHAY ======================
 def _doc_nen(db_path, coin, khung='1h'):
     import sqlite3
@@ -374,12 +468,16 @@ def main(argv=None):
     ap.add_argument('--db')
     ap.add_argument('--khung', default='1h', choices=list(KHUNG))
     ap.add_argument('--universe')
+    ap.add_argument('--luu-thong-ke', action='store_true', help='gop reports\\tinh_huong -> thong_ke\\tinh_huong.json (vao Git) roi in bang tra')
     ap.add_argument('--chot', action='store_true', help='do phuong an chot loi theo gia cao nhat trong 24 gio (nen 1h)')
     a = ap.parse_args(argv)
     try:
         sys.stdout.reconfigure(encoding='utf-8')
     except Exception:
         pass
+    if a.luu_thong_ke:
+        print(the_tra_cuu(tk=luu_thong_ke(a.goc)))
+        return 0
     db = a.db or os.path.join(a.goc, 'data', 'btc.sqlite')
     coins = a.coin
     if not coins:
