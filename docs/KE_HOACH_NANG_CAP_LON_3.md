@@ -60,3 +60,7 @@ Mô hình chung 50 coin cho khung 1 ngày / 1 tuần / 1 tháng; vùng nền HAR
 - 21/11 08:32 – R3 + R4 ĐÃ GỘP main. R4 mục 1 XONG (anh đồng ý): tác vụ lịch Windows `LAVITA_COIN_TU_BAT` (quyền người dùng thường, 10 phút 1 lần,
   `.venv\Scripts\pythonw.exe lavita_tu_bat.py`): giao diện 8766 hoặc bot chết thì bật lại; nhật ký `logs\tu_bat.log`. Đã thử: tắt bot → tự bật lại.
   Chỉ chạy khi anh đang đăng nhập Windows. Gỡ: xóa tác vụ đó trong Task Scheduler. Muốn tắt hẳn bot / giao diện thì phải tắt tác vụ trước, không thì 10 phút sau tự bật lại.
+- R1 trên nhánh `r1-chien-luoc`, chờ duyệt: `lavita_chien_luoc.py` (27 quy tắc cố định, đi tới 365 ngày chọn → 90 ngày chấm, 500 lần ngẫu nhiên, hiệu chỉnh
+  Benjamini-Hochberg 10%), trang "Chiến lược theo coin", lệnh bot `/chienluoc`, tự chạy lại Chủ nhật 05 giờ. Kết quả 21/11 (`reports\chien_luoc\ket_qua.json`):
+  ĐẠT 0 · chưa đủ bằng chứng 6 (DOGE, ENA, ETC, NEAR, POL, QNT) · không đạt 34 · không đủ dữ liệu 10.
+  CHƯA LÀM: theo dõi tín hiệu về sau và tự chấm (chỉ có ý nghĩa khi có quy tắc ĐẠT); báo Telegram khi quy tắc ĐẠT thỏa điều kiện vào.

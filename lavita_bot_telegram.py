@@ -29,6 +29,7 @@ TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             '/xuhuong – xu hướng 6 khung các coin đang theo dõi\n'
             '/canhbao – 5 cảnh báo tự động gần nhất\n'
             '/boicanh – tâm lý, funding, dòng tiền, coin mạnh / yếu so với BTC\n'
+            '/chienluoc – kết quả kiểm thử chiến lược theo coin\n'
             '/suckhoe – lần cập nhật cuối, số liệu cũ hay mới\n'
             'Số liệu tham khảo, không phải khuyến nghị đầu tư.')
 
@@ -124,6 +125,32 @@ def _canh_bao(goc):
     return '\n\n'.join('%s – %s\n%s' % (DG.luc(x.get('luc')), x['tieu_de'], x['noi_dung']) for x in reversed(nk)) + '\n\n' + CB.GHI_CHU
 
 
+def _chien_luoc(goc):
+    """Tom tat ket qua kiem thu chien luoc (reports\\chien_luoc\\ket_qua.json)."""
+    try:
+        with open(os.path.join(goc, 'reports', 'chien_luoc', 'ket_qua.json'), encoding='utf-8') as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return 'Chưa có kết quả kiểm thử chiến lược (chạy ở trang Chiến lược theo coin).'
+    pt = lambda v, n=1: '–' if v is None else ('%+.*f' % (n, v * 100)).replace('.', ',') + '%'     # noqa: E731
+    dm = d['dem']
+    ra = ['CHIẾN LƯỢC ĐÃ KIỂM THỬ (ngoài mẫu, %d quy tắc cố định)' % d['so_quy_tac'],
+          'ĐẠT %d · chưa đủ bằng chứng %d · không đạt %d · không đủ dữ liệu %d' % (dm['dat'], dm['chua_du'], dm['khong_dat'], dm['khong_du_du_lieu'])]
+    for nhan, ten in (('dat', 'ĐẠT'), ('chua_du', 'CHƯA ĐỦ BẰNG CHỨNG')):
+        ds = [x for x in d['ds'] if x['nhan'] == nhan]
+        if ds:
+            ra.append('')
+            ra.append(ten + ':')
+        for x in ds[:12]:
+            m, h = x['ngoai_mau'], x.get('hien_tai')
+            ra.append('• %s: %d lệnh, thắng %d%%, lãi TB/lệnh %s, lãi gộp %s (mua rồi giữ %s)%s' % (
+                x['coin'][:-4], m['so_lenh'], round(m['ty_le_thang'] * 100), pt(m['lai_tb'], 2), pt(m['lai']), pt(x['mua_giu']),
+                ' – ĐIỀU KIỆN VÀO ĐANG THỎA: ' + h['ten'] if h and h.get('dieu_kien_vao') and nhan == 'dat' else ''))
+    if not dm['dat']:
+        ra += ['', 'Không coin nào có quy tắc qua đủ 4 điều kiện kiểm thử.']
+    return '\n'.join(ra + ['', d['ghi_chu']])
+
+
 def tra_loi(text, goc=None, bay_gio=None):
     """Lenh -> van ban tra loi. Khong co lenh nao thay doi may."""
     goc = goc or GOC
@@ -146,6 +173,8 @@ def tra_loi(text, goc=None, bay_gio=None):
     if lenh == 'boicanh':
         import lavita_boi_canh as BC
         return BC.van_ban(BC.tong_hop(goc, 'BTCUSDT', bay_gio, sorted(XH._universe())))
+    if lenh == 'chienluoc':
+        return _chien_luoc(goc)
     if not lenh.isalnum() or len(lenh) > 12:
         return TRO_GIUP
     sym = lenh.upper() + ('' if lenh.upper().endswith('USDT') else 'USDT')

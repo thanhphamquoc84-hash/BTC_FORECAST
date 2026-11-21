@@ -117,6 +117,14 @@ def main():
                 VH.thu_lai(lambda: pipeline.daily_job(cfg, db), ten='daily_job')
             if now.weekday() == 6 and now.hour == 3:
                 pipeline.weekly_job(cfg, db)
+            if now.weekday() == 6 and now.hour == 5 and 'unittest' not in sys.modules:      # R1: kiem thu lai chien luoc moi tuan (CN 05 gio)
+                def _chien_luoc():
+                    import json as _json
+                    import lavita_chien_luoc as CL
+                    with open(GOC / 'data' / 'universe.json', encoding='utf-8') as f:
+                        coins = [c['symbol'] for c in _json.load(f)['coins']]
+                    log.info('Chien luoc: %s', CL.chay(coins, str(GOC), in_ra=lambda *a: None)['dem'])
+                _buoc(log, loi, 'Kiem thu chien luoc', _chien_luoc)
         sl = VH.sao_luu(str(cfg.db_path))
         if sl.get('loi'):
             loi.append('Sao lưu: ' + sl['loi'])
