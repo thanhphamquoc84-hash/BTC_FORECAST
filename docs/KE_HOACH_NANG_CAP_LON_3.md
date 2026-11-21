@@ -47,3 +47,13 @@ Mô hình chung 50 coin cho khung 1 ngày / 1 tuần / 1 tháng; vùng nền HAR
 - Đề xuất: R1 trước (trọng tâm anh nêu) → R4 mục 2–3 (không cần sửa lịch) → R2 → R3 → R5; R4 mục 1 khi anh đồng ý sửa lịch Windows.
 - Mỗi phần 1 nhánh Git, test + thử trình duyệt, anh duyệt rồi mới gộp `main`.
 - Nên tắt tiến trình lạ trước R1 và R5: với máy hiện tại hai phần này chạy rất chậm.
+
+## TÌNH TRẠNG (21/11/2026)
+- R3 + R4 (mục 2, 3) trên nhánh `r3r4-boi-canh-tu-chay`, chờ duyệt:
+  - R3: `lavita_boi_canh.py` + trang "Bối cảnh" (`giao_dien/trang_boi_canh.py`) + lệnh bot `/boicanh`. Funding, open interest, long/short, DVOL, ETF, mạnh/yếu so với BTC
+    lấy từ dữ liệu đã có; tải thêm 2 chỉ số (sợ hãi – tham lam từ alternative.me, độ thống trị BTC từ CoinGecko), tối đa 6 giờ 1 lần, trong lần cập nhật theo lịch.
+    Độ thống trị BTC chỉ có giá trị hiện tại → lịch sử tự tích lũy từ 21/11.
+  - R4 mục 2: lần cập nhật tự dừng khi quá 170 phút (ghi lỗi, gỡ khóa; Telegram khi hỏng 2 lần liên tiếp). Mục 3: file mô hình ghi tạm → nạp thử → đổi tên;
+    file hỏng chỉ mất khung đó, không mất cả coin.
+  - R4 mục 1 (tự bật bot + giao diện cùng máy) CHƯA làm – cần thêm tác vụ vào lịch Windows, chờ anh đồng ý.
+- Việc cũ thấy lại: lệnh `lich_xem` của trang coin thỉnh thoảng trả lỗi 400 (đọc lịch Windows) – chưa tìm nguyên nhân.

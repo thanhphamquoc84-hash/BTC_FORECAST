@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 from dataclasses import dataclass, field
 
@@ -217,7 +218,7 @@ def train_all(feat: pd.DataFrame, cfg: Config, symbol: str, horizons=None) -> di
         p = d / f"model_{hz}.joblib"
         try:
             m = train_horizon(feat, hz, cfg)
-            joblib.dump(m, p)
+            luu_an_toan(m, p)
             out[hz] = m.metrics
         except Exception as e:
             log.warning("%s khung %s: %s", symbol, hz, e)
@@ -233,8 +234,26 @@ def train_all(feat: pd.DataFrame, cfg: Config, symbol: str, horizons=None) -> di
     return out
 
 
+def luu_an_toan(m, p) -> None:
+    """Ghi file tạm → nạp thử → đổi tên. Bị ngắt giữa chừng thì file mô hình cũ còn nguyên (lỗi ADA 20/11: file ghi dở)."""
+    tam = p.with_name(p.name + ".tam")
+    try:
+        joblib.dump(m, tam)
+        joblib.load(tam)                                # ghi hỏng thì lỗi ở đây, chưa đụng file thật
+        os.replace(tam, p)
+    finally:
+        if tam.exists():
+            tam.unlink()
+
+
 def load_model(cfg: Config, symbol: str, horizon: str) -> HorizonModel | None:
     p = cfg.model_dir / symbol / f"model_{horizon}.joblib"
     if not p.exists() and symbol == "BTCUSDT":          # mô hình v1.0 nằm ngay trong models/
         p = cfg.model_dir / f"model_{horizon}.joblib"
-    return joblib.load(p) if p.exists() else None
+    if not p.exists():
+        return None
+    try:
+        return joblib.load(p)
+    except Exception as e:                              # 1 file hỏng không làm mất dự báo các khung khác của coin
+        log.error("%s khung %s: file mô hình hỏng (%s) – bỏ qua khung này, cần huấn luyện lại", symbol, horizon, type(e).__name__)
+        return None

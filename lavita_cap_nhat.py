@@ -13,6 +13,7 @@ import datetime
 import logging
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -27,6 +28,26 @@ def _buoc(log, loi, ten, fn, *a):
     except Exception as e:
         log.exception('%s loi', ten)
         loi.append('%s: %s' % (ten, type(e).__name__))
+
+
+GIOI_HAN_PHUT = 170        # < 3 gio (han cua khoa lich.khoa): lan chay qua lau tu dung truoc khi lan khac duoc phep chay chong
+
+
+def _het_gio(khoa, log, VH, t0, thoat=os._exit):
+    """Lan cap nhat qua GIOI_HAN_PHUT: ghi loi (-> Telegram khi hong 2 lan lien tiep), go khoa, dung tien trinh."""
+    phut = round((time.time() - t0) / 60)
+    try:
+        log.error('QUA GIOI HAN %d phut (da chay %d phut) - dung lan cap nhat nay', GIOI_HAN_PHUT, phut)
+        VH.ket_thuc_lan(False, ['Quá giới hạn %d phút (máy quá tải hoặc treo)' % GIOI_HAN_PHUT], round(time.time() - t0))
+    except Exception:
+        pass
+    finally:
+        try:
+            khoa.unlink()
+        except OSError:
+            pass
+        logging.shutdown()
+        thoat(3)
 
 
 def main():
@@ -45,6 +66,9 @@ def main():
     khoa.parent.mkdir(exist_ok=True)
     khoa.write_text(str(os.getpid()))
     t0, loi, kiem, sl = time.time(), [], None, None
+    canh = threading.Timer(GIOI_HAN_PHUT * 60, _het_gio, (khoa, log, VH, t0))     # R4: qua gio -> tu dung, khong treo nhieu gio / chay chong
+    canh.daemon = True
+    canh.start()
     try:
         from btcf import pipeline
         from btcf.config import load_config
@@ -73,6 +97,13 @@ def main():
                     log.info('Canh bao tu dong: %s (gui: %s %s)', sk['tieu_de'], sk['da_gui'], sk['ly_do'])
             except Exception:
                 log.exception('Canh bao tu dong loi')
+            if 'unittest' not in sys.modules:       # R3: 2 chi so boi canh ngoai (toi da 6 gio 1 lan); khong goi mang khi dang chay test
+                try:
+                    kq = __import__('lavita_boi_canh').tai(str(GOC))
+                    if kq['tai']:
+                        log.info('Boi canh: da tai%s', (' - loi: ' + '; '.join(kq['loi'])) if kq['loi'] else '')
+                except Exception:
+                    log.exception('Boi canh loi')
         import lavita_kiem_du_lieu as KD
         kiem = _buoc(log, loi, 'Kiem du lieu', KD.kiem, str(cfg.db_path))
         if kiem:
@@ -94,6 +125,7 @@ def main():
         log.exception('LOI cap nhat theo lich')
         loi.append('%s: %s' % (type(e).__name__, str(e)[:200]))
     finally:
+        canh.cancel()
         try:
             khoa.unlink()
         except OSError:

@@ -28,6 +28,7 @@ TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             '/btc 4h – chi tiết 1 khung (1h, 4h, 8h, 1d, 1w, 1m)\n'
             '/xuhuong – xu hướng 6 khung các coin đang theo dõi\n'
             '/canhbao – 5 cảnh báo tự động gần nhất\n'
+            '/boicanh – tâm lý, funding, dòng tiền, coin mạnh / yếu so với BTC\n'
             '/suckhoe – lần cập nhật cuối, số liệu cũ hay mới\n'
             'Số liệu tham khảo, không phải khuyến nghị đầu tư.')
 
@@ -142,6 +143,9 @@ def tra_loi(text, goc=None, bay_gio=None):
         return _xu_huong(XH)
     if lenh == 'canhbao':
         return _canh_bao(goc)
+    if lenh == 'boicanh':
+        import lavita_boi_canh as BC
+        return BC.van_ban(BC.tong_hop(goc, 'BTCUSDT', bay_gio, sorted(XH._universe())))
     if not lenh.isalnum() or len(lenh) > 12:
         return TRO_GIUP
     sym = lenh.upper() + ('' if lenh.upper().endswith('USDT') else 'USDT')

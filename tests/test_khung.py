@@ -53,7 +53,7 @@ class TestKhung(unittest.TestCase):
             self.assertIn(s, d)
         # moi muc menu theo ke hoach, dung thu tu; moi muc co <section id="p-...">
         menu = [m[1] for m in K.muc_menu()]
-        self.assertEqual(menu, ['coin', 'chi-tiet', 'xu-huong', 'quyet-dinh', 'cong-cu', 'canh-bao', 'canh-bao-tm', 'suc-khoe', 'van-hanh', 'cai-dat', 'bao-cao-tuan', 'hoi-dap', 'y-nghia'])
+        self.assertEqual(menu, ['coin', 'chi-tiet', 'xu-huong', 'boi-canh', 'quyet-dinh', 'cong-cu', 'canh-bao', 'canh-bao-tm', 'suc-khoe', 'van-hanh', 'cai-dat', 'bao-cao-tuan', 'hoi-dap', 'y-nghia'])
         for ma in menu:
             self.assertIn('data-p="%s"' % ma, d)
             self.assertEqual(d.count('id="p-%s"' % ma), 1, ma)
