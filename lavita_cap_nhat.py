@@ -17,6 +17,11 @@ import threading
 import time
 from pathlib import Path
 
+
+def _dang_test():
+    """Dang chay kiem thu (da nap module tests.test_* / test_*)? KHONG dung "unittest in sys.modules": numpy / pandas tu nap unittest ca khi chay that."""
+    return any(m.startswith(("tests.", "test_")) for m in list(sys.modules))
+
 GOC = Path(__file__).resolve().parent
 sys.path.insert(0, str(GOC))
 
@@ -87,7 +92,7 @@ def main():
             _buoc(log, loi, 'Phien ban mo hinh', VH.ghi_phien_ban, str(cfg.db_path), id_tu, str(cfg.model_dir))
             __import__('lavita_xu_huong').moi_gio(cfg.db_path)   # P1: xu huong 6 khung (tu bat loi; kiem chung lai moi 7 ngay)
             __import__('lavita_chi_so').moi_gio(str(GOC), str(cfg.db_path), log.info)   # D0: chi so dang bao gi (tu bat loi)
-            if 'unittest' not in sys.modules:
+            if not _dang_test():
                 __import__('lavita_theo_doi').moi_gio(str(GOC), str(cfg.db_path), log.info)   # D1: ghi tin hieu moi + cham tin den han (tu bat loi)
             try:                                    # canh bao do anh tu dat tren trang (Telegram neu chon) - loi khong lam hong lan cap nhat
                 import lavita_canh_bao_rieng
@@ -100,7 +105,7 @@ def main():
                     log.info('Canh bao tu dong: %s (gui: %s %s)', sk['tieu_de'], sk['da_gui'], sk['ly_do'])
             except Exception:
                 log.exception('Canh bao tu dong loi')
-            if 'unittest' not in sys.modules:       # R3: 2 chi so boi canh ngoai (toi da 6 gio 1 lan); khong goi mang khi dang chay test
+            if not _dang_test():       # R3: 2 chi so boi canh ngoai (toi da 6 gio 1 lan); khong goi mang khi dang chay test
                 try:
                     kq = __import__('lavita_boi_canh').tai(str(GOC))
                     if kq['tai']:
@@ -121,7 +126,7 @@ def main():
                 VH.thu_lai(lambda: pipeline.daily_job(cfg, db), ten='daily_job')
             if now.weekday() == 6 and now.hour == 3:
                 pipeline.weekly_job(cfg, db)
-            if now.weekday() == 6 and now.hour == 5 and 'unittest' not in sys.modules:      # R1: kiem thu lai chien luoc moi tuan (CN 05 gio)
+            if now.weekday() == 6 and now.hour == 5 and not _dang_test():      # R1: kiem thu lai chien luoc moi tuan (CN 05 gio)
                 def _chien_luoc():
                     import json as _json
                     import lavita_chien_luoc as CL
