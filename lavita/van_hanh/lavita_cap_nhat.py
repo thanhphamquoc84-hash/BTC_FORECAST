@@ -94,6 +94,7 @@ def main():
             __import__('lavita_chi_so').moi_gio(str(GOC), str(cfg.db_path), log.info)   # D0: chi so dang bao gi (tu bat loi)
             __import__('lavita_bien_do').moi_gio(str(GOC), str(cfg.db_path), log.info)  # F1: bien do dao dong hien tai (tu bat loi, chi doc)
             __import__('lavita_moc_gia').moi_gio(str(GOC), str(cfg.db_path), log.info)  # F3: moc ho tro / khang cu + xac suat cham (tu bat loi, chi doc)
+            __import__('lavita_adx').moi_gio(str(GOC), str(cfg.db_path), log.info)      # H2: ADX + DI 5 khung (tu bat loi, chi doc)
             if not _dang_test():
                 __import__('lavita_theo_doi').moi_gio(str(GOC), str(cfg.db_path), log.info)   # D1: ghi tin hieu moi + cham tin den han (tu bat loi)
             try:                                    # canh bao do anh tu dat tren trang (Telegram neu chon) - loi khong lam hong lan cap nhat

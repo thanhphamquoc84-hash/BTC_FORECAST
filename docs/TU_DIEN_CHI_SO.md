@@ -239,9 +239,9 @@ Các chỉ số xếp theo CÂU HỎI mà nó trả lời, theo thứ tự nên 
 - **Đo gì:** Xu hướng hiện tại MẠNH hay yếu (ADX), và phe nào đang thắng (+DI / −DI).
 - **Cách tính:** ADX tính từ biên độ dịch chuyển của đỉnh / đáy qua 14 nến. Báo khi ADX > 25 và một phe DI trội hơn.
 - **Cách đọc:** ADX dưới 20 = đi ngang, không có xu hướng. Trên 25 = có xu hướng rõ. ADX KHÔNG cho biết hướng - phải nhìn DI.
-- **Lưu ý:** ADX cao nhất thường xuất hiện ở cuối một đợt chạy.
+- **Lưu ý:** ĐÃ CHỐT 22/11/2026: ADX báo TĂNG nghĩa là giá đã và đang đi lên mạnh trong 14 nến vừa qua - mô tả quá khứ gần, không phải dự báo. Đo trên 46 coin: sau khi báo TĂNG giá chỉ tăng 46–49% số lần, bằng lúc thường. ADX cao nhất thường xuất hiện ở cuối một đợt chạy.
 - **Bằng chứng đã đo:** Đoán chiều nến kế tiếp, so với đoán mò: khung 1 giờ đúng 47,5%, 0/48 coin CÓ GIÁ TRỊ, 35/48 coin NGƯỢC; khung 4 giờ đúng 48,3%, 0/48 coin CÓ GIÁ TRỊ, 9/48 coin NGƯỢC; khung 1 ngày đúng 49,0%, 0/45 coin CÓ GIÁ TRỊ, 1/45 coin NGƯỢC.
-- **Xem ở:** Trang Chỉ số & xác suất đúng · bot /chiso
+- **Xem ở:** Trang ADX · trang Chỉ số & xác suất đúng · bot /chiso
 
 ### Trạng thái xu hướng 3 tiêu chí (TĂNG / ĐI NGANG / GIẢM)
 

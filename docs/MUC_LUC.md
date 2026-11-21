@@ -48,6 +48,7 @@ BTC_FORECAST\
 │  │    lavita_kiem_du_lieu    kiểm nến thiếu / cũ / bất thường
 │  ├─ tin_hieu\               đo và đọc tín hiệu
 │  │    lavita_xu_huong        trạng thái xu hướng 6 khung
+│  │    lavita_adx             ADX + DI (14) của 50 coin, 5 khung (trang ADX)
 │  │    lavita_boi_canh        tâm lý, funding, OI, dòng tiền, mạnh / yếu so với BTC
 │  │    lavita_chi_so          xác suất đúng của 18 chỉ số × coin × khung × giai đoạn
 │  │    lavita_tinh_huong      22 tình huống khung ngắn, đặt sẵn giá bán, bảng tra
@@ -66,6 +67,7 @@ BTC_FORECAST\
 │  │    lavita_chien_luoc      kiểm thử quy tắc theo từng coin
 │  ├─ nghien_cuu\             phép đo một lần / công cụ dữ liệu
 │  │    lavita_mua_dan         mua 1 lần so với chia 3 mua dần
+│  │    lavita_so_xu_huong     so 7 cách tính xu hướng (3 tiêu chí, ADX, Donchian…)
 │  │    lavita_tai_nen_ngan    tải nến 15 phút / 5 phút vào data\nen_ngan.sqlite
 │  │    lavita_so_sanh         so sánh hai phiên bản mô hình
 │  └─ thu_nghiem_mo_hinh\     thử nghiệm nâng độ chính xác mô hình (đợt P2, R5)

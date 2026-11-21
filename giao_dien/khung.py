@@ -40,7 +40,7 @@ KHE = {   # cho cam co dinh tren menu: neu module chua co -> trang "chua cai"
 
 NHOM_MENU = [   # E2: menu xep theo NHOM viec (thu tu trong nhom = thu tu liet ke); trang khong co trong day -> nhom 'Khác' o cuoi
     ('Tổng quan', ['coin', 'chi-tiet', 'bao-cao-tuan']),
-    ('Tín hiệu', ['xu-huong', 'boi-canh', 'chi-so', 'tinh-huong', 'vung-gia', 'chien-luoc']),
+    ('Tín hiệu', ['xu-huong', 'adx', 'boi-canh', 'chi-so', 'tinh-huong', 'vung-gia', 'chien-luoc']),
     ('Cảnh báo', ['canh-bao-tm', 'canh-bao']),
     ('Quyết định', ['quyet-dinh', 'cong-cu']),
     ('Hệ thống', ['suc-khoe', 'van-hanh', 'cai-dat']),

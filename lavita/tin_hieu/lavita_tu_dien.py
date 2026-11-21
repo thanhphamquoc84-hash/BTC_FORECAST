@@ -144,8 +144,9 @@ DS = [
      'Xu hướng hiện tại MẠNH hay yếu (ADX), và phe nào đang thắng (+DI / −DI).',
      'ADX tính từ biên độ dịch chuyển của đỉnh / đáy qua 14 nến. Báo khi ADX > 25 và một phe DI trội hơn.',
      'ADX dưới 20 = đi ngang, không có xu hướng. Trên 25 = có xu hướng rõ. ADX KHÔNG cho biết hướng - phải nhìn DI.',
-     'ADX cao nhất thường xuất hiện ở cuối một đợt chạy.',
-     'Trang Chỉ số & xác suất đúng · bot /chiso', ('cs', 'adx')),
+     'ĐÃ CHỐT 22/11/2026: ADX báo TĂNG nghĩa là giá đã và đang đi lên mạnh trong 14 nến vừa qua - mô tả quá khứ gần, không phải dự báo. '
+     'Đo trên 46 coin: sau khi báo TĂNG giá chỉ tăng 46–49% số lần, bằng lúc thường. ADX cao nhất thường xuất hiện ở cuối một đợt chạy.',
+     'Trang ADX · trang Chỉ số & xác suất đúng · bot /chiso', ('cs', 'adx')),
     ('trang_thai', 'xu_huong', 'Trạng thái xu hướng 3 tiêu chí (TĂNG / ĐI NGANG / GIẢM)', 'state, trạng thái',
      'Kết luận gộp về xu hướng của một khung, là thứ hiện trên trang Xu hướng.',
      'Chấm 3 tiêu chí, mỗi cái −1 / 0 / +1: cấu trúc đỉnh–đáy, vị trí so với MA50, động lượng. Cộng lại ra TĂNG / ĐI NGANG / GIẢM.',
