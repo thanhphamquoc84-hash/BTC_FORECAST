@@ -258,6 +258,13 @@ class TrangCoin(unittest.TestCase):
             x = C.lich_xem({})
             self.assertTrue(x['co'])
             self.assertEqual((x['trang_thai'], x['lan_toi'], x['ket_qua']), ('Ready', '20/11/2026 10:05:00', '0'))
+            def qua_gio(*a):                                                                # may qua tai: schtasks qua 30 giay
+                raise C.subprocess.TimeoutExpired('schtasks', 30)
+            C._schtasks = qua_gio
+            y = C.lich_xem({})                                                              # khong nem loi (truoc day -> HTTP 400), tra lan doc gan nhat
+            self.assertTrue(y['chua_doc_duoc'] and y['co'])
+            self.assertEqual(y['trang_thai'], 'Ready')
+            self.assertIn('nhat_ky', y)
         finally:
             C._schtasks, C._py = cu_s, cu_py
         self.assertTrue(os.path.isfile(os.path.join(self.goc_cu, 'lavita_cap_nhat.py')))

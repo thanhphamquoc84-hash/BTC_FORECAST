@@ -542,6 +542,9 @@ CHE_DO_LICH = {'gio': ('mỗi giờ (phút 05)', ['/SC', 'HOURLY', '/MO', '1', '
                'ngay': ('mỗi ngày 07:05', ['/SC', 'DAILY', '/ST', '07:05'])}
 
 
+_LICH_NHO = {}            # trang thai lich doc duoc lan gan nhat (dung khi schtasks qua gio)
+
+
 def _schtasks(*a):
     r = subprocess.run(['schtasks'] + list(a), capture_output=True, stdin=subprocess.DEVNULL, timeout=30,
                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -552,7 +555,11 @@ def _schtasks(*a):
 def lich_xem(q=None):
     """Trang thai lich Windows LAVITA_DU_BAO_COIN (chi doc) + cuoi logs\\lich.log."""
     import csv, io
-    rc, ra, _ = _schtasks('/Query', '/TN', TEN_LICH, '/FO', 'CSV', '/V', '/NH')
+    nk = dict(nhat_ky=_duoi(os.path.join(GOC, 'logs', 'lich.log'), 12), che_do_ten={k: v[0] for k, v in CHE_DO_LICH.items()})
+    try:
+        rc, ra, _ = _schtasks('/Query', '/TN', TEN_LICH, '/FO', 'CSV', '/V', '/NH')
+    except (subprocess.TimeoutExpired, OSError):        # may qua tai: schtasks qua 30 giay -> tra lan doc gan nhat, khong bao loi 400
+        return dict(_LICH_NHO or dict(co=False), chua_doc_duoc=True, **nk)
     co, tt = rc == 0 and bool(ra), {}
     if co:
         r = next(csv.reader(io.StringIO(ra.splitlines()[0])), [])
@@ -563,7 +570,9 @@ def lich_xem(q=None):
                 tt['che_do'] = 'gio'
             elif 'DAILY' in dong.upper():
                 tt['che_do'] = tt.get('che_do') or 'ngay'
-    return dict(co=co, **tt, nhat_ky=_duoi(os.path.join(GOC, 'logs', 'lich.log'), 12), che_do_ten={k: v[0] for k, v in CHE_DO_LICH.items()})
+    _LICH_NHO.clear()
+    _LICH_NHO.update(co=co, **tt)
+    return dict(co=co, **tt, **nk)
 
 
 def lich_bat(d):
