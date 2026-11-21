@@ -29,6 +29,8 @@ TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             '/bantin – bản tin gọn lúc này (thêm "tuan": kèm tuần qua)\n'
             '/btc – đọc kết quả BTC (thay bằng mã coin khác: /eth, /sol…)\n'
             '/btc 4h – chi tiết 1 khung (1h, 4h, 8h, 1d, 1w, 1m)\n'
+            '/hinh – 3 hình: toàn cảnh, vùng giá BTC, BTC giữa đáy và đỉnh\n'
+            '/vunggia eth – hình vùng giá + mốc của 1 coin, có giải thích\n'
             '/bieudo btc – ảnh biểu đồ giá 7 ngày + vùng dự báo\n'
             '\n'
             'TÍN HIỆU\n'
@@ -232,6 +234,17 @@ def tra_loi(text, goc=None, bay_gio=None):
                 gt[x['coin']] = gt.get(x['coin'], 0) + x['gia_tri']
             kb = CC.kich_ban_btc(gt, CC.beta_btc(os.path.join(goc, 'data', 'btc.sqlite'), sorted(gt)), muc=(10, 20))
         return CC.danh_muc_van_ban(tt, kb)
+    if lenh == 'hinh':                     # G1: bo hinh cua ban tin (can matplotlib)
+        import lavita_hinh as HI
+        import lavita_canh_bao_tm as CB
+        ds = HI.bo_anh(goc, CB._watchlist(goc))
+        return dict(ds_anh=ds) if ds else 'Chưa có dữ liệu để vẽ hình.'
+    if lenh == 'vunggia':                  # G1: hinh vung gia + moc cua 1 coin
+        ma = (tu[1] if len(tu) > 1 else 'btc').upper()
+        if not ma.isalnum() or len(ma) > 16:
+            return TRO_GIUP
+        x = __import__('lavita_hinh').anh_vung_gia(goc, ma + ('' if ma.endswith('USDT') else 'USDT'))
+        return dict(ds_anh=[x]) if x else 'Chưa có số liệu vùng giá của %s (tự tính trong lần cập nhật mỗi giờ).' % ma
     if lenh == 'bieudo':
         ma = (tu[1] if len(tu) > 1 else 'btc').upper()
         if not ma.isalnum() or len(ma) > 16:
@@ -331,10 +344,11 @@ def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None, ban_ph
             try:
                 if not gui_anh:
                     raise RuntimeError('khong co kenh gui anh')
-                gui_anh(tl['anh'], tl.get('chu', ''))
+                for x in tl.get('ds_anh') or [tl]:
+                    gui_anh(x['anh'], x.get('chu', ''))
                 tl = ''
             except Exception as e:
-                tl = 'Không gửi được ảnh biểu đồ (%s). %s' % (type(e).__name__, tl.get('chu', ''))
+                tl = 'Không gửi được ảnh biểu đồ (%s). %s' % (type(e).__name__, tl.get('chu', '') or ' '.join(x.get('chu', '') for x in tl.get('ds_anh') or [])[:900])
         cac = cat(tl)
         for i, doan in enumerate(cac):
             if ban_phim and i == len(cac) - 1:         # D5: nut bam di kem phan cuoi cua cau tra loi
@@ -346,7 +360,7 @@ def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None, ban_ph
 
 
 # ---------- D5: nut bam thay cho go lenh (ban phim tra loi cua Telegram; bam nut = gui dung dong lenh do) ----------
-LENH_CHUNG = ('start', 'trogiup', 'help', 'suckhoe', 'xuhuong', 'canhbao', 'boicanh', 'chienluoc', 'chiso', 'theodoi', 'tinhhuong', 'daydinh', 'biendo', 'moc', 'giaithich', 'bantin', 'danhmuc', 'bieudo')
+LENH_CHUNG = ('start', 'trogiup', 'help', 'suckhoe', 'xuhuong', 'canhbao', 'boicanh', 'chienluoc', 'chiso', 'theodoi', 'tinhhuong', 'daydinh', 'biendo', 'moc', 'hinh', 'vunggia', 'giaithich', 'bantin', 'danhmuc', 'bieudo')
 
 
 def ban_phim(text='', coins=None):
@@ -354,7 +368,7 @@ def ban_phim(text='', coins=None):
     coins = [s[:-4].lower() if s.upper().endswith('USDT') else s.lower() for s in (coins or ['BTCUSDT'])][:4]
     tu = (text or '').strip().split()
     lenh = tu[0][1:].split('@')[0].lower() if tu and tu[0].startswith('/') else ''
-    ma = tu[1].lower() if lenh in ('bieudo', 'chiso', 'biendo', 'moc') and len(tu) > 1 else lenh
+    ma = tu[1].lower() if lenh in ('bieudo', 'chiso', 'biendo', 'moc', 'vunggia') and len(tu) > 1 else lenh
     hang = []
     if ma and ma not in LENH_CHUNG and ma.isalnum() and len(ma) <= 12:
         ma = ma[:-4] if ma.endswith('usdt') else ma

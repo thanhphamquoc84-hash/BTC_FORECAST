@@ -14,7 +14,7 @@ sys.path.insert(0, GOC)
 sys.path.insert(0, os.path.join(GOC, 'giao_dien'))
 
 GIO = 3600000
-MAC_DINH = dict(bat=True, gio=7, tuan=True, da_gui_ngay='', da_gui_tuan='')
+MAC_DINH = dict(bat=True, gio=7, tuan=True, hinh=True, da_gui_ngay='', da_gui_tuan='')
 GIO_MUON_NHAT = 21
 THU = ['thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy', 'Chủ nhật']
 MUI = {1: '▲', 0: '▬', -1: '▼'}
@@ -146,6 +146,88 @@ def muc_theo_doi(goc):
     return ['THEO DÕI VỀ SAU: chỉ số có giá trị đúng %d/%d nến (%s)%s' % (x['dung'], x['n'], _pt(x['ty_le']).lstrip('+'), '' if x['du'] else ' – còn ít, chưa kết luận')]
 
 
+def _xs(v):
+    return '–' if v is None else 'dưới 1%' if v < 0.01 else 'trên 99%' if v > 0.99 else '%d%%' % round(v * 100)
+
+
+def muc_vung_gia(goc, coins, toi_da=4):
+    """G1: hom nay gia co the dao dong trong khoang nao (bien do 70% trong 1 ngay) + giai thich cach doc."""
+    import lavita_moc_gia as MG
+    ht = (MG.doc_hien_tai(goc) or {}).get('coin') or {}
+    ra = []
+    for s in coins[:toi_da]:
+        x = ht.get(s)
+        b = ((x or {}).get('bien_do', {}).get('1d') or {}).get('70')
+        if not b:
+            continue
+        ra.append('• %s: %s – %s (%s / %s); giá đóng %s – %s' % (s[:-4], _gia(b['duoi']), _gia(b['tren']), _pt(b['pt_duoi']), _pt(b['pt_tren']),
+                                                              _gia(b['dong_duoi']), _gia(b['dong_tren'])))
+    if not ra:
+        return []
+    x = ht.get(coins[0]) or {}
+    cd = x['sigma'] / x['sigma_thuong'] if x.get('sigma_thuong') else None
+    them = []
+    if cd is not None:
+        b0 = ((x.get('bien_do_chua_dc') or {}).get('1d') or {}).get('70')
+        them.append('  Mức dao động của %s đang %s (%s lần mức thường 30 ngày)%s.' % (
+            coins[0][:-4], 'CAO' if cd >= 1.3 else 'THẤP' if cd < 0.7 else 'bình thường', ('%.1f' % cd).replace('.', ','),
+            '' if not b0 or 0.7 <= cd < 1.3 else '; nếu không điều chỉnh theo mức dao động thì biên độ là %s – %s' % (_gia(b0['duoi']), _gia(b0['tren']))))
+    return (['VÙNG GIÁ 24 GIỜ TỚI (mức 70%)'] + ra + them +
+            ['  Cách đọc: "biên độ" = 7/10 lần, giá CAO NHẤT và THẤP NHẤT trong 24 giờ tới nằm trọn trong khoảng đó; "giá đóng" = 7/10 lần, giá sau đúng 24 giờ nằm trong khoảng đó. '
+             '3/10 lần giá vẫn ra ngoài. Không cho biết hướng. Mức khác: /biendo btc 90.'])
+
+
+def muc_moc(goc, coin='BTCUSDT'):
+    """G1: moc khang cu / ho tro gan nhat cua BTC + xac suat cham trong 1 ngay, 1 tuan + giai thich."""
+    import lavita_moc_gia as MG
+    x = ((MG.doc_hien_tai(goc) or {}).get('coin') or {}).get(coin)
+    if not x:
+        return []
+    tren = [m for m in x['moc'] if m['cach'] > 0][-2:]
+    duoi = [m for m in x['moc'] if m['cach'] < 0][:2]
+    if not tren and not duoi:
+        return []
+
+    def dong(m):
+        return '• %s %s – %s (%s): chạm trong 1 ngày %s, trong 1 tuần %s' % (
+            'Kháng cự' if m['cach'] > 0 else 'Hỗ trợ', _gia(m['gia']), m['ten'], _pt(m['cach']), _xs(m['khung']['1d']['xs']), _xs(m['khung']['1w']['xs']))
+    return (['MỐC GIÁ %s GẦN NHẤT (giá %s)' % (coin[:-4], _gia(x['gia']))] + [dong(m) for m in tren + duoi] +
+            ['  Cách đọc: "chạm" là khả năng giá ĐI TỚI mức đó, không phải dừng hay quay đầu ở đó. Đã đo: đáy / đỉnh các khung không cản giá hơn một mức giá bất kỳ; '
+             'chỉ MA 50 ngày có cản nhẹ. Đủ các mốc: /moc btc.'])
+
+
+def muc_day_dinh(goc):
+    """G1: BTC dang cach day / dinh 7 ngay, 30 ngay, 1 nam bao xa."""
+    import lavita_btc_day_dinh as DD
+    p = os.path.join(goc, 'data', 'btc.sqlite')
+    if not os.path.isfile(p):
+        return []
+    ht = DD.hien_tai(DD._doc_dong(p, DD.MUC[-1][0] + 50))
+    ms = [m for m in (ht or {}).get('muc', []) if m['ten'] in ('7 ngày', '30 ngày', '1 năm')]
+    if not ms:
+        return []
+    ra = ['BTC SO VỚI ĐÁY / ĐỈNH'] + ['• %s: cao hơn đáy %s (%s), thấp hơn đỉnh %s (%s)' % (
+        m['ten'], _pt(m['cach_day']).lstrip('+'), _gia(m['day']), _pt(-m['cach_dinh']).lstrip('+'), _gia(m['dinh'])) for m in ms]
+    ra += ['▶ Nến vừa đóng CHẠM mức %s %s.' % ('thấp nhất' if s['phia'] == 'day' else 'cao nhất', s['ten']) for s in ht.get('su_kien', [])]
+    return ra + ['  Cách đọc: giá thấp nhất tính đến giờ chưa chắc là đáy thật. Đã đo 7 năm: thủng đáy 30 ngày thì một tuần sau giá thường thấp hơn nữa. Chi tiết: /daydinh.']
+
+
+def muc_tinh_huong(goc):
+    """G1: tinh huong RSI cuc doan dang cho cham + ket qua da cham."""
+    import lavita_theo_doi as TD
+    t = TD.tom_tat(goc)
+    if not t.get('co'):
+        return []
+    ra = []
+    if t.get('cho_th'):
+        ra.append('• Đang theo dõi: ' + ', '.join('%s (RSI %s)' % (x['coin'][:-4], '?' if x.get('rsi') is None else '%.0f' % x['rsi']) for x in t['cho_th'][:8]))
+    for x in t.get('th') or []:
+        ra.append('• %s: %d lần đã chấm, giữ 24 giờ có lời %d lần, trung bình %s mỗi lần' % (x['ten'], x['n'], x['thang_giu'], _pt(x['lai_giu'], 2)))
+    if not ra:
+        return ['TÌNH HUỐNG RSI CỰC ĐOAN (nến 1 giờ dưới 20 / trên 80): hiện không coin nào trong danh sách top ở tình huống này.']
+    return ['TÌNH HUỐNG RSI CỰC ĐOAN (nến 1 giờ)'] + ra + ['  Cách đọc: đây là tình huống hiếm đã qua kiểm chứng trên quá khứ; sổ này ghi kết quả THẬT từ khi theo dõi. Bảng tra: /tinhhuong.']
+
+
 def muc_suc_khoe(goc, bay_gio):
     import lavita_bot_telegram as BOT
     vd = BOT.giam_sat(goc, bay_gio)
@@ -197,7 +279,8 @@ def noi_dung(goc=None, bay_gio=None, tuan=False, coins=None):
     p = os.path.join(goc, 'data', 'btc.sqlite')
     c = sqlite3.connect('file:%s?mode=ro' % p.replace('\\', '/'), uri=True, timeout=30) if os.path.isfile(p) else None
     try:
-        muc = [lambda: muc_gia(c, coins, bay_gio) if c else [], lambda: muc_xu_huong(goc, coins), lambda: muc_canh_bao(goc, bay_gio), lambda: muc_danh_muc(goc),
+        muc = [lambda: muc_gia(c, coins, bay_gio) if c else [], lambda: muc_xu_huong(goc, coins), lambda: muc_vung_gia(goc, coins), lambda: muc_moc(goc),
+               lambda: muc_day_dinh(goc), lambda: muc_tinh_huong(goc), lambda: muc_canh_bao(goc, bay_gio), lambda: muc_danh_muc(goc),
                lambda: muc_boi_canh(goc, bay_gio, coins), lambda: muc_chi_so(goc), lambda: muc_theo_doi(goc), lambda: muc_suc_khoe(goc, bay_gio)]
         for ham in muc:
             try:
@@ -211,7 +294,8 @@ def noi_dung(goc=None, bay_gio=None, tuan=False, coins=None):
     finally:
         if c:
             c.close()
-    return '\n'.join(ra + ['', 'Chi tiết: /btc · /xuhuong · /canhbao · /chiso · /bantin tuan', GHI_CHU])
+    return '\n'.join(ra + ['', 'Hình ảnh: /hinh · /vunggia btc. Chi tiết: /btc · /moc btc · /biendo btc · /xuhuong · /canhbao · /chiso · /bantin tuan',
+                           'Chưa rõ một con số? Gõ /giaithich <tên>, ví dụ /giaithich biên độ.', GHI_CHU])
 
 
 # ---------- gui theo lich ----------
@@ -220,9 +304,36 @@ def _gui_mac_dinh(text):
     return VH.gui_telegram(VH._html(text))
 
 
-def gui(goc=None, bay_gio=None, tuan=False, gui_ham=None, coins=None):
-    """Gui ngay 1 ban tin (cat theo gioi han Telegram). -> True neu moi phan gui duoc."""
+def _gui_anh_mac_dinh(anh, chu):
     import lavita_bot_telegram as BOT
+    import lavita_van_hanh as VH
+    tk, chat = VH._lay_token()
+    if not (tk and chat):
+        return False
+    return bool(BOT.gui_anh_tg(tk, chat, anh, chu).get('ok'))
+
+
+def gui_hinh(goc=None, coins=None, gui_anh=None, bo_anh=None):
+    """G1: gui bo hinh (toan canh, vung gia BTC, BTC giua day va dinh) kem loi giai thich. Loi hinh nao bo qua hinh do - KHONG lam hong ban tin chu. -> so hinh da gui."""
+    goc = goc or GOC
+    try:
+        ds = (bo_anh or __import__('lavita_hinh').bo_anh)(goc, coins or _watchlist(goc))
+    except Exception:
+        return 0
+    so = 0
+    for x in ds:
+        try:
+            so += bool((gui_anh or _gui_anh_mac_dinh)(x['anh'], x['chu']))
+        except Exception:
+            pass
+    return so
+
+
+def gui(goc=None, bay_gio=None, tuan=False, gui_ham=None, coins=None, gui_anh=None, bo_anh=None):
+    """Gui ngay 1 ban tin: bo hinh truoc (neu bat), roi phan chu (cat theo gioi han Telegram). -> True neu moi phan CHU gui duoc."""
+    import lavita_bot_telegram as BOT
+    if doc(goc).get('hinh', True) and (gui_ham is None or gui_anh is not None):      # test truyen gui_ham ma khong truyen gui_anh -> khong ve hinh
+        gui_hinh(goc, coins, gui_anh, bo_anh)
     ok = True
     for phan in BOT.cat(noi_dung(goc, bay_gio, tuan, coins)):
         ok = bool((gui_ham or _gui_mac_dinh)(phan)) and ok
