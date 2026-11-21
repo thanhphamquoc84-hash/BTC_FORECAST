@@ -74,6 +74,59 @@ def base_sigma(feat: pd.DataFrame, gvar_h: pd.Series, h: int, cfg: Config) -> pd
     return np.sqrt(var)
 
 
+# ======================= HAR-RV (R5, 21/11/2026) =======================
+HAR_CUA_SO = 730 * 24          # học trên tối đa 2 năm gần nhất
+HAR_EPS = 1e-10
+
+
+def _har_cum(r: pd.Series) -> np.ndarray:
+    x = r.fillna(0).to_numpy(float)
+    return np.cumsum(x * x)                       # cum[i] = tổng r^2 đến hết nến i
+
+
+def _har_x(cum: np.ndarray, i: np.ndarray) -> np.ndarray:
+    """log biến động thực tế / ngày của 1, 7, 30 ngày kết thúc tại i (chỉ dùng dữ liệu <= i; cần i >= 720)."""
+    f = lambda n: np.log(np.maximum((cum[i] - cum[i - n]) / (n / 24.0), HAR_EPS))     # noqa: E731
+    return np.column_stack([np.ones(len(i)), f(24), f(168), f(720)])
+
+
+def fit_har(r: pd.Series, h: int, den: int | None = None) -> dict | None:
+    """Hồi quy log(RV h giờ tới) theo 3 đặc trưng; chỉ dùng mẫu có ĐÍCH (i + h) < den. None nếu quá ít mẫu."""
+    cum = _har_cum(r)
+    den = len(cum) if den is None else min(den, len(cum))
+    j = np.arange(max(720, den - HAR_CUA_SO), den - h, 6)
+    if len(j) < 200:
+        return None
+    X = _har_x(cum, j)
+    y = np.log(np.maximum(cum[j + h] - cum[j], HAR_EPS))
+    b, *_ = np.linalg.lstsq(X, y, rcond=None)
+    return {"b": [float(v) for v in b], "s2": float(np.var(y - X @ b))}
+
+
+def har_h_var(r: pd.Series, har: dict, h: int) -> pd.Series:
+    """Phương sai log-return h giờ tới dự báo tại từng t (NaN ở 720 dòng đầu)."""
+    cum = _har_cum(r)
+    v = np.full(len(cum), np.nan)
+    if len(cum) > 720:
+        i = np.arange(720, len(cum))
+        v[i] = np.exp(_har_x(cum, i) @ np.asarray(har["b"]) + 0.5 * har["s2"])
+    return pd.Series(v, index=r.index)
+
+
+def sigma_h(feat: pd.DataFrame, g: dict, h: int, cfg: Config, har: dict | None = None) -> pd.Series:
+    """sigma nền cho mọi dòng của `feat`: GARCH (hoặc HAR-RV nếu mô hình có `har`), rồi trộn IV như base_sigma."""
+    var = garch_h_var(garch_next_var(feat["r1"], g), g, h)
+    if har:
+        vh = har_h_var(feat["r1"], har, h)
+        var = vh.where(vh.notna(), var)
+    return base_sigma(feat, var, h, cfg)
+
+
+def sigma_cuoi(m, feat: pd.DataFrame, cfg: Config) -> float:
+    """sigma tại dòng cuối của `feat` (dùng cho dự báo thật và kiểm định lùi); 5000 giờ đủ để GARCH ổn định."""
+    return float(sigma_h(feat.iloc[-5000:], m.garch, m.h, cfg, getattr(m, "har", None)).iloc[-1])
+
+
 # ======================= tiện ích =======================
 def interval_score(lo, hi, y, alpha):
     return np.mean((hi - lo) + 2 / alpha * np.clip(lo - y, 0, None) + 2 / alpha * np.clip(y - hi, 0, None))
@@ -105,6 +158,7 @@ class HorizonModel:
     base_rate: float
     metrics: dict = field(default_factory=dict)
     trained_at: float = field(default_factory=time.time)
+    har: dict | None = None        # hệ số HAR-RV (None = sigma GARCH); mô hình cũ không có thuộc tính này -> getattr
 
     # ---------- dự báo ----------
     def z_quantiles(self, X: pd.DataFrame) -> np.ndarray:
@@ -146,8 +200,8 @@ def train_horizon(feat: pd.DataFrame, horizon: str, cfg: Config) -> HorizonModel
         raise RuntimeError(f"chưa đủ lịch sử cho khung {horizon} (có {n / 24:.0f} ngày, cần ~{need:.0f})")
 
     g = fit_garch(feat["r1"].iloc[:train_end])
-    nv = garch_next_var(feat["r1"], g)
-    sig = base_sigma(feat, garch_h_var(nv, g, h), h, cfg)
+    har = fit_har(feat["r1"], h, train_end) if getattr(cfg, "sigma_kieu", "garch") == "har" else None
+    sig = sigma_h(feat, g, h, cfg, har)
     fwd = np.log(feat["close"].shift(-h) / feat["close"])
     z = fwd / sig
 
@@ -203,11 +257,12 @@ def train_horizon(feat: pd.DataFrame, horizon: str, cfg: Config) -> HorizonModel
         "bands_model": "ml" if use_ml else "base",
         "brier_base": round(float(brier_base), 4), "brier_model": round(float(best_b), 4), "k_up": best_k,
         "garch": {k: round(v, 5) for k, v in g.items()},
+        "sigma": "har" if har else "garch",
         "seconds": round(time.time() - t0, 1),
     }
     log.debug("Khung %s: %s", horizon, json.dumps(metrics, ensure_ascii=False))
     return HorizonModel(horizon, h, keep, g, qmodels, clf, base_q,
-                        {"ml": adj_ml, "base": adj_base}, use_ml, best_k, base_rate, metrics)
+                        {"ml": adj_ml, "base": adj_base}, use_ml, best_k, base_rate, metrics, har=har)
 
 
 def train_all(feat: pd.DataFrame, cfg: Config, symbol: str, horizons=None) -> dict:

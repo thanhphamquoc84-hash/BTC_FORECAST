@@ -8,7 +8,7 @@ import pandas as pd
 
 from .config import HORIZONS, Config
 from .db import DB
-from .models import QS, base_sigma, garch_h_var, garch_next_var, load_model
+from .models import QS, load_model, sigma_cuoi
 
 log = logging.getLogger("btcf.forecast")
 
@@ -22,8 +22,7 @@ def run_forecast(cfg: Config, db: DB, symbol: str, feat: pd.DataFrame) -> list[d
         m = load_model(cfg, symbol, hz)
         if m is None:
             continue
-        nv = garch_next_var(feat["r1"].iloc[-5000:], m.garch)      # 5000 giờ đủ để GARCH ổn định
-        sig = float(base_sigma(last, garch_h_var(nv.iloc[[-1]], m.garch, h), h, cfg).iloc[0])
+        sig = sigma_cuoi(m, feat, cfg)                             # GARCH (hoặc HAR-RV nếu mô hình được huấn luyện kiểu đó)
         zq = m.z_quantiles(last.reindex(columns=m.features))[0]
         pq = price * np.exp(zq * sig)
         row = {

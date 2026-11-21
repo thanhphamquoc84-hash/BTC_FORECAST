@@ -41,7 +41,7 @@ import pandas as pd         # noqa: E402
 from btcf.config import HORIZONS, MARKET, load_config     # noqa: E402
 from btcf.db import DB                                     # noqa: E402
 from btcf.features import build_features                   # noqa: E402
-from btcf.models import QS, base_sigma, garch_h_var, garch_next_var, interval_score, train_horizon   # noqa: E402
+from btcf.models import QS, interval_score, sigma_cuoi, train_horizon   # noqa: E402
 
 log = logging.getLogger('lavita.kiem_dinh_lui')
 BUOC_GIO = {'1h': 4, '4h': 4, '8h': 8, '1d': 24, '1w': 24, '1m': 24}     # khoang cach giua 2 lan du bao mo phong
@@ -82,8 +82,7 @@ def du_bao_tai(m, qua_khu: pd.DataFrame, cfg) -> dict:
     """Du bao tai dong cuoi cua `qua_khu` (bang dac trung DA CAT den moc du bao) - giong forecast.run_forecast.
     Tra ve gia cac phan vi cua mo hinh dang dung (q..) va mo hinh nen (b..) + p_up."""
     last = qua_khu.iloc[[-1]]
-    nv = garch_next_var(qua_khu['r1'].iloc[-5000:], m.garch)
-    sig = float(base_sigma(last, garch_h_var(nv.iloc[[-1]], m.garch, m.h), m.h, cfg).iloc[0])
+    sig = sigma_cuoi(m, qua_khu, cfg)
     X = last.reindex(columns=m.features)
     gia = float(last['close'].iloc[0])
     zq = m.z_quantiles(X)[0]
@@ -370,6 +369,7 @@ def main(argv=None) -> int:
     ap.add_argument('--ra', default=str(GOC / 'reports'))
     ap.add_argument('--chi_tong_hop', action='store_true', help='chi tong hop lai tu cac CSV da co')
     ap.add_argument('--tu_kiem', action='store_true')
+    ap.add_argument('--sigma', default='', help="garch | har: thu kieu sigma khac (nho dat --ra thu muc rieng)")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s', stream=sys.stdout)
     logging.getLogger('btcf').setLevel(logging.WARNING)
@@ -377,6 +377,8 @@ def main(argv=None) -> int:
         tu_kiem()
         return 0
     cfg = load_config()
+    if a.sigma in ('garch', 'har'):
+        cfg.sigma_kieu = a.sigma
     khungs = [k for k in a.khung.split(',') if k in HORIZONS]
     coins = [s.strip().upper() for s in a.coin.split(',') if s.strip()] or list(cfg.watchlist)
     ra = Path(a.ra)

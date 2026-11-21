@@ -45,6 +45,7 @@ class Config:
     use_deribit: bool = True
     weight_garch: float = 0.5
     weight_iv: float = 0.5
+    sigma_kieu: str = "garch"        # "garch" (mặc định) | "har" (HAR-RV, R5 – chỉ dùng khi kiểm định lùi thật thắng)
     calib_days: dict = field(default_factory=lambda: {"1h": 60, "4h": 60, "8h": 90, "1d": 120, "1w": 365, "1m": 540})
     daily_report_time: str = "07:00"
     notify_hourly: bool = False
