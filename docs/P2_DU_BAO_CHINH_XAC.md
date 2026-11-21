@@ -26,14 +26,18 @@ Nới/thu vùng theo phân vị sai lệch của các dự báo cũ đã đến 
   cho BTC (từ 09/2020), ETH/SOL/BNB (từ 12/2021), HYPE. Nhưng `features.py` chỉ dùng `oi`, `ls_ratio` (API 30 ngày) → bị bỏ khi huấn luyện.
   Funding đã có từ 2019 (mọi coin). Chưa có: basis (premium index), độ thống trị BTC.
 - Thử thêm 9 đặc trưng (thay đổi OI 24h/7 ngày, OI z 30 ngày, taker, L/S, top-L/S, funding z 90 ngày) cho BTC/ETH/SOL/BNB, khung 1h/1d:
-  đã đo xong BTC, ETH (SOL/BNB dừng giữa chừng do máy quá tải CPU):
+  đo đủ 4 coin (SOL, BNB chạy lại 21/11/2026 khi máy rảnh):
   | coin khung | cũ trúng 70/90 · IS | +phái sinh trúng 70/90 · IS |
   |---|---|---|
   | BTC 1h | 72,0/90,3 · 0,0304 | 71,9/90,0 · 0,0305 (+0,3%) |
   | ETH 1h | 71,6/91,0 · 0,0410 | 72,0/91,5 · 0,0411 (+0,2%) |
+  | SOL 1h | 73,0/91,6 · 0,0461 | 73,5/91,5 · 0,0461 (0,0%) |
+  | BNB 1h | 71,8/91,3 · 0,0318 | 71,6/91,2 · 0,0318 (0,0%) |
   | BTC 1d | 70,4/88,2 · 0,1772 | 70,4/88,8 · 0,1756 (−0,9%) |
   | ETH 1d | 73,2/89,3 · 0,2441 | 72,9/89,3 · 0,2425 (−0,7%) |
-  Kết luận: KHÔNG thắng (chênh < 1%, dưới ngưỡng) → không móc vào features.py. Có thể chạy lại khi máy rảnh.
+  | SOL 1d | 71,2/91,0 · 0,2512 | 71,0/91,2 · 0,2554 (+1,7%) |
+  | BNB 1d | 72,0/90,4 · 0,1746 | 71,8/92,3 · 0,1734 (−0,7%) |
+  Kết luận: KHÔNG thắng ở ô nào trong 8 ô (1h không đổi; 1d ba coin tốt hơn < 1%, SOL kém 1,7%) → không móc vào features.py.
 - Không tải gì mới. Nếu muốn thử thêm (cần anh đồng ý): metrics data.binance.vision cho LINK/XRP/STX/ZEC (~7.000 file zip nhỏ ≈ 100 MB tải,
   +≈40 MB sqlite, 1–2 giờ); premium index 1h (basis) Binance fapi 8 coin (~300 lần gọi, ≈20 MB, vài phút). Với kết quả trên, em KHÔNG khuyến nghị.
 
