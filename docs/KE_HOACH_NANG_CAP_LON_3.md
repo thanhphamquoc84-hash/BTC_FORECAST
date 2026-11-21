@@ -57,3 +57,6 @@ Mô hình chung 50 coin cho khung 1 ngày / 1 tuần / 1 tháng; vùng nền HAR
     file hỏng chỉ mất khung đó, không mất cả coin.
   - R4 mục 1 (tự bật bot + giao diện cùng máy) CHƯA làm – cần thêm tác vụ vào lịch Windows, chờ anh đồng ý.
 - Việc cũ thấy lại: lệnh `lich_xem` của trang coin thỉnh thoảng trả lỗi 400 (đọc lịch Windows) – chưa tìm nguyên nhân.
+- 21/11 08:32 – R3 + R4 ĐÃ GỘP main. R4 mục 1 XONG (anh đồng ý): tác vụ lịch Windows `LAVITA_COIN_TU_BAT` (quyền người dùng thường, 10 phút 1 lần,
+  `.venv\Scripts\pythonw.exe lavita_tu_bat.py`): giao diện 8766 hoặc bot chết thì bật lại; nhật ký `logs\tu_bat.log`. Đã thử: tắt bot → tự bật lại.
+  Chỉ chạy khi anh đang đăng nhập Windows. Gỡ: xóa tác vụ đó trong Task Scheduler. Muốn tắt hẳn bot / giao diện thì phải tắt tác vụ trước, không thì 10 phút sau tự bật lại.
