@@ -57,6 +57,13 @@ def tt(q=None):
     return ra
 
 
+def theo_doi(q=None):
+    """D1: so theo doi tin hieu ve sau (data\\tin_hieu_theo_doi.json)."""
+    import lavita_theo_doi as TD
+    XH._gan_mac_dinh()
+    return TD.tom_tat(XH._G['goc'])
+
+
 def chay(d=None):
     XH._gan_mac_dinh()
     if not XH._G['bat_dau']:
@@ -85,6 +92,8 @@ HTML = r'''<section class="page" id="p-chi-so">
   <div class="card"><h2>Toàn thị trường <span class="mu sm" id="csDem" style="font-weight:normal"></span></h2>
    <div class="sm" id="csChungNd"></div><div id="csChung" class="sm" style="overflow-x:auto;margin-top:8px"></div>
    <div id="csNhomChung" class="sm" style="overflow-x:auto;margin-top:8px"></div></div>
+  <div class="card"><h2>Theo dõi về sau <span class="mu sm" id="csTdLuc" style="font-weight:normal"></span></h2>
+   <div class="sm" id="csTd"><span class="mu">…</span></div></div>
  </div>
 </section>'''
 
@@ -121,14 +130,23 @@ async function csTai(){if(csDangTai)return;csDangTai=true;try{
  $('#csChung').innerHTML='<table><thead><tr><th>Chỉ số (mọi coin)</th><th>Số coin đủ mẫu</th><th>Có giá trị</th><th>Ngược</th><th>Đúng (trung vị)</th><th>Hơn / kém (trung vị)</th></tr></thead><tbody>'+d.chung.map(x=>`<tr><td>${esc(x.ten)} <span class="mu">· ${esc(d.nhom_ten[x.nhom])}</span></td><td>${x.so_coin}</td><td style="color:${x.co_gia_tri?'var(--ok)':'var(--mu)'};font-weight:600">${x.co_gia_tri}</td><td style="color:${x.nguoc?'var(--er)':'var(--mu)'};font-weight:600">${x.nguoc}</td><td>${csP(x.dung)}%</td><td style="color:${x.hon>0?'var(--ok)':'var(--er)'}">${csD(x.hon)}</td></tr>`).join('')+'</tbody></table>';
  $('#csNhomChung').innerHTML='<div class="mu" style="margin:6px 0">Nhóm × giai đoạn, mọi coin: trung vị điểm % và số coin cùng chiều / số coin có số liệu. Ô đậm: ≥ 2/3 số coin cùng chiều.</div>'+dau+hang(d.nhom_chung,true)+'</tbody></table>';
  }catch(e){$('#csNd').innerHTML='<span style="color:var(--er)">'+esc(e.message)+'</span>'}finally{csDangTai=false}}
+async function csTdTai(){try{const t=await api('/api/mr/chi-so?lenh=theo_doi');
+ if(!t.co){$('#csTd').innerHTML='<span class="mu">Chưa bắt đầu. Sổ theo dõi tự chạy trong lần cập nhật mỗi giờ: ghi tín hiệu lúc nó xuất hiện, đến hạn tự chấm đúng / sai.</span>';return}
+ $('#csTdLuc').textContent='· từ '+csNg(t.bat_dau)+' · cập nhật '+csLucF(t.cap_nhat)+' · đang chờ chấm '+t.cho_cs+' tín hiệu chỉ số, '+t.cho_cl.length+' lệnh mô phỏng';
+ const tn={co_gia_tri:'Chỉ số CÓ GIÁ TRỊ',nguoc:'Chỉ số hay NGƯỢC (đọc ngược lại)'};
+ let h=t.cs.length?'<table><thead><tr><th>Loại</th><th>Coin</th><th>Khung</th><th>Số nến có tín hiệu đã chấm</th><th>Đúng (khoảng 95%)</th><th></th></tr></thead><tbody>'+t.cs.map(x=>`<tr${x.coin==='tat_ca'?' style="font-weight:600"':''}><td>${esc(tn[x.nhan]||x.nhan)}</td><td>${x.coin==='tat_ca'?'mọi coin':esc(x.coin.replace('USDT',''))}</td><td>${x.khung==='tat_ca'?'mọi khung':esc(x.khung)}</td><td>${x.n}</td><td class="nowrap">${csP(x.ty_le)}% (${csP(x.lo)}–${csP(x.hi)})</td><td class="mu">${x.du?'':'còn ít, chưa kết luận'}</td></tr>`).join('')+'</tbody></table>':'<div class="mu">Chỉ số: chưa có tín hiệu nào đến hạn chấm.</div>';
+ h+=t.cl.length?'<table style="margin-top:8px"><thead><tr><th>Chiến lược</th><th>Nhãn kiểm thử</th><th>Lệnh mô phỏng đã đóng</th><th>Thắng</th><th>Lãi TB mỗi lệnh</th></tr></thead><tbody>'+t.cl.map(x=>`<tr><td>${esc(x.coin.replace('USDT',''))}</td><td>${x.nhan==='dat'?'ĐẠT':'chưa đủ bằng chứng'}</td><td>${x.n}</td><td>${x.thang}</td><td>${csD(x.lai_tb,2)}%</td></tr>`).join('')+'</tbody></table>':'<div class="mu" style="margin-top:6px">Chiến lược: chưa có lệnh mô phỏng nào đóng.</div>';
+ if(t.cho_cl.length)h+='<div style="margin-top:6px">Đang theo dõi lệnh mô phỏng: '+t.cho_cl.map(x=>esc(x.coin.replace('USDT',''))+' ('+esc(x.ten)+', từ '+csLucF(x.luc)+')').join('; ')+'</div>';
+ $('#csTd').innerHTML=h+'<div class="hint sm">Khác với các bảng trên (đo trên quá khứ): đây là tín hiệu ghi lại TRƯỚC khi biết kết quả, nên cho biết chỉ số / quy tắc còn đúng ở hiện tại hay không. Mỗi nến tính 1 lần theo đa số các chỉ số cùng loại đang báo (chúng hay báo cùng nhau). Cần ≥ '+t.mau_ket_luan+' nến mới nên kết luận.'+esc(t.ghi_chu)+'</div>'}
+ catch(e){$('#csTd').innerHTML='<span style="color:var(--er)">'+esc(e.message)+'</span>'}}
 ['#csCoin','#csKhung','#csTam'].forEach(i=>$(i).onchange=csTai);
 $('#csChay').onclick=()=>hoi('Đo lại xác suất đúng của các chỉ số?','Chạy nền vài phút trên dữ liệu đã tải (không gọi mạng). Kết quả cũ được thay.',async()=>{try{const r=await api('/api/mr/chi-so',{lenh:'chay'});toast(r.thong_bao||'Đã bắt đầu');setTimeout(csTai,30000)}catch(e){toast(e.message,1)}});
 '''
 
 TRANG = dict(
-    ma='chi-so', ten='Chỉ số & xác suất đúng', thu_tu=33, html=HTML, js=JS, khi_mo='csTai()',
+    ma='chi-so', ten='Chỉ số & xác suất đúng', thu_tu=33, html=HTML, js=JS, khi_mo='csTai();csTdTai()',
     icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
          '<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>',
-    get=dict(tt=tt),
+    get=dict(tt=tt, theo_doi=theo_doi),
     post=dict(chay=chay),
 )
