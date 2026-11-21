@@ -220,8 +220,8 @@ class TrangTM(unittest.TestCase):
         import trang_canh_bao_tm as TM
         self.assertEqual(TM.TRANG['ma'], 'canh-bao-tm')
         self.assertIn('id="p-canh-bao-tm"', TM.TRANG['html'])
-        self.assertEqual(set(TM.TRANG['get']), {'tt'})
-        self.assertEqual(set(TM.TRANG['post']), {'luu'})
+        self.assertEqual(set(TM.TRANG['get']), {'tt', 'ban_tin'})
+        self.assertEqual(set(TM.TRANG['post']), {'luu', 'ban_tin_luu', 'ban_tin_gui'})
 
 
 if __name__ == '__main__':

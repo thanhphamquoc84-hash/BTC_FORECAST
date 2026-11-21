@@ -61,7 +61,13 @@ Xong khi: test nút bấm; chụp thử trang ở bề ngang 375 px.
 - 21/11 – D1 XONG trên nhánh `d4-1-theo-doi-tin-hieu` (xếp trên D2), chờ anh duyệt: `lavita_theo_doi.py` – mỗi giờ ghi tín hiệu lúc nó xuất hiện
   (chỉ số CÓ GIÁ TRỊ / hay NGƯỢC của coin đang theo dõi, khung 1h–1 ngày; quy tắc chiến lược ĐẠT / chưa đủ bằng chứng thỏa điều kiện vào), đến hạn tự chấm
   (chỉ số: sau 1 nến, mỗi nến 1 phiếu theo đa số; chiến lược: bằng đúng bộ mô phỏng có phí). Sổ: `data\tin_hieu_theo_doi.json`. Xem: khối "Theo dõi về sau" ở trang Chỉ số, bot `/theodoi`.
-  Quy tắc ĐẠT thỏa điều kiện vào → cảnh báo Telegram loại mới "Quy tắc ĐẠT kiểm thử thỏa điều kiện vào" (bật / tắt ở trang Cảnh báo tự động, chống trùng 24 giờ, theo giờ yên lặng). 8 test.
+  Quy tắc ĐẠT thỏa điều kiện vào → cảnh báo Telegram loại mới "Quy tắc ĐẠT kiểm thử thỏa điều kiện vào" (bật / tắt ở trang Cảnh báo tự động, chống trùng 24 giờ, theo giờ yên lặng). 7 test.
   Thử với dữ liệu thật (trong worktree): ghi 59 tín hiệu chỉ số của BTC / ETH / SOL và 2 lệnh mô phỏng (ETC, NEAR – nhãn chưa đủ bằng chứng).
   Chưa kiểm thử thật: chưa có tín hiệu nào đến hạn chấm bằng dữ liệu thật; tin Telegram "quy tắc ĐẠT" chỉ mới thử bằng test (hiện chưa coin nào ĐẠT).
+- 21/11 – D4 XONG trên nhánh `d4-4-ban-tin` (xếp trên D1), chờ anh duyệt: `lavita_ban_tin.py` – bản tin sáng (giá 24 giờ / 7 ngày, xu hướng 6 khung, cảnh báo 24 giờ qua,
+  danh mục, bối cảnh, chỉ số BTC đang báo gì, sổ theo dõi, sức khỏe hệ thống); Chủ nhật kèm "Tuần qua" (dự báo đã chấm đúng bao nhiêu, số cảnh báo, kết quả đo chỉ số).
+  Gửi trong lần cập nhật đầu tiên từ giờ đã đặt (mặc định 07 giờ, muộn nhất 21 giờ), mỗi ngày 1 lần; gửi hỏng thì giờ sau thử lại. Mặc định BẬT.
+  Cài đặt + "Xem thử" + "Gửi thử qua Telegram" ở trang Cảnh báo tự động; bot `/bantin`, `/bantin tuan`. Cấu hình `data\ban_tin.json`. 10 test.
+  Chưa kiểm thử thật: chưa gửi tin thật nào qua Telegram (nội dung đã xem thử với số liệu thật). Lưu ý: bản báo cáo ngày kiểu cũ (`pipeline.daily_job`, 07:00) vẫn giữ nguyên –
+  nếu anh thấy 2 tin buổi sáng thì báo để tắt bản cũ.
   D2 – chưa kiểm thử thật: chưa có tin cảnh báo thật nào được gửi kèm câu mới (chờ lần cảnh báo kế tiếp sau khi gộp và sau lần đo Chủ nhật / chạy tay `lavita_canh_bao_kc.py`). Kết quả thật đang nằm ở `E:\THANH\BTC_FORECAST_D4\reports\chi_so\` – sau khi gộp main cần bấm "Đo lại" 1 lần (3 phút).

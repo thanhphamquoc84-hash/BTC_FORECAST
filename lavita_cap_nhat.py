@@ -107,6 +107,7 @@ def main():
                         log.info('Boi canh: da tai%s', (' - loi: ' + '; '.join(kq['loi'])) if kq['loi'] else '')
                 except Exception:
                     log.exception('Boi canh loi')
+                __import__('lavita_ban_tin').moi_gio(str(GOC), log=log.info)   # D4: ban tin sang / tuan qua Telegram (moi ngay 1 lan, tu bat loi)
         import lavita_kiem_du_lieu as KD
         kiem = _buoc(log, loi, 'Kiem du lieu', KD.kiem, str(cfg.db_path))
         if kiem:

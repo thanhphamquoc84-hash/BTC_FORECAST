@@ -34,6 +34,7 @@ TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             '/chienluoc – kết quả kiểm thử chiến lược theo coin\n'
             '/chiso – chỉ số nào đoán đúng xu hướng (1 coin: /chiso eth 4h)\n'
             '/theodoi – tín hiệu đã ghi và tự chấm từ khi theo dõi\n'
+            '/bantin – bản tin gọn lúc này (thêm "tuan": kèm tuần qua)\n'
             '/suckhoe – lần cập nhật cuối, số liệu cũ hay mới\n'
             'Số liệu tham khảo, không phải khuyến nghị đầu tư.')
 
@@ -179,7 +180,10 @@ def tra_loi(text, goc=None, bay_gio=None):
         return BC.van_ban(BC.tong_hop(goc, 'BTCUSDT', bay_gio, sorted(XH._universe())))
     if lenh == 'chienluoc':
         return _chien_luoc(goc)
-    if lenh == 'theodoi':                    # D1: so theo doi tin hieu ve sau
+    if lenh == 'bantin':                     # D4: ban tin gon (chi doc)
+        return __import__('lavita_ban_tin').noi_dung(goc, bay_gio, tuan=len(tu) > 1 and tu[1].lower() in ('tuan', 'tuần'),
+                                                     coins=XH._G['watchlist']() if XH._G['watchlist'] else None)
+    if lenh == 'theodoi':                  # D1: so theo doi tin hieu ve sau
         return __import__('lavita_theo_doi').van_ban(goc)
     if lenh == 'chiso':                    # D0: xac suat dung cua cac chi so (chi doc reports/chi_so)
         import lavita_chi_so as CSO
