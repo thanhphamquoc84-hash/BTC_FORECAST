@@ -57,3 +57,7 @@ hướng tăng giảm chưa đoán được. Hướng 3 (tăng tỷ lệ IV Deri
     ≥3 khung đổi xu hướng cùng chiều, vùng 1 ngày rộng bất thường), chống báo trùng, giờ yên lặng 22–7h, lịch sử.
   - CHƯA LÀM: /danhmuc trên bot; ảnh biểu đồ kèm tin; kiểm chứng thống kê từng loại cảnh báo (hiện chỉ kèm độ đúng đã đo của vùng 90%);
     cảnh báo rủi ro danh mục; tự chạy bot cùng máy (cần sửa lịch Windows – hỏi anh).
+- Q5 trên nhánh `q5-quyet-dinh`, chờ duyệt: trang "Công cụ rủi ro" (`giao_dien/trang_cong_cu.py`, lõi `lavita_cong_cu.py`, `lavita_so_sanh.py`):
+  máy tính cỡ vị thế (cảnh báo mốc dừng nằm trong vùng 1 ngày), kịch bản BTC giảm 5/10/20/30% theo beta 1 năm của danh mục,
+  so sánh 5 cách vào lệnh (xếp hạng nửa đầu → xem nửa sau), nhật ký quyết định có đối chiếu diễn biến thật.
+  Rủi ro gộp danh mục theo lịch sử chung đã có từ P5 (trang Ra quyết định). CHƯA LÀM: so sánh quy tắc tự đặt nhiều tham số khác nhau (hiện chỉ đổi điều kiện vào).
