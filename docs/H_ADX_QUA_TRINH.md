@@ -367,7 +367,7 @@ Phần lời "từ 2024" chủ yếu đến từ năm 2024. Trong năm 2026, gi�
 | Trang ADX | `giao_dien\trang_adx.py` |
 | Luật trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "luat ADX"), sổ `data\tin_hieu_theo_doi.json` |
 | Test | `tests\test_h1_so_xu_huong.py`, `test_h2_adx.py`, `test_h3_so_adx.py` |
-| Tổ hợp ADX + vùng giá trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "to hop ADX + VUNG GIA"), test `tests	est_h5_so_vung_gia.py` |
+| Tổ hợp ADX + vùng giá trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "to hop ADX + VUNG GIA"), test `tests\test_h5_so_vung_gia.py` |
 | Script đo của Bước 2, 6–12, 15 (chạy một lần, không có test) | `docs\h_adx_script\` |
 
 Cách chạy lại một script đo, ví dụ Bước 12:
