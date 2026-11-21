@@ -38,6 +38,26 @@ KHE = {   # cho cam co dinh tren menu: neu module chua co -> trang "chua cai"
                      icon=SVG % '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
 }
 
+NHOM_MENU = [   # E2: menu xep theo NHOM viec (thu tu trong nhom = thu tu liet ke); trang khong co trong day -> nhom 'Khác' o cuoi
+    ('Tổng quan', ['coin', 'chi-tiet', 'bao-cao-tuan']),
+    ('Tín hiệu', ['xu-huong', 'boi-canh', 'chi-so', 'tinh-huong', 'chien-luoc']),
+    ('Cảnh báo', ['canh-bao-tm', 'canh-bao']),
+    ('Quyết định', ['quyet-dinh', 'cong-cu']),
+    ('Hệ thống', ['suc-khoe', 'van-hanh', 'cai-dat']),
+    ('Giải thích', ['tu-dien', 'y-nghia', 'hoi-dap']),
+]
+TEN_MENU = {'canh-bao': 'Cảnh báo tự đặt', 'y-nghia': 'Đọc bảng dự báo'}     # ten tren menu ro nghia hon ten goc cua trang
+NHOM_KHAC = 'Khác'
+
+
+def nhom_cua(ma):
+    """-> (so thu tu nhom, vi tri trong nhom, ten nhom) cua 1 trang."""
+    for i, (ten, ds) in enumerate(NHOM_MENU):
+        if ma in ds:
+            return i, ds.index(ma), ten
+    return len(NHOM_MENU), 0, NHOM_KHAC
+
+
 TRANGS, LOI_NAP = [], []          # module da nap (dict TRANG) ; [(ten module, loi)]
 MANG_TT = ''                      # dong bao 'dang mo cho dien thoai' o menu ben (chi khi --mang_noi_bo)
 T = None                          # module trang_coin (giu cho test / tuong thich)
@@ -135,7 +155,8 @@ def muc_menu():
     for ma, k in KHE.items():
         if ma not in co:
             ds.append((k['thu_tu'], ma, k['ten'], k['icon'], ''))
-    return sorted(ds, key=lambda x: (x[0], x[2]))
+    ds = [(x[0], x[1], TEN_MENU.get(x[1], x[2]), x[3], x[4]) for x in ds]
+    return sorted(ds, key=lambda x: nhom_cua(x[1])[:2] + (x[0], x[2]))
 
 
 def trang_html():
@@ -163,8 +184,13 @@ def trang_html():
         if ten not in [k['module'] for k in KHE.values()]:
             menu.append((999, ten, ten + ' (lỗi)', '', ''))
             sec.append(_trang_tam(ten, ten, '<b style="color:var(--er)">Module %s lỗi khi nạp</b>%s' % (html.escape(ten), html.escape(e))))
-    nav = ''.join('<a data-p="%s" href="#%s" title="%s">%s<span>%s</span></a>' % (ma, ma, html.escape(ten), icon or ICON_LOGO, html.escape(ten))
-                  for _, ma, ten, icon, _ in menu)
+    nav, nhom_truoc = '', None
+    for _, ma, ten, icon, _ in menu:
+        nh = nhom_cua(ma)[2] if ma in co_html or ma in KHE or any(ma in ds for _, ds in NHOM_MENU) else NHOM_KHAC
+        if nh != nhom_truoc:
+            nav += '<div class="nav-nhom"><span>%s</span></div>' % html.escape(nh)
+            nhom_truoc = nh
+        nav += '<a data-p="%s" href="#%s" title="%s">%s<span>%s</span></a>' % (ma, ma, html.escape(ten), icon or ICON_LOGO, html.escape(ten))
     dau = menu[0][1] if menu else ''
     js_mo = ''.join('KHI_MO[%s]=()=>{%s};\n' % (json.dumps(ma), km) for _, ma, _, _, km in menu if km)
     kd = ''.join('try{%s}catch(e){console.error(e)}\n' % tr['khoi_dong'] for tr in TRANGS if tr.get('khoi_dong'))

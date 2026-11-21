@@ -129,29 +129,51 @@ def _gia(v):
     return ('{:,.0f}'.format(v)).replace(',', '.')
 
 
-def hien_tai(df, bay_gio=None):
-    """df: nen 1 gio gan day cua BTC (it nhat 8761 nen moi du muc 1 nam). -> dict: gia, luc, tung muc: day / dinh cu + khoang cach, va su kien cua nen cuoi."""
-    import numpy as np
+def _doc_dong(db_path, so):
+    """`so` nen 1 gio gan nhat cua BTC: danh sach (open_time, open, high, low, close), cu -> moi. Chi thu vien chuan (giao dien chay khong co pandas)."""
+    c = sqlite3.connect('file:%s?mode=ro' % str(db_path).replace(chr(92), '/'), uri=True, timeout=30)
+    try:
+        r = c.execute("SELECT open_time, open, high, low, close FROM klines WHERE symbol=? AND interval='1h' ORDER BY open_time DESC LIMIT ?", (COIN, int(so))).fetchall()
+    finally:
+        c.close()
+    return r[::-1]
+
+
+def hien_tai(dong, bay_gio=None):
+    """dong: tu _doc_dong (can 8761 nen moi du muc 1 nam). -> dict: gia, luc, tung muc: day / dinh cu + khoang cach, va su kien cua nen cuoi.
+    Chi thu vien chuan; cung dinh nghia voi muc_cham + loc_su_kien (co test doi chieu)."""
     bay_gio = bay_gio or int(time.time() * 1000)
-    df = df[df['open_time'] + GIO <= bay_gio]
-    if len(df) < 30:
+    dong = [r for r in dong if r[0] + GIO <= bay_gio]
+    if len(dong) < 30:
         return None
-    h, l, c = (df[k].astype(float).values for k in ('high', 'low', 'close'))
-    day, dinh = muc_cham(h, l)
+    h, l, c = [float(r[2]) for r in dong], [float(r[3]) for r in dong], [float(r[4]) for r in dong]
     n = len(c) - 1
-    ra = dict(gia=float(c[n]), thap=float(l[n]), cao=float(h[n]), luc=int(df['open_time'].values[n]) + GIO, muc=[], su_kien=[])
+
+    def muc_tai(j):
+        """(muc day, muc dinh) lon nhat ma nen j cham; -1 = khong."""
+        d = t = -1
+        for i, (w, _, _) in enumerate(MUC):
+            if j >= w:
+                if l[j] < min(l[j - w:j]):
+                    d = i
+                if h[j] > max(h[j - w:j]):
+                    t = i
+        return d, t
+    cuoi = muc_tai(n)
+    truoc = [muc_tai(j) for j in range(max(0, n - YEN), n)]
+    ra = dict(gia=c[n], thap=l[n], cao=h[n], luc=int(dong[n][0]) + GIO, muc=[], su_kien=[])
     for i, (w, ten, H) in enumerate(MUC):
         if n < w:
             continue
-        d0, d1 = float(l[n - w:n].min()), float(h[n - w:n].max())                # day / dinh cua w nen TRUOC nen vua dong
+        d0, d1 = min(l[n - w:n]), max(h[n - w:n])                # day / dinh cua w nen TRUOC nen vua dong
         ra['muc'].append(dict(muc=i, ten=ten, day=d0, dinh=d1, cach_day=c[n] / d0 - 1, cach_dinh=c[n] / d1 - 1))
-    for phia, muc in (('day', day), ('dinh', dinh)):
-        if muc[n] >= 0 and not (muc[max(0, n - YEN):n] >= muc[n]).any():
-            i = int(muc[n])
+    for k, phia in ((0, 'day'), (1, 'dinh')):
+        i = cuoi[k]
+        if i >= 0 and not any(x[k] >= i for x in truoc):
             w = MUC[i][0]
-            ra['su_kien'].append(dict(phia=phia, muc=i, ten=MUC[i][1], gia=float(l[n] if phia == 'day' else h[n]),
-                                      cu=float(l[n - w:n].min() if phia == 'day' else h[n - w:n].max())))
-    ra['thay_doi_24'] = float(c[n] / c[n - 24] - 1) if n >= 24 else None
+            ra['su_kien'].append(dict(phia=phia, muc=i, ten=MUC[i][1], gia=l[n] if phia == 'day' else h[n],
+                                      cu=min(l[n - w:n]) if phia == 'day' else max(h[n - w:n])))
+    ra['thay_doi_24'] = c[n] / c[n - 24] - 1 if n >= 24 else None
     return ra
 
 
@@ -171,7 +193,7 @@ def su_kien(goc=None, bay_gio=None, db_path=None, muc_bao=None):
     goc = goc or GOC
     bay_gio = bay_gio or int(time.time() * 1000)
     muc_bao = MUC_BAO if muc_bao is None else muc_bao
-    ht = hien_tai(_doc_nen(db_path or os.path.join(goc, 'data', 'btc.sqlite'), MUC[-1][0] + 50), bay_gio)
+    ht = hien_tai(_doc_dong(db_path or os.path.join(goc, 'data', 'btc.sqlite'), MUC[-1][0] + 50), bay_gio)
     if not ht or bay_gio - ht['luc'] > 2 * GIO:
         return []
     tk = doc_thong_ke(goc)
@@ -194,7 +216,7 @@ def van_ban(goc=None, bay_gio=None, db_path=None):
     """Bot /daydinh: BTC dang cach day / dinh tung khung bao xa + thong ke qua khu."""
     goc = goc or GOC
     try:
-        ht = hien_tai(_doc_nen(db_path or os.path.join(goc, 'data', 'btc.sqlite'), MUC[-1][0] + 50), bay_gio)
+        ht = hien_tai(_doc_dong(db_path or os.path.join(goc, 'data', 'btc.sqlite'), MUC[-1][0] + 50), bay_gio)
     except Exception:
         ht = None
     if not ht:

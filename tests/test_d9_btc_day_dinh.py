@@ -111,6 +111,23 @@ class HienTaiCanhBao(unittest.TestCase):
         self.assertLess(max(len(d) for d in BOT.TRO_GIUP.split('\n')), 75)
         self.assertIn('Chưa có dữ liệu', DD.van_ban(tempfile.mkdtemp()))
 
+    def test_hien_tai_thuan_khop_voi_ban_numpy(self):
+        """hien_tai (chi thu vien chuan, giao dien dung) phai cho cung su kien voi muc_cham + loc_su_kien (numpy)."""
+        r = np.random.default_rng(11)
+        c = 100 * np.exp(np.cumsum(r.normal(0, 0.01, 1200)))
+        h, l = c * (1 + r.uniform(0, 0.004, 1200)), c * (1 - r.uniform(0, 0.004, 1200))
+        day, dinh = DD.muc_cham(h, l)
+        sk = {('day', int(i)): int(day[i]) for i in DD.loc_su_kien(day)}
+        sk.update({('dinh', int(i)): int(dinh[i]) for i in DD.loc_su_kien(dinh)})
+        dong = [(T0 + i * GIO, c[i], h[i], l[i], c[i]) for i in range(1200)]
+        thay = {}
+        for n in range(900, 1200):
+            ht = DD.hien_tai(dong[:n + 1], T0 + (n + 1) * GIO)
+            for s in ht['su_kien']:
+                thay[(s['phia'], n)] = s['muc']
+        self.assertEqual(thay, {k: v for k, v in sk.items() if k[1] >= 900})
+        self.assertGreater(len(thay), 3)
+
     def test_loai_canh_bao(self):
         import lavita_canh_bao_tm as CB
         for k in ('btc_day', 'btc_dinh'):

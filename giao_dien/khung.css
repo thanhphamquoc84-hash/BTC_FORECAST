@@ -70,6 +70,7 @@ aside{width:228px;flex:none;background:var(--side);color:var(--sidefg);display:f
 .side-tg svg{width:16px;height:16px;transition:transform .15s}
 nav a,.side-foot a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:var(--sidefg);text-decoration:none;margin-bottom:2px;cursor:pointer;font-size:14px;white-space:nowrap}
 nav a svg,.side-foot a svg{width:18px;height:18px;flex:none}nav a:hover,.side-foot a:hover{background:var(--side2)}
+.nav-nhom{font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.55;padding:12px 12px 4px;white-space:nowrap}.nav-nhom:first-child{padding-top:2px}body.thu-gon .nav-nhom{padding:6px 0 4px;border-top:1px solid var(--side2);margin:4px 8px 0}body.thu-gon .nav-nhom span{display:none}
 nav a.on{background:var(--side2);color:#fff;box-shadow:inset 3px 0 0 var(--ac)}
 .side-foot{margin-top:auto;font-size:12px;padding-top:10px}.side-foot a{font-size:13px;opacity:.85}
 #sideViec:not(:empty){background:var(--side2);border-radius:8px;padding:8px 10px;margin-bottom:8px;color:#fff;cursor:pointer;display:flex;gap:8px;align-items:center}
