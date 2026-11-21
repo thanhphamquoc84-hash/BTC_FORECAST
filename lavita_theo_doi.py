@@ -35,7 +35,7 @@ def doc(goc=None):
             d = json.load(f)
     except (OSError, ValueError):
         d = {}
-    for k, v in (('cho', []), ('xong', []), ('dem', {}), ('dem_nen', {}), ('dem_cl', {}), ('da_ghi', {})):
+    for k, v in (('cho', []), ('xong', []), ('dem', {}), ('dem_nen', {}), ('dem_cl', {}), ('dem_th', {}), ('da_ghi', {})):
         d.setdefault(k, v)
     return d
 
@@ -212,6 +212,110 @@ def su_kien_dat(goc=None, bay_gio=None):
     return ra
 
 
+# ---------- tinh huong RSI cuc doan (D7) ----------
+PHI_TH, CHOT_TH, GIU_TH, YEN_TH = 0.002, 0.03, 24, 24      # phi vao + ra; muc chot loi sau phi; so gio giu; so nen yen truoc do
+# Ket qua do tren QUA KHU ngay 21/11/2026 (lavita_tinh_huong.py, phan kiem 2024-2026, nen 1 gio, da tru phi 0,2%)
+TH_QK = {
+    'rsi_20': dict(ten='RSI(14) nến 1 giờ dưới 20 (quá bán sâu)', n=1589, co_loi=0.636, lai_chot=0.0028, dung_giu=0.565, lai_giu=0.0086),
+    'rsi_80': dict(ten='RSI(14) nến 1 giờ trên 80 (quá mua mạnh)', n=1728, co_loi=0.618, lai_chot=0.0032, dung_giu=0.494, lai_giu=0.0071),
+}
+
+
+def rsi_wilder(dong, n=14):
+    """RSI kieu Wilder cho day gia dong (giong lavita_tinh_huong.dieu_kien). -> list cung do dai, None o doan dau."""
+    ra = [None] * len(dong)
+    len_ = xuong = None
+    for i in range(1, len(dong)):
+        d = dong[i] - dong[i - 1]
+        a, b = max(d, 0.0), max(-d, 0.0)
+        len_, xuong = (a, b) if len_ is None else (len_ + (a - len_) / n, xuong + (b - xuong) / n)
+        if i >= n:
+            ra[i] = 100.0 if xuong <= 0 else 100 - 100 / (1 + len_ / xuong)
+    return ra
+
+
+def _ma_th(r):
+    return None if r is None else 'rsi_20' if r < 20 else 'rsi_80' if r > 80 else None
+
+
+def _universe(goc):
+    try:
+        with open(os.path.join(goc, 'data', 'universe.json'), encoding='utf-8') as f:
+            return [x['symbol'] for x in json.load(f)['coins']]
+    except (OSError, ValueError, KeyError):
+        return ['BTCUSDT']
+
+
+def ghi_tinh_huong(d, c, coins, bay_gio):
+    """Nen 1 gio vua dong co RSI < 20 / > 80, va 24 nen truoc do khong co cung tinh huong -> ghi so (gia vao = gia dong nen do)."""
+    moi = 0
+    for coin in coins:
+        rows = c.execute("SELECT open_time, close FROM klines WHERE symbol=? AND interval='1h' AND open_time<=? ORDER BY open_time DESC LIMIT 400",
+                         (coin, bay_gio - GIO)).fetchall()[::-1]
+        if len(rows) < 100 or bay_gio - (rows[-1][0] + GIO) > 2 * GIO:
+            continue                                                     # thieu du lieu / nen cuoi qua cu
+        r = rsi_wilder([float(x[1]) for x in rows])
+        ma = _ma_th(r[-1])
+        if not ma or any(_ma_th(x) == ma for x in r[-1 - YEN_TH:-1]):
+            continue
+        luc = rows[-1][0] + GIO
+        khoa = 'th|%s|%s|%d' % (ma, coin, luc)
+        if khoa in d['da_ghi']:
+            continue
+        d['da_ghi'][khoa] = bay_gio
+        d['cho'].append(dict(k='th', coin=coin, ma=ma, luc=luc, gia=float(rows[-1][1]), rsi=round(r[-1], 1)))
+        moi += 1
+    return moi
+
+
+def cham_tinh_huong(d, c, bay_gio):
+    """Du 24 nen sau khi vao: (a) giu du 24 gio roi ban; (b) dat san lenh ban +3% sau phi, khong cham thi ban cuoi 24 gio."""
+    con, so = [], 0
+    for e in d['cho']:
+        if e['k'] != 'th':
+            con.append(e)
+            continue
+        rows = c.execute("SELECT high, close FROM klines WHERE symbol=? AND interval='1h' AND open_time>=? AND open_time<? ORDER BY open_time",
+                         (e['coin'], e['luc'], e['luc'] + GIU_TH * GIO)).fetchall()
+        if len(rows) < GIU_TH:
+            if bay_gio - e['luc'] <= (GIU_TH + HET_HAN_NGAY * 24) * GIO:
+                con.append(e)
+            continue
+        lai_giu = float(rows[-1][1]) / e['gia'] - 1 - PHI_TH
+        cham = max(float(x[0]) for x in rows) >= e['gia'] * (1 + CHOT_TH + PHI_TH)
+        lai = CHOT_TH if cham else lai_giu
+        dem = d['dem_th'].setdefault(e['ma'], [0, 0, 0.0, 0, 0.0, 0])     # n, thang (giu), tong (giu), thang (chot), tong (chot), so lan cham
+        dem[0] += 1
+        dem[1] += int(lai_giu > 0)
+        dem[2] += lai_giu
+        dem[3] += int(lai > 0)
+        dem[4] += lai
+        dem[5] += int(cham)
+        d['xong'].append(dict(e, cham_luc=bay_gio, dung=lai > 0, lai=lai, lai_giu=lai_giu, cham=bool(cham)))
+        so += 1
+    d['cho'] = con
+    return so
+
+
+def su_kien_tinh_huong(goc=None, bay_gio=None):
+    """Tinh huong vua xay ra (trong 3 gio qua) -> su kien cho lavita_canh_bao_tm (chong trung o do)."""
+    bay_gio = bay_gio or int(time.time() * 1000)
+    ra = []
+    for e in doc(goc)['cho']:
+        if e['k'] != 'th' or bay_gio - e['luc'] > 3 * GIO or e['ma'] not in TH_QK:
+            continue
+        q, ten = TH_QK[e['ma']], e['coin'].replace('USDT', '')
+        ra.append(dict(loai='tinh_huong', coin=e['coin'], khoa='%s|%s|%d' % (e['ma'], e['coin'], e['luc']),
+                       tieu_de='%s: %s' % (ten, q['ten']),
+                       noi_dung='%s vừa đóng nến 1 giờ với RSI %s. Trong quá khứ (2024–2026, %d lần, nhiều coin, đã trừ phí 0,2%%): giữ 24 giờ thì %s số lần có lời, '
+                                'trung bình %s mỗi lần; đặt sẵn lệnh bán +3%% thì %s số lần có lời, trung bình %s mỗi lần. Lúc thường (vào bất kỳ lúc nào) trung bình lỗ nhẹ. '
+                                'Chưa tính trượt giá; một lần sai có thể lỗ sâu. Phần mềm KHÔNG đặt lệnh; tình huống này được ghi sổ và tự chấm sau 24 giờ (xem /theodoi). '
+                                'Quá khứ không bảo đảm tương lai.' % (
+                                    ten, ('%.1f' % e['rsi']).replace('.', ','), q['n'], CSO._pt(q['dung_giu'], so=0) + '%', CSO._pt(q['lai_giu'], True, 2) + '%',
+                                    CSO._pt(q['co_loi'], so=0) + '%', CSO._pt(q['lai_chot'], True, 2) + '%')))
+    return ra
+
+
 # ---------- chay moi gio ----------
 def _watchlist(goc):
     try:
@@ -233,6 +337,7 @@ def chay(goc=None, db_path=None, bay_gio=None, coins=None, dk_vao=_dk_vao, cham_
     c = sqlite3.connect('file:%s?mode=ro' % db_path.replace('\\', '/'), uri=True, timeout=30)
     try:
         kq = dict(cham_cs=cham_chi_so(d, c, bay_gio), moi_cs=ghi_chi_so(d, c, goc, coins or _watchlist(goc), bay_gio))
+        kq.update(cham_th=cham_tinh_huong(d, c, bay_gio), moi_th=ghi_tinh_huong(d, c, coins or _universe(goc), bay_gio))
     finally:
         c.close()
     kq.update(cham_cl=cham_chien_luoc(d, db_path, bay_gio, cham_cl), moi_cl=ghi_chien_luoc(d, goc, db_path, bay_gio, dk_vao))
@@ -248,7 +353,7 @@ def moi_gio(goc=None, db_path=None, log=None):
     """Goi tu lich moi gio. Khong bao gio nem loi."""
     try:
         kq = chay(goc, db_path)
-        if log and any(kq.get(k) for k in ('moi_cs', 'cham_cs', 'moi_cl', 'cham_cl')):
+        if log and any(kq.get(k) for k in ('moi_cs', 'cham_cs', 'moi_cl', 'cham_cl', 'moi_th', 'cham_th')):
             log('Theo doi tin hieu: %s' % kq)
     except Exception as e:
         if log:
@@ -273,6 +378,9 @@ def tom_tat(goc=None):
     cl = [dict(nhan=k.split('|')[0], coin=k.split('|')[1], n=v[0], thang=v[1], lai_tb=v[2] / v[0] if v[0] else None) for k, v in sorted(d['dem_cl'].items())]
     return dict(co=bool(d.get('bat_dau')), bat_dau=d.get('bat_dau'), cap_nhat=d.get('cap_nhat'), cho_cs=sum(1 for e in d['cho'] if e['k'] == 'cs'),
                 cho_cl=[dict(coin=e['coin'], ten=e.get('ten', ''), nhan=e['nhan'], luc=e['luc']) for e in d['cho'] if e['k'] == 'cl'],
+                th=[dict(ma=k, ten=TH_QK.get(k, {}).get('ten', k), n=v[0], thang_giu=v[1], lai_giu=v[2] / v[0] if v[0] else None, thang_chot=v[3],
+                         lai_chot=v[4] / v[0] if v[0] else None, cham=v[5], qua_khu=TH_QK.get(k)) for k, v in sorted(d['dem_th'].items())],
+                cho_th=[dict(coin=e['coin'], ma=e['ma'], luc=e['luc'], gia=e['gia'], rsi=e.get('rsi')) for e in d['cho'] if e['k'] == 'th'],
                 cs=bang, cl=cl, gan_day=d['xong'][-12:][::-1], mau_ket_luan=MAU_KET_LUAN, ghi_chu=GHI_CHU)
 
 
@@ -297,6 +405,15 @@ def van_ban(goc=None):
         ra.append('• Chiến lược: chưa có lệnh mô phỏng nào đóng.')
     if t['cho_cl']:
         ra.append('• Đang theo dõi lệnh mô phỏng: ' + ', '.join(x['coin'].replace('USDT', '') for x in t['cho_cl']) + '.')
+    for x in t['th']:
+        ra.append('• Tình huống %s: %d lần đã chấm; giữ 24 giờ: %d lần có lời, trung bình %s%% mỗi lần; đặt sẵn bán +3%%: %d lần có lời (%d lần chạm), trung bình %s%%%s.' % (
+            x['ten'], x['n'], x['thang_giu'], CSO._pt(x['lai_giu'], True, 2), x['thang_chot'], x['cham'], CSO._pt(x['lai_chot'], True, 2),
+            '' if x['n'] >= MAU_KET_LUAN else ' – còn ít, chưa kết luận'))
+    if not t['th']:
+        ra.append('• Tình huống RSI cực đoan (dưới 20 / trên 80, nến 1 giờ): chưa có lần nào đủ 24 giờ để chấm.')
+    if t['cho_th']:
+        ra.append('• Tình huống đang chờ chấm: ' + ', '.join('%s (RSI %s)' % (x['coin'].replace('USDT', ''), ('%.0f' % x['rsi']) if x.get('rsi') is not None else '?')
+                                                              for x in t['cho_th']) + '.')
     return '\n'.join(ra + ['', t['ghi_chu']])
 
 
