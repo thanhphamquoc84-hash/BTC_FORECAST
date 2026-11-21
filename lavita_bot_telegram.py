@@ -35,6 +35,7 @@ TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             '/chiso – chỉ số nào đoán đúng xu hướng (1 coin: /chiso eth 4h)\n'
             '/theodoi – tín hiệu đã ghi và tự chấm từ khi theo dõi\n'
             '/tinhhuong – bảng tra: tình huống nào đã qua kiểm chứng\n'
+            '/daydinh – BTC cách đáy / đỉnh các khung bao xa\n'
             '/bantin – bản tin gọn lúc này (thêm "tuan": kèm tuần qua)\n'
             '/suckhoe – lần cập nhật cuối, số liệu cũ hay mới\n'
             'Số liệu tham khảo, không phải khuyến nghị đầu tư.')
@@ -184,6 +185,8 @@ def tra_loi(text, goc=None, bay_gio=None):
     if lenh == 'bantin':                     # D4: ban tin gon (chi doc)
         return __import__('lavita_ban_tin').noi_dung(goc, bay_gio, tuan=len(tu) > 1 and tu[1].lower() in ('tuan', 'tuần'),
                                                      coins=XH._G['watchlist']() if XH._G['watchlist'] else None)
+    if lenh == 'daydinh':                  # D9: BTC cach day / dinh cac khung + thong ke qua khu (chi doc)
+        return __import__('lavita_btc_day_dinh').van_ban(goc, bay_gio)
     if lenh == 'tinhhuong':                # D7: bang tra thong ke tinh huong (chi doc thong_ke\\tinh_huong.json)
         return __import__('lavita_tinh_huong').the_tra_cuu(goc)
     if lenh == 'theodoi':                  # D1: so theo doi tin hieu ve sau
@@ -320,7 +323,7 @@ def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None, ban_ph
 
 
 # ---------- D5: nut bam thay cho go lenh (ban phim tra loi cua Telegram; bam nut = gui dung dong lenh do) ----------
-LENH_CHUNG = ('start', 'trogiup', 'help', 'suckhoe', 'xuhuong', 'canhbao', 'boicanh', 'chienluoc', 'chiso', 'theodoi', 'tinhhuong', 'bantin', 'danhmuc', 'bieudo')
+LENH_CHUNG = ('start', 'trogiup', 'help', 'suckhoe', 'xuhuong', 'canhbao', 'boicanh', 'chienluoc', 'chiso', 'theodoi', 'tinhhuong', 'daydinh', 'bantin', 'danhmuc', 'bieudo')
 
 
 def ban_phim(text='', coins=None):

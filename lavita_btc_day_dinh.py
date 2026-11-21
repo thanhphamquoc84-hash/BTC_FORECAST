@@ -1,0 +1,243 @@
+# -*- coding: utf-8 -*-
+"""LAVITA D9 (21/11/2026) - canh bao BTC CHAM DAY / CHAM DINH theo cac khung thoi gian (nen 1 gio, chi doc CSDL, khong goi mang).
+
+"Cham day W" = gia THAP NHAT cua nen 1 gio vua dong thap hon moi gia thap nhat cua W nen truoc do (24 gio, 7 ngay, 30 ngay, 90 ngay, 1 nam).
+"Cham dinh W" = tuong tu voi gia cao nhat. Day la su viec KHACH QUAN (gia thap / cao nhat TINH DEN GIO), khong phai du doan "day that".
+1 nen cham nhieu muc cung luc -> chi tinh MUC LON NHAT. Su kien = trong YEN nen truoc do chua co lan cham nao cung phia o muc bang hoac lon hon
+(vua chong don dap, vua cho phep bao tiep khi gia thung muc lon hon).
+Thong ke qua khu (sau khi cham thi gia di dau, so voi luc thuong) luu trong Git: thong_ke\\btc_day_dinh.json - cau canh bao lay so tu do.
+Phan mem KHONG dat lenh. Tham khao, khong phai khuyen nghi dau tu.
+"""
+import json
+import os
+import sqlite3
+import sys
+import time
+
+GOC = os.path.dirname(os.path.abspath(__file__))
+GIO = 3600000
+COIN = 'BTCUSDT'
+YEN = 12
+MUC = [   # (so nen 1 gio nhin lai, ten, so gio nhin toi de thong ke)
+    (24, '24 giờ', 24),
+    (168, '7 ngày', 72),
+    (720, '30 ngày', 168),
+    (2160, '90 ngày', 336),
+    (8760, '1 năm', 720),
+]
+MUC_BAO = 1                   # chi GUI canh bao tu muc nay tro len (0 = ca muc 24 gio; 1 = tu 7 ngay)
+GHI_CHU = ('Giá thấp nhất / cao nhất tính đến giờ chưa chắc là đáy / đỉnh thật. Số liệu đo trên quá khứ của BTC, chưa trừ phí; '
+           'quá khứ không bảo đảm tương lai. Tham khảo, không phải khuyến nghị đầu tư.')
+
+
+def _tg(gio):
+    return '%d giờ' % gio if gio < 48 else '%d ngày' % (gio // 24)
+
+
+# ====================== TINH ======================
+def muc_cham(h, l):
+    """h, l: mang gia cao / thap nhat cua nen 1 gio. -> (day, dinh): mang int, chi so MUC lon nhat ma nen do cham (-1 = khong cham)."""
+    import numpy as np
+    import pandas as pd
+    day, dinh = np.full(len(l), -1), np.full(len(h), -1)
+    L, H = pd.Series(l), pd.Series(h)
+    for i, (w, _, _) in enumerate(MUC):
+        day[np.asarray(L < L.rolling(w).min().shift(1))] = i          # thieu lich su -> NaN -> False
+        dinh[np.asarray(H > H.rolling(w).max().shift(1))] = i
+    return day, dinh
+
+
+def loc_su_kien(muc):
+    """Vi tri su kien: nen co muc >= 0 va trong YEN nen truoc khong co nen nao muc >= muc cua no."""
+    import numpy as np
+    ra = []
+    for i in np.flatnonzero(muc >= 0):
+        if not (muc[max(0, i - YEN):i] >= muc[i]).any():
+            ra.append(int(i))
+    return np.array(ra, dtype=int)
+
+
+def _doc_nen(db_path, so=None):
+    import pandas as pd
+    c = sqlite3.connect('file:%s?mode=ro' % str(db_path).replace('\\', '/'), uri=True, timeout=30)
+    try:
+        q = "SELECT open_time, open, high, low, close FROM klines WHERE symbol=? AND interval='1h' ORDER BY open_time"
+        if so:
+            q = "SELECT * FROM (%s DESC LIMIT %d) ORDER BY open_time" % (q, int(so))
+        df = pd.read_sql_query(q, c, params=(COIN,))
+    finally:
+        c.close()
+    return df
+
+
+def thong_ke(df):
+    """Do tren toan bo lich su: sau moi lan cham day / dinh o tung muc, gia sau H gio the nao; so voi luc thuong (moi nen)."""
+    import numpy as np
+    h, l, c = (df[k].astype(float).values for k in ('high', 'low', 'close'))
+    t = df['open_time'].values
+    day, dinh = muc_cham(h, l)
+    so_nam = (t[-1] - t[0]) / (365.25 * 24 * GIO)
+    ra = dict(lap_luc=int(time.time() * 1000), tu=int(t[0]), den=int(t[-1]), so_nam=round(float(so_nam), 2), day=[], dinh=[], ghi_chu=GHI_CHU)
+    for phia, muc in (('day', day), ('dinh', dinh)):
+        sk = loc_su_kien(muc)
+        for i, (w, ten, H) in enumerate(MUC):
+            tat = np.arange(w + 1, len(c) - H)
+            nen = c[tat + H] / c[tat] - 1
+            vt = sk[(muc[sk] == i) & (sk + H < len(c))]
+            d = dict(muc=i, ten=ten, tam=H, n=int(len(vt)), moi_nam=round(float(((muc[sk] == i).sum()) / so_nam), 1),
+                     nen_tang=float((nen > 0).mean()) if len(nen) else None, nen_tb=float(nen.mean()) if len(nen) else None)
+            if len(vt):
+                f = c[vt + H] / c[vt] - 1
+                f24 = c[vt + 24] / c[vt] - 1
+                d.update(tang=float((f > 0).mean()), tb=float(f.mean()), tv=float(np.median(f)), xau_5=float(np.percentile(f, 5)),
+                         tot_5=float(np.percentile(f, 95)), tang_24=float((f24 > 0).mean()), tb_24=float(f24.mean()),
+                         tiep=float(np.mean([(l[j + 1:j + 1 + H].min() < l[j] * 0.97) if phia == 'day' else (h[j + 1:j + 1 + H].max() > h[j] * 1.03)
+                                             for j in vt])))                     # di tiep them tu 3% cung chieu trong H gio
+            ra[phia].append(d)
+    return ra
+
+
+def _file_tk(goc=None):
+    return os.path.join(goc or GOC, 'thong_ke', 'btc_day_dinh.json')
+
+
+def doc_thong_ke(goc=None):
+    try:
+        with open(_file_tk(goc), encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def luu_thong_ke(goc=None, db_path=None):
+    goc = goc or GOC
+    tk = thong_ke(_doc_nen(db_path or os.path.join(goc, 'data', 'btc.sqlite')))
+    p = _file_tk(goc)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p + '.tmp', 'w', encoding='utf-8') as f:
+        json.dump(tk, f, ensure_ascii=False, indent=1)
+    os.replace(p + '.tmp', p)
+    return tk
+
+
+# ====================== HIEN TAI + CANH BAO ======================
+def _p(v, so=1, dau=False):
+    return '–' if v is None else (('%+.*f' if dau else '%.*f') % (so, v * 100)).replace('.', ',').replace('-', '−') + '%'
+
+
+def _gia(v):
+    return ('{:,.0f}'.format(v)).replace(',', '.')
+
+
+def hien_tai(df, bay_gio=None):
+    """df: nen 1 gio gan day cua BTC (it nhat 8761 nen moi du muc 1 nam). -> dict: gia, luc, tung muc: day / dinh cu + khoang cach, va su kien cua nen cuoi."""
+    import numpy as np
+    bay_gio = bay_gio or int(time.time() * 1000)
+    df = df[df['open_time'] + GIO <= bay_gio]
+    if len(df) < 30:
+        return None
+    h, l, c = (df[k].astype(float).values for k in ('high', 'low', 'close'))
+    day, dinh = muc_cham(h, l)
+    n = len(c) - 1
+    ra = dict(gia=float(c[n]), thap=float(l[n]), cao=float(h[n]), luc=int(df['open_time'].values[n]) + GIO, muc=[], su_kien=[])
+    for i, (w, ten, H) in enumerate(MUC):
+        if n < w:
+            continue
+        d0, d1 = float(l[n - w:n].min()), float(h[n - w:n].max())                # day / dinh cua w nen TRUOC nen vua dong
+        ra['muc'].append(dict(muc=i, ten=ten, day=d0, dinh=d1, cach_day=c[n] / d0 - 1, cach_dinh=c[n] / d1 - 1))
+    for phia, muc in (('day', day), ('dinh', dinh)):
+        if muc[n] >= 0 and not (muc[max(0, n - YEN):n] >= muc[n]).any():
+            i = int(muc[n])
+            w = MUC[i][0]
+            ra['su_kien'].append(dict(phia=phia, muc=i, ten=MUC[i][1], gia=float(l[n] if phia == 'day' else h[n]),
+                                      cu=float(l[n - w:n].min() if phia == 'day' else h[n - w:n].max())))
+    ra['thay_doi_24'] = float(c[n] / c[n - 24] - 1) if n >= 24 else None
+    return ra
+
+
+def _cau_qua_khu(tk, phia, muc):
+    x = next((d for d in (tk or {}).get(phia, []) if d['muc'] == muc), None)
+    if not x or not x.get('n'):
+        return 'Chưa có thống kê quá khứ cho mức này.'
+    it = ' (ÍT LẦN – chỉ để biết, chưa kết luận được)' if x['n'] < 30 else ''
+    return ('Trong quá khứ (%s năm, %d lần, khoảng %s lần mỗi năm)%s: sau %s giá CAO HƠN ở %s số lần (lúc thường %s), trung bình %s (lúc thường %s), '
+            'trung vị %s; 5%% lần xấu nhất %s, 5%% lần tốt nhất %s; %s số lần giá đi tiếp thêm từ 3%% cùng chiều.' % (
+                ('%.0f' % tk['so_nam']), x['n'], ('%.0f' % x['moi_nam']), it, _tg(x['tam']), _p(x['tang'], 0), _p(x['nen_tang'], 0), _p(x['tb'], 1, True),
+                _p(x['nen_tb'], 1, True), _p(x['tv'], 1, True), _p(x['xau_5'], 1, True), _p(x['tot_5'], 1, True), _p(x['tiep'], 0)))
+
+
+def su_kien(goc=None, bay_gio=None, db_path=None, muc_bao=None):
+    """Su kien cho lavita_canh_bao_tm (chong trung o do). Chi bao khi nen 1 gio cuoi con moi (<= 2 gio) va muc >= MUC_BAO."""
+    goc = goc or GOC
+    bay_gio = bay_gio or int(time.time() * 1000)
+    muc_bao = MUC_BAO if muc_bao is None else muc_bao
+    ht = hien_tai(_doc_nen(db_path or os.path.join(goc, 'data', 'btc.sqlite'), MUC[-1][0] + 50), bay_gio)
+    if not ht or bay_gio - ht['luc'] > 2 * GIO:
+        return []
+    tk = doc_thong_ke(goc)
+    ra = []
+    for s in ht['su_kien']:
+        if s['muc'] < muc_bao:
+            continue
+        day = s['phia'] == 'day'
+        ra.append(dict(loai='btc_day' if day else 'btc_dinh', coin=COIN, khoa='%d|%d' % (s['muc'], ht['luc']),
+                       tieu_de='BTC chạm mức %s %s' % ('THẤP NHẤT' if day else 'CAO NHẤT', s['ten']),
+                       noi_dung='Nến 1 giờ vừa đóng của BTC có giá %s %s, %s mức %s của %s trước đó (%s). Giá đóng nến %s%s. %s %s Phần mềm KHÔNG đặt lệnh.' % (
+                           'thấp nhất' if day else 'cao nhất', _gia(s['gia']), 'thấp hơn' if day else 'cao hơn', 'thấp nhất' if day else 'cao nhất',
+                           s['ten'], _gia(s['cu']), _gia(ht['gia']),
+                           '' if ht['thay_doi_24'] is None else ', thay đổi 24 giờ %s' % _p(ht['thay_doi_24'], 1, True),
+                           _cau_qua_khu(tk, s['phia'], s['muc']), GHI_CHU)))
+    return ra
+
+
+def van_ban(goc=None, bay_gio=None, db_path=None):
+    """Bot /daydinh: BTC dang cach day / dinh tung khung bao xa + thong ke qua khu."""
+    goc = goc or GOC
+    try:
+        ht = hien_tai(_doc_nen(db_path or os.path.join(goc, 'data', 'btc.sqlite'), MUC[-1][0] + 50), bay_gio)
+    except Exception:
+        ht = None
+    if not ht:
+        return 'Chưa có dữ liệu nến 1 giờ của BTC.'
+    tk = doc_thong_ke(goc)
+    ra = ['BTC – ĐÁY / ĐỈNH CÁC KHUNG', 'Giá đóng nến 1 giờ gần nhất: %s (%s).' % (_gia(ht['gia']), time.strftime('%H:%M %d/%m', time.localtime(ht['luc'] / 1000))), '']
+    for m in ht['muc']:
+        ra.append('• %s: đáy %s (đang cao hơn %s) · đỉnh %s (đang thấp hơn %s)' % (
+            m['ten'], _gia(m['day']), _p(m['cach_day'], 1), _gia(m['dinh']), _p(-m['cach_dinh'], 1)))
+    for s in ht['su_kien']:
+        ra.append('▶ Nến vừa đóng CHẠM mức %s %s.' % ('thấp nhất' if s['phia'] == 'day' else 'cao nhất', s['ten']))
+    if tk:
+        for phia, ten in (('day', 'SAU KHI CHẠM ĐÁY'), ('dinh', 'SAU KHI CHẠM ĐỈNH')):
+            ra += ['', '%s (quá khứ %s năm):' % (ten, '%.0f' % tk['so_nam'])]
+            for x in tk[phia]:
+                if not x.get('n'):
+                    continue
+                ra.append('  %s – %d lần: sau %s cao hơn %s (lúc thường %s), TB %s (lúc thường %s)%s' % (
+                    x['ten'], x['n'], _tg(x['tam']), _p(x['tang'], 0), _p(x['nen_tang'], 0), _p(x['tb'], 1, True), _p(x['nen_tb'], 1, True),
+                    ' – ít lần' if x['n'] < 30 else ''))
+    ra += ['', 'Cảnh báo tự gửi khi BTC chạm đáy / đỉnh từ mức %s trở lên.' % MUC[MUC_BAO][1], GHI_CHU]
+    return '\n'.join(ra)
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description='BTC cham day / dinh cac khung (chi doc CSDL)')
+    ap.add_argument('--goc', default=GOC)
+    ap.add_argument('--db')
+    ap.add_argument('--luu-thong-ke', action='store_true', help='do lai qua khu -> thong_ke\\btc_day_dinh.json')
+    a = ap.parse_args(argv)
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except Exception:
+        pass
+    db = a.db or os.path.join(a.goc, 'data', 'btc.sqlite')
+    if a.luu_thong_ke:
+        luu_thong_ke(a.goc, db)
+    print(van_ban(a.goc, db_path=db))
+    for s in su_kien(a.goc, db_path=db, muc_bao=0):
+        print('\n' + s['tieu_de'] + '\n' + s['noi_dung'])
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
