@@ -32,6 +32,7 @@ TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             '/canhbao – 5 cảnh báo tự động gần nhất\n'
             '/boicanh – tâm lý, funding, dòng tiền, coin mạnh / yếu so với BTC\n'
             '/chienluoc – kết quả kiểm thử chiến lược theo coin\n'
+            '/chiso – chỉ số nào đoán đúng xu hướng (1 coin: /chiso eth 4h)\n'
             '/suckhoe – lần cập nhật cuối, số liệu cũ hay mới\n'
             'Số liệu tham khảo, không phải khuyến nghị đầu tư.')
 
@@ -177,6 +178,14 @@ def tra_loi(text, goc=None, bay_gio=None):
         return BC.van_ban(BC.tong_hop(goc, 'BTCUSDT', bay_gio, sorted(XH._universe())))
     if lenh == 'chienluoc':
         return _chien_luoc(goc)
+    if lenh == 'chiso':                      # D0: xac suat dung cua cac chi so (chi doc reports/chi_so)
+        import lavita_chi_so as CSO
+        if len(tu) < 2:
+            return CSO.van_ban(goc)
+        ma = tu[1].upper()
+        if not ma.isalnum() or len(ma) > 16:
+            return TRO_GIUP
+        return CSO.van_ban(goc, ma + ('' if ma.endswith('USDT') else 'USDT'), tu[2].lower() if len(tu) > 2 else '1d')
     if lenh == 'danhmuc':
         import lavita_cong_cu as CC
         tt = CC.danh_muc_tom_tat(goc)

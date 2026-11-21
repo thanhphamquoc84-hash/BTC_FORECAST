@@ -86,6 +86,7 @@ def main():
             VH.thu_lai(lambda: pipeline.hourly_job(cfg, db), ten='hourly_job')
             _buoc(log, loi, 'Phien ban mo hinh', VH.ghi_phien_ban, str(cfg.db_path), id_tu, str(cfg.model_dir))
             __import__('lavita_xu_huong').moi_gio(cfg.db_path)   # P1: xu huong 6 khung (tu bat loi; kiem chung lai moi 7 ngay)
+            __import__('lavita_chi_so').moi_gio(str(GOC), str(cfg.db_path), log.info)   # D0: chi so dang bao gi (tu bat loi)
             try:                                    # canh bao do anh tu dat tren trang (Telegram neu chon) - loi khong lam hong lan cap nhat
                 import lavita_canh_bao_rieng
                 for nd in lavita_canh_bao_rieng.kiem_tra_lich(str(cfg.db_path)):
@@ -125,6 +126,7 @@ def main():
                         coins = [c['symbol'] for c in _json.load(f)['coins']]
                     log.info('Chien luoc: %s', CL.chay(coins, str(GOC), in_ra=lambda *a: None)['dem'])
                     __import__('lavita_canh_bao_kc').chay(coins, str(GOC))          # R2: do lai "sau canh bao gia di the nao"
+                    log.info('Chi so: %s', __import__('lavita_chi_so').chay(coins, str(GOC), str(cfg.db_path), in_ra=lambda *a: None)['dem'])   # D0
                 _buoc(log, loi, 'Kiem thu chien luoc', _chien_luoc)
         sl = VH.sao_luu(str(cfg.db_path))
         if sl.get('loi'):
