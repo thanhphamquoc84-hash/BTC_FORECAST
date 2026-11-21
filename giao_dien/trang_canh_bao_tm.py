@@ -26,6 +26,8 @@ def _kiem_chung():
     for s in CB._watchlist(_goc()):
         x = (kc.get('coin') or {}).get(s) or {}
         for k, v in (x.get('loai') or {}).items():
+            if not v.get('n') and k not in ('ngoai_vung_duoi', 'ngoai_vung_tren', 'vung_rong'):
+                continue                                 # D2: loai xu huong chua tung xay ra voi coin nay -> khong chiem dong
             ds.append(dict(coin=s, loai=(kc.get('ten') or {}).get(k, k), n=v['n'], ket_luan=v['ket_luan'], khac_nen=v['khac_nen']))
     return dict(tao_luc=kc.get('tao_luc'), ds=ds, ghi_chu=kc.get('ghi_chu'))
 
@@ -65,7 +67,7 @@ function tmVe(){const c=tmD.cau_hinh,yl=c.yen_lang,g=n=>[...Array(24).keys()].ma
 async function tmTai(){try{tmD=await api('/api/mr/canh-bao-tm?lenh=tt');tmVe();
  $('#tmCho').textContent=tmD.cho?'· '+tmD.cho+' tin đang chờ hết giờ yên lặng':'';
  $('#tmNK').innerHTML=tmD.nhat_ky.length?'<table><thead><tr><th>Lúc</th><th>Loại</th><th>Nội dung</th><th>Telegram</th></tr></thead><tbody>'+tmD.nhat_ky.map(x=>`<tr><td class="mu nowrap">${tmLuc(x.luc)}</td><td class="nowrap" style="color:${x.uu_tien==='cao'?'var(--er)':'var(--wa)'}">${esc(x.ten_loai||'')}</td><td><b>${esc(x.tieu_de||'')}</b><div class="mu">${esc(x.noi_dung||'')}</div></td><td class="nowrap">${x.da_gui?'đã gửi':esc(x.ly_do||'không gửi')}</td></tr>`).join('')+'</tbody></table>':'<span class="mu">Chưa có cảnh báo nào. Phần mềm kiểm mỗi giờ sau lần cập nhật theo lịch.</span>';
- const k=tmD.kiem_chung;$('#tmKC').innerHTML=k&&k.ds.length?'<table><thead><tr><th>Coin</th><th>Loại cảnh báo</th><th>Số lần</th><th>Kết quả 24 giờ sau</th></tr></thead><tbody>'+k.ds.map(x=>`<tr><td>${esc(x.coin.replace('USDT',''))}</td><td class="nowrap">${esc(x.loai)}</td><td>${x.n}</td><td style="color:${x.khac_nen?'inherit':'var(--mu)'}">${esc(x.ket_luan)}</td></tr>`).join('')+'</tbody></table><div class="hint sm">'+esc(k.ghi_chu||'')+' Gãy mốc và nhiều khung đổi xu hướng: xem dòng "Kiểm chứng" ở trang Xu hướng. Lập lúc '+tmLuc(k.tao_luc)+'.</div>':'<span class="mu">Chưa đo. Phần mềm tự đo lại mỗi Chủ nhật.</span>';}
+ const k=tmD.kiem_chung;$('#tmKC').innerHTML=k&&k.ds.length?'<table><thead><tr><th>Coin</th><th>Loại cảnh báo</th><th>Số lần</th><th>Kết quả sau đó</th></tr></thead><tbody>'+k.ds.map(x=>`<tr><td>${esc(x.coin.replace('USDT',''))}</td><td class="nowrap">${esc(x.loai)}</td><td>${x.n}</td><td style="color:${x.khac_nen?'inherit':'var(--mu)'}">${esc(x.ket_luan)}</td></tr>`).join('')+'</tbody></table><div class="hint sm">'+esc(k.ghi_chu||'')+' Lập lúc '+tmLuc(k.tao_luc)+'.</div>':'<span class="mu">Chưa đo. Phần mềm tự đo lại mỗi Chủ nhật.</span>';}
  catch(e){$('#tmNK').innerHTML='<span style="color:var(--er)">'+esc(e.message)+'</span>'}}
 $('#tmCH').addEventListener('change',async()=>{const q=s=>$('#tmCH [data-tm="'+s+'"]'),loai={};$$('#tmCH [data-tml]').forEach(e=>loai[e.dataset.tml]=e.checked);
  try{const r=await api('/api/mr/canh-bao-tm',{lenh:'luu',bat:q('bat').checked,telegram:q('telegram').checked,loai,yen_lang:{bat:q('yl').checked,tu:+q('tu').value,den:+q('den').value},nguong_danh_muc:+q('ndm').value});tmD.cau_hinh=r.cau_hinh;toast(r.thong_bao)}

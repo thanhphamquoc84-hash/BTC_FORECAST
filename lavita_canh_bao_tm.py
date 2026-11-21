@@ -257,6 +257,11 @@ def tim_su_kien(goc=None, bay_gio=None, coins=None, doi_cu=None, he_so=1.5, nguo
 def them_kiem_chung(sk, kc):
     """Gan cau 'trong qua khu, sau canh bao loai nay gia di the nao' (lavita_canh_bao_kc.py). Chua do -> ghi ro."""
     loai = {'ngoai_vung_90': 'ngoai_vung_duoi' if 'DƯỚI' in sk.get('tieu_de', '') else 'ngoai_vung_tren', 'vung_rong': 'vung_rong'}.get(sk['loai'])
+    p = str(sk.get('khoa') or '').split('|')             # D2: gay moc 'sym|khung|time|±1' ; doi nhieu khung 'sym|±1|khung+khung'
+    if sk['loai'] == 'gay_moc' and len(p) == 4 and p[3] in ('1', '-1'):
+        loai = 'gay_moc_%s_%s' % (p[1], 'len' if p[3] == '1' else 'xuong')
+    elif sk['loai'] == 'doi_nhieu_khung' and len(p) == 3 and p[1] in ('1', '-1'):
+        loai = 'doi_nhieu_' + ('len' if p[1] == '1' else 'xuong')
     if not loai:
         return sk
     x = ((kc.get(sk['coin']) or {}).get('loai') or {}).get(loai)

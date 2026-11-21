@@ -52,4 +52,10 @@ Xong khi: test nút bấm; chụp thử trang ở bề ngang 375 px.
 - 21/11 – D0 XONG trên nhánh `d4-0-chi-so`, chờ anh duyệt: `lavita_chi_so.py` + trang "Chỉ số & xác suất đúng" + lệnh bot `/chiso` + 15 test.
   Đo thật 48 coin: nhóm ĐẢO CHIỀU hơn đoán mò ở khung 1 giờ → 1 ngày (≥ 43/46 coin, +3 đến +4 điểm %, ổn định qua các năm);
   nhóm theo xu hướng / động lượng / khối lượng hay NGƯỢC ở tầm 1 nến tới; khung 1 tuần và tầm dài hơn: chưa chỉ số nào có giá trị.
-  Chi tiết: `docs/D0_CHI_SO_XU_HUONG.md`. Kết quả thật đang nằm ở `E:\THANH\BTC_FORECAST_D4\reports\chi_so\` – sau khi gộp main cần bấm "Đo lại" 1 lần (3 phút).
+  Chi tiết: `docs/D0_CHI_SO_XU_HUONG.md`.
+- 21/11 – D2 XONG trên nhánh `d4-2-kiem-chung-canh-bao` (xếp trên D0), chờ anh duyệt: `lavita_canh_bao_kc.py` thêm 8 loại (phá đỉnh / thủng đáy khung 4 giờ, 1 ngày, 1 tuần;
+  nhiều khung đổi xu hướng lên / xuống), so giá 24 giờ / 3 ngày / 7 ngày sau với bình thường; câu kiểm chứng tự gắn vào tin cảnh báo; bảng ở trang Cảnh báo tự động; 8 test.
+  Kết quả thật 48 coin: phá đỉnh 4 giờ – khác bình thường ở 0/46 coin; thủng đáy 4 giờ – 4/46 (3 coin nghiêng TĂNG sau 24 giờ, 1 nghiêng giảm); phá đỉnh / thủng đáy 1 ngày – 0/29;
+  khung 1 tuần – chưa coin nào đủ 30 lần; nhiều khung đổi LÊN – 2/48 (nghiêng GIẢM sau 24 giờ); đổi XUỐNG – 0/48.
+  → Hai loại cảnh báo này mô tả việc vừa xảy ra, gần như KHÔNG cho biết giá đi tiếp hay quay lại (khớp với D0: tín hiệu theo xu hướng không hơn đoán mò).
+  Chưa kiểm thử thật: chưa có tin cảnh báo thật nào được gửi kèm câu mới (chờ lần cảnh báo kế tiếp sau khi gộp và sau lần đo Chủ nhật / chạy tay `lavita_canh_bao_kc.py`). Kết quả thật đang nằm ở `E:\THANH\BTC_FORECAST_D4\reports\chi_so\` – sau khi gộp main cần bấm "Đo lại" 1 lần (3 phút).
