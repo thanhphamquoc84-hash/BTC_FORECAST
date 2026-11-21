@@ -127,6 +127,7 @@ class HaiTienTrinhCungLuc(unittest.TestCase):
                     import lavita_cap_nhat as CN, lavita_van_hanh as VH, lavita_kiem_du_lieu as KD
                     CN.GOC, VH.GOC, KD.GOC = Path(G), G, G
                     VH.mang_on = lambda: (True, '')
+                    CN._dang_test = lambda: True          # tien trinh con khong mang ten test_*: chan cac buoc goi mang / chay nang (vd kiem thu chien luoc Chu nhat 05 gio)
                     VH.gui_telegram = lambda t: True
                     VH.sao_luu = lambda p: {}
                     cfg = types.SimpleNamespace(db_path=Path(G, 'data', 'btc.sqlite'), model_dir=Path(G, 'models'), daily_report_time='99:00')

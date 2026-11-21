@@ -36,6 +36,7 @@ TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             'TÍN HIỆU\n'
             '/xuhuong – xu hướng 6 khung các coin đang theo dõi\n'
             '/boicanh – tâm lý, funding, dòng tiền, coin mạnh / yếu so với BTC\n'
+            '/adx btc – ADX 5 khung + luật đang theo dõi\n'
             '/daydinh – BTC cách đáy / đỉnh các khung bao xa\n'
             '/biendo btc – giá cao / thấp nhất sẽ nằm trong khoảng nào\n'
             '/moc btc – mốc hỗ trợ / kháng cự và xác suất chạm\n'
@@ -210,6 +211,12 @@ def tra_loi(text, goc=None, bay_gio=None):
         return __import__('lavita_bien_do').van_ban(goc, c if c.endswith('USDT') else c + 'USDT', next((t for t in ts if t.isdigit()), '70'))
     if lenh == 'giaithich':                # E1: tu dien chi so (chi doc)
         return __import__('lavita_tu_dien').van_ban(' '.join(tu[1:]), goc)
+    if lenh == 'adx':                      # H4: ADX + DI 5 khung cua 1 coin + luat dang theo doi (chi doc)
+        c = (tu[1] if len(tu) > 1 else 'btc').upper()
+        import lavita_theo_doi as TD
+        a = TD.tom_tat_adx(goc)
+        return __import__('lavita_adx').van_ban(goc, c if c.endswith('USDT') else c + 'USDT') + '\n\nLuật ' + a['chot'] + (
+            '\nĐang chờ chấm: ' + ', '.join(x['coin'][:-4] for x in a['cho']) + '.' if a['cho'] else '\nHiện không có coin nào đang chờ chấm.')
     if lenh == 'daydinh':                  # D9: BTC cach day / dinh cac khung + thong ke qua khu (chi doc)
         return __import__('lavita_btc_day_dinh').van_ban(goc, bay_gio)
     if lenh == 'tinhhuong':                # D7: bang tra thong ke tinh huong (chi doc thong_ke\\tinh_huong.json)
@@ -360,7 +367,7 @@ def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None, ban_ph
 
 
 # ---------- D5: nut bam thay cho go lenh (ban phim tra loi cua Telegram; bam nut = gui dung dong lenh do) ----------
-LENH_CHUNG = ('start', 'trogiup', 'help', 'suckhoe', 'xuhuong', 'canhbao', 'boicanh', 'chienluoc', 'chiso', 'theodoi', 'tinhhuong', 'daydinh', 'biendo', 'moc', 'hinh', 'vunggia', 'giaithich', 'bantin', 'danhmuc', 'bieudo')
+LENH_CHUNG = ('start', 'trogiup', 'help', 'suckhoe', 'xuhuong', 'canhbao', 'boicanh', 'chienluoc', 'chiso', 'theodoi', 'tinhhuong', 'adx', 'daydinh', 'biendo', 'moc', 'hinh', 'vunggia', 'giaithich', 'bantin', 'danhmuc', 'bieudo')
 
 
 def ban_phim(text='', coins=None):

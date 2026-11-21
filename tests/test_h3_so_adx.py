@@ -201,5 +201,57 @@ class CaSo(unittest.TestCase):
         self.assertIn('KHÔNG đặt lệnh', TA.HTML)
 
 
+class BaoCaoHangNgay(unittest.TestCase):
+    """H4: muc ADX trong ban tin sang (gui Telegram moi ngay) + lenh bot /adx."""
+
+    def test_muc_adx_trong_ban_tin(self):
+        import lavita_adx as AD
+        import lavita_ban_tin as BT
+        g = tao(ngay_sau=dict(LUIUSDT=(0.02, 0.01)))
+        luc = DONG + 5 * 60000
+        self.assertEqual(BT.muc_adx(g, COINS, luc), [])                                                  # chua co so lieu ADX -> bo muc, khong loi
+        AD.tinh_hien_tai(g, coins=COINS, bay_gio=luc)
+        TD.chay(g, bay_gio=luc, coins=['BTCUSDT'], coins_adx=COINS, dk_vao=lambda *a: None, cham_cl=lambda *a: None)
+        m = '\n'.join(BT.muc_adx(g, COINS, luc))
+        self.assertIn('ADX – XU HƯỚNG MẠNH HAY YẾU', m)
+        self.assertIn('• BTC: 1h', m)
+        self.assertIn('đang chờ chấm: LUI (vào', m)
+        self.assertIn('chưa có lần nào được chấm', m)
+        self.assertIn('KHÔNG phải dự báo', m)
+        sau = DONG + NGAY + 5 * 60000
+        AD.tinh_hien_tai(g, coins=COINS, bay_gio=sau)
+        TD.chay(g, bay_gio=sau, coins=['BTCUSDT'], coins_adx=COINS, dk_vao=lambda *a: None, cham_cl=lambda *a: None)
+        m = '\n'.join(BT.muc_adx(g, COINS, sau))
+        self.assertIn('Vừa chấm: LUI chạm +1%', m)
+        self.assertIn('Từ khi theo dõi: 1 lần trong 1 ngày, chạm +1% 1 lần', m)
+        self.assertIn('còn ít, chưa kết luận', m)
+        t = BT.noi_dung(g, sau, coins=COINS)
+        self.assertIn('LUẬT ĐANG THEO DÕI', t)
+        for cam in ('nên mua', 'nên bán'):
+            self.assertNotIn(cam, t)
+
+    def test_btc_giam_thi_bao_khong_ap_dung(self):
+        import lavita_adx as AD
+        import lavita_ban_tin as BT
+        g = tao(btc='giam')
+        luc = DONG + 5 * 60000
+        AD.tinh_hien_tai(g, coins=COINS, bay_gio=luc)
+        m = '\n'.join(BT.muc_adx(g, COINS, luc))
+        self.assertIn('Hôm nay không áp dụng: BTC nến ngày đang GIẢM', m)
+
+    def test_bot_adx(self):
+        import lavita_adx as AD
+        import lavita_bot_telegram as BOT
+        g = tao()
+        luc = DONG + 5 * 60000
+        AD.tinh_hien_tai(g, coins=COINS, bay_gio=luc)
+        tl = BOT.tra_loi('/adx lui', g, luc)
+        self.assertIn('ADX + DI (14) – LUI', tl)
+        self.assertIn('ĐANG THEO DÕI', tl)
+        self.assertIn('Chưa có số liệu ADX của ABC', BOT.tra_loi('/adx abc', g, luc))
+        self.assertIn('/adx', BOT.TRO_GIUP)
+        self.assertLess(max(len(d) for d in BOT.TRO_GIUP.split('\n')), 75)
+
+
 if __name__ == '__main__':
     unittest.main()

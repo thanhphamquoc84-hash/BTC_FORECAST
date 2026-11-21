@@ -228,6 +228,48 @@ def muc_tinh_huong(goc):
     return ['TÌNH HUỐNG RSI CỰC ĐOAN (nến 1 giờ)'] + ra + ['  Cách đọc: đây là tình huống hiếm đã qua kiểm chứng trên quá khứ; sổ này ghi kết quả THẬT từ khi theo dõi. Bảng tra: /tinhhuong.']
 
 
+def muc_adx(goc, coins, bay_gio=None, toi_da=6):
+    """H4: bao cao ADX hang ngay - ADX nen ngay cua coin dang theo doi, BTC o 5 khung, va luat 'coin dang tang, vua lui manh, BTC tang' (so theo doi)."""
+    import lavita_adx as AD
+    import lavita_theo_doi as TD
+    tat = (AD.doc_hien_tai(goc) or {}).get('coin') or {}
+    btc = tat.get('BTCUSDT') or {}
+    if not btc:
+        return []
+    ten = {1: 'TĂNG', -1: 'GIẢM', 0: 'không rõ'}
+    ra = ['ADX – XU HƯỚNG MẠNH HAY YẾU',
+          '• BTC: ' + ' · '.join('%s %.0f %s' % (t.replace(' giờ', 'h').replace('1 ngày', 'ngày').replace('1 tuần', 'tuần'), btc[k]['adx'], ten[btc[k]['tt']])
+                                 for k, t, _ in AD.KHUNG if k in btc)]
+    ds = [c for c in coins if c != 'BTCUSDT' and '1d' in (tat.get(c) or {})][:toi_da]
+    if ds:
+        ra.append('• Nến ngày: ' + ' · '.join('%s %.0f %s' % (c[:-4], tat[c]['1d']['adx'], ten[tat[c]['1d']['tt']]) for c in ds))
+    dem = [0, 0, 0]
+    for c, v in tat.items():
+        if '1d' in v:
+            dem[{1: 0, -1: 1, 0: 2}[v['1d']['tt']]] += 1
+    ra.append('• Cả %d coin (nến ngày): %d TĂNG · %d GIẢM · %d không rõ' % (sum(dem), dem[0], dem[1], dem[2]))
+    a = TD.tom_tat_adx(goc)
+    bd = btc.get('1d')
+    ra.append('LUẬT ĐANG THEO DÕI (coin đang tăng, vừa lùi mạnh, BTC tăng – nến ngày)')
+    if a['cho']:
+        ra.append('• Hôm nay thỏa điều kiện, đang chờ chấm: ' + ', '.join('%s (vào %s)' % (x['coin'][:-4], _gia(x['gia'])) for x in a['cho'][:10])
+                  + (' và %d coin khác' % (len(a['cho']) - 10) if len(a['cho']) > 10 else ''))
+    elif bd and bd['tt'] != 1:
+        ra.append('• Hôm nay không áp dụng: BTC nến ngày đang %s (ADX %.0f), luật cần BTC báo TĂNG.' % (ten[bd['tt']] if bd['tt'] else 'không rõ xu hướng', bd['adx']))
+    else:
+        ra.append('• Hôm nay BTC báo TĂNG nhưng không coin nào vừa lùi mạnh.')
+    moi = [x for x in a['gan_day'] if bay_gio and bay_gio - x['luc'] <= 2 * 24 * 3600 * 1000]
+    if moi:
+        ra.append('• Vừa chấm: ' + ', '.join('%s %s' % (x['coin'][:-4], 'chạm +1%' if x['cham'] else 'không chạm, đóng ' + _pt(x['dong'], 1)) for x in moi[:8]))
+    if a['n']:
+        ra.append('• Từ khi theo dõi: %d lần trong %d ngày, chạm +1%% %d lần, đặt sẵn bán +1%% trung bình %s mỗi lần sau phí%s.' % (
+            a['n'], a['so_ngay'], a['cham'], _pt(a['lai_tb'], 2), '' if a['du'] else ' (còn ít, chưa kết luận)'))
+    else:
+        ra.append('• Từ khi theo dõi: chưa có lần nào được chấm. Quá khứ từ 2024: chạm +1%% %.0f%% số lần; riêng năm 2026 chỉ hòa vốn.' % (a['qua_khu']['cham'][1] * 100))
+    ra.append('  Cách đọc: ADX báo TĂNG / GIẢM là mô tả 14 nến vừa qua, KHÔNG phải dự báo. Luật ở mức đang theo dõi, phần mềm không đặt lệnh. Chi tiết: /adx btc · /theodoi')
+    return ra
+
+
 def muc_suc_khoe(goc, bay_gio):
     import lavita_bot_telegram as BOT
     vd = BOT.giam_sat(goc, bay_gio)
@@ -280,7 +322,7 @@ def noi_dung(goc=None, bay_gio=None, tuan=False, coins=None):
     c = sqlite3.connect('file:%s?mode=ro' % p.replace('\\', '/'), uri=True, timeout=30) if os.path.isfile(p) else None
     try:
         muc = [lambda: muc_gia(c, coins, bay_gio) if c else [], lambda: muc_xu_huong(goc, coins), lambda: muc_vung_gia(goc, coins), lambda: muc_moc(goc),
-               lambda: muc_day_dinh(goc), lambda: muc_tinh_huong(goc), lambda: muc_canh_bao(goc, bay_gio), lambda: muc_danh_muc(goc),
+               lambda: muc_day_dinh(goc), lambda: muc_adx(goc, coins, bay_gio), lambda: muc_tinh_huong(goc), lambda: muc_canh_bao(goc, bay_gio), lambda: muc_danh_muc(goc),
                lambda: muc_boi_canh(goc, bay_gio, coins), lambda: muc_chi_so(goc), lambda: muc_theo_doi(goc), lambda: muc_suc_khoe(goc, bay_gio)]
         for ham in muc:
             try:
