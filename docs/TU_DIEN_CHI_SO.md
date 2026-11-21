@@ -8,7 +8,7 @@ Bằng chứng đo trên quá khứ; quá khứ không bảo đảm tương lai.
 
 Các chỉ số xếp theo CÂU HỎI mà nó trả lời, theo thứ tự nên đọc:
 
-1. **Dự báo của mô hình** – Mô hình nói giá sẽ nằm ở đâu? (5 mục)
+1. **Dự báo của mô hình** – Mô hình nói giá sẽ nằm ở đâu? (6 mục)
 2. **Xu hướng** – Giá đang đi theo hướng nào? (7 mục)
 3. **Động lượng** – Đà tăng / giảm đang mạnh hay yếu? (3 mục)
 4. **Quá mua / quá bán** – Giá đã đi quá xa chưa? (6 mục)
@@ -35,6 +35,7 @@ Các chỉ số xếp theo CÂU HỎI mà nó trả lời, theo thứ tự nên 
 | Dự báo của mô hình | Vùng 70% | CÓ BẰNG CHỨNG |
 | Dự báo của mô hình | Vùng 90% | CÓ BẰNG CHỨNG |
 | Dự báo của mô hình | Giá giữa (trung vị dự báo) | KHÔNG HƠN MAY RỦI |
+| Dự báo của mô hình | Biên độ dao động | CÓ BẰNG CHỨNG |
 | Dự báo của mô hình | Độ trúng | KHÁI NIỆM |
 | Dự báo của mô hình | Kiểm định lùi (XANH / VÀNG / ĐỎ) | KHÁI NIỆM |
 | Xu hướng | Giá so với MA50 | HAY NGƯỢC |
@@ -113,6 +114,17 @@ Các chỉ số xếp theo CÂU HỎI mà nó trả lời, theo thứ tự nên 
 - **Lưu ý:** Sai lầm hay gặp nhất: coi giá giữa là dự đoán chắc chắn. Hãy nhìn cả vùng.
 - **Bằng chứng đã đo:** Đoán hướng tăng / giảm từ giá giữa chỉ quanh 50% (xem "Đoán hướng" ở trang Sức khỏe mô hình).
 - **Xem ở:** Trang Tổng quan, Chi tiết coin
+
+### Biên độ dao động
+
+- **Xếp hạng:** CÓ BẰNG CHỨNG
+- **Tên khác:** vùng dao động, cao nhất thấp nhất trong khung, range
+- **Đo gì:** Trong SUỐT khung thời gian tới, giá cao nhất và thấp nhất sẽ nằm trọn trong khoảng nào, với xác suất 50 / 70 / 80 / 90%.
+- **Cách tính:** Lấy độ dao động hiện tại của coin (trung bình mũ 72 nến 1 giờ) nhân với hệ số học từ quá khứ: giá thường lên / xuống tối đa bao nhiêu lần mức dao động đó trong khung. Không dùng mô hình học máy.
+- **Cách đọc:** Khác vùng 70% của mô hình: vùng 70% chỉ nói GIÁ ĐÓNG ở cuối khung, còn biên độ nói giá KHÔNG RA KHỎI khoảng trong cả khung - nên rộng hơn. Dùng để biết mức giá nào là "xa bất thường" trong khung đó.
+- **Lưu ý:** Không cho biết hướng. Mép vùng không phải mốc hỗ trợ / kháng cự. 70% nghĩa là 3/10 lần giá VẪN ra ngoài, thường khi có tin lớn.
+- **Bằng chứng đã đo:** Hệ số học trên dữ liệu trước 2024, kiểm trên 2024–nay (49 coin): mức 70% nằm trọn 69–70% số lần ở mọi khung 1 giờ → 1 tuần; mức 90% nằm trọn 90–91%.
+- **Xem ở:** Bot /biendo btc, /biendo eth 90
 
 ### Độ trúng
 

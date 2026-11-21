@@ -92,6 +92,7 @@ def main():
             _buoc(log, loi, 'Phien ban mo hinh', VH.ghi_phien_ban, str(cfg.db_path), id_tu, str(cfg.model_dir))
             __import__('lavita_xu_huong').moi_gio(cfg.db_path)   # P1: xu huong 6 khung (tu bat loi; kiem chung lai moi 7 ngay)
             __import__('lavita_chi_so').moi_gio(str(GOC), str(cfg.db_path), log.info)   # D0: chi so dang bao gi (tu bat loi)
+            __import__('lavita_bien_do').moi_gio(str(GOC), str(cfg.db_path), log.info)  # F1: bien do dao dong hien tai (tu bat loi, chi doc)
             if not _dang_test():
                 __import__('lavita_theo_doi').moi_gio(str(GOC), str(cfg.db_path), log.info)   # D1: ghi tin hieu moi + cham tin den han (tu bat loi)
             try:                                    # canh bao do anh tu dat tren trang (Telegram neu chon) - loi khong lam hong lan cap nhat
