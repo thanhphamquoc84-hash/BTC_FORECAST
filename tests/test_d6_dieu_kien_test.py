@@ -18,7 +18,7 @@ class DieuKienTest(unittest.TestCase):
         self.assertEqual(ra.stdout.strip(), 'True False', ra.stderr[-300:])
 
     def test_khong_con_dieu_kien_cu(self):
-        with open(os.path.join(GOC, 'lavita_cap_nhat.py'), encoding='utf-8') as f:
+        with open(os.path.join(GOC, 'lavita', 'van_hanh', 'lavita_cap_nhat.py'), encoding='utf-8') as f:
             s = f.read()
         self.assertNotIn("'unittest' not in sys.modules", s)
         self.assertEqual(s.count('not _dang_test()'), 3)

@@ -5,40 +5,21 @@ xác hơn) còn ở nhánh riêng. Chi tiết giao diện P4: [P4_GIAO_DIEN.md](
 
 ## 1. Thư mục và file
 
+Sơ đồ đầy đủ "file nào làm việc gì" nằm ở [MUC_LUC.md](MUC_LUC.md) (mục 3). Tóm tắt (bản 21/11/2026):
+
 ```
 BTC_FORECAST\
-├─ run.py                     lệnh chính: init / train / forecast / report / daemon / *selftest / *study
-├─ config.yaml, events.yaml   cấu hình (watchlist, top N, khung cảnh báo…), lịch FOMC/CPI nhập tay
-├─ btcf\                      LÕI (cần .venv: pandas, numpy, sklearn, arch, apscheduler)
-│  ├─ config.py               Config, HORIZONS = 1h/4h/8h/1d/1w/1m, đọc config.yaml + .env
-│  ├─ db.py                   SQLite: klines, series, forecasts, alerts_log, meta (mốc = ms UTC)
-│  ├─ sources\                tải dữ liệu: binance, binance_archive (OI nhiều năm), deribit, etf_onchain, universe (top N)
-│  ├─ features.py             đặc trưng theo giờ (mốc = giờ đóng nến, ghép lùi – không nhìn trước)
-│  ├─ models.py               GARCH + GB phân vị + conformal + xác suất tăng; lưu models\<COIN>\model_<khung>.joblib
-│  ├─ forecast.py             run_forecast (dự báo mới nhất), score_forecasts (chấm), score_summary
-│  ├─ pipeline.py             hourly_job / daily_job / weekly_job / run_daemon
-│  ├─ notify.py               báo cáo Telegram, cảnh báo phá vùng / sự kiện / xu hướng / BTC hồi (chống lặp qua alerts_log)
-│  ├─ trend.py, xuhuong.py    xu hướng (TFS 4 khung cũ; FRAMES 6 khung P1) + kiểm chứng
-│  ├─ rs*.py, rebound*.py, liq*.py   mạnh/yếu so với BTC, BTC hồi từ đáy 24h, bản đồ thanh lý (+ study + selftest)
-│  └─ selftest.py             kiểm thử toàn hệ thống dữ liệu giả (run.py selftest)
-├─ lavita_cap_nhat.py/.bat    1 lần cập nhật theo LỊCH WINDOWS (thay daemon) – xem mục 2
-├─ lavita_van_hanh.py         P3: kiểm mạng + thử lại, nhật ký JSONL, đếm lỗi → Telegram, sao lưu, phiên bản mô hình
-├─ lavita_kiem_du_lieu.py     P3: kiểm nến thiếu / cũ / bất thường (chỉ đọc)
-├─ lavita_xu_huong.py         P1: trạng thái 6 khung mỗi giờ + kiểm chứng lại mỗi 7 ngày → reports\xu_huong*.json
-├─ lavita_kiem_dinh_lui.py    kiểm định lùi walk-forward → reports\kiem_dinh_lui.json (--tu_kiem)
-├─ lavita_mo_phong.py         P5: mô phỏng quy tắc trên quá khứ (--tu_kiem)
-├─ lavita_btc_hoi.py, lavita_canh_bao_rieng.py, lavita_bi_mat.py (token Telegram ↔ Credential Manager), lavita_run.py
-├─ giao_dien\                 GIAO DIỆN (chỉ thư viện chuẩn, chạy được bằng _python)
-│  ├─ khung.py, khung.css     khung nhiều trang (menu bên), máy chủ http 127.0.0.1:8766, tự nạp module trang
-│  ├─ trang_coin.py           Tổng quan + các trang con (Chi tiết, Cảnh báo, Sức khỏe, Cài đặt, Ý nghĩa);
-│  │                          API /api/mr/coin (tom_tat, du_bao, do_trung, suc_khoe, nen, lịch, Telegram…)
-│  ├─ coin_chi_tiet.py        nến + vùng dự báo + thuật ngữ CN_YN
-│  ├─ xu_huong.py (P1), quyet_dinh.py (P5), van_hanh.py (P3), trang_bao_cao_tuan.py (P4)   module trang
-│  └─ mang_noi_bo.py          P4: xem chỉ-đọc từ điện thoại trong mạng nhà (cổng 8767, mật khẩu)
-├─ tests\                     unittest (không mạng, CSDL giả); test_p6_*.py = P6
-├─ CHAY_GIAO_DIEN.bat, XEM_TREN_DIEN_THOAI.bat, CHAY_TEST.bat
+├─ run.py, btcf\           lõi mô hình: tải dữ liệu, đặc trưng, huấn luyện, dự báo, chấm (cần .venv)
+├─ lavita\<nhóm>\         mã nghiệp vụ chia theo việc: van_hanh, tin_hieu, canh_bao, tin, quyet_dinh, nghien_cuu, thu_nghiem_mo_hinh
+├─ lavita_*.py ở gốc       CẦU NỐI giữ tên cũ (lịch Windows, .bat, import cũ vẫn chạy) – không sửa
+├─ giao_dien\             giao diện nhiều trang, chỉ thư viện chuẩn, chạy bằng _python (cổng 8766)
+├─ thong_ke\              số liệu đo lưu trong Git
+├─ tests\, docs\
 └─ (ngoài Git) .venv\, _python\, .env, data\, models\, reports\, logs\
 ```
+
+Cầu nối: `lavita_<x>.py` ở gốc chỉ có vài dòng – khi `import` thì trả về đúng module thật `lavita.<nhóm>.lavita_<x>`,
+khi chạy như lệnh thì chạy module thật. Trong module thật, `GOC` vẫn là thư mục gốc của repo.
 
 ## 2. Luồng chạy theo lịch (mỗi giờ, phút 05)
 

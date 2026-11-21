@@ -13,23 +13,42 @@ Bản 20/11/2026 (P1 xu hướng, P3 vận hành, P4 giao diện nhiều trang, 
 4. Xem trên điện thoại (cùng Wi-Fi nhà, **chỉ xem**): chạy thêm `XEM_TREN_DIEN_THOAI.bat` (cổng 8767, có mật khẩu) –
    chi tiết và rủi ro ở [P4_GIAO_DIEN.md](P4_GIAO_DIEN.md).
 
-## 2. Các trang (menu bên trái)
+## 2. Các trang (menu bên trái, 6 nhóm)
 
 Menu thu gọn bằng nút `‹`; màn hình hẹp dùng nút ☰. Mỗi trang có địa chỉ riêng (`#chi-tiet`, `#suc-khoe`…), nút Lùi dùng được.
-Nền sáng/tối theo máy hoặc chọn ở cuối menu. Giá trực tiếp và cảnh báo chạy ở mọi trang.
+Nền sáng/tối theo máy hoặc chọn ở cuối menu. Bảng "tôi muốn… thì xem ở đâu": [MUC_LUC.md](MUC_LUC.md).
 
-| Trang | Dùng để |
+| Nhóm | Trang | Dùng để |
+|---|---|---|
+| **Tổng quan** | Tổng quan | Thẻ coin theo dõi + bảng top 50: giá, vùng 70% và 90% cho 6 khung; xác suất tăng (chỉ hiện khi đã qua kiểm định lùi). |
+| | Chi tiết coin | Biểu đồ nến, vùng dự báo mới nhất, diễn giải, mạnh/yếu so với BTC. |
+| | Báo cáo tuần | Báo cáo 7/30 ngày, in PDF, nút gửi Telegram. |
+| **Tín hiệu** | Xu hướng | Trạng thái TĂNG / ĐI NGANG / GIẢM 6 khung, lý do, mốc gãy, ma trận top 50. |
+| | Bối cảnh | Tâm lý, funding, open interest, dòng tiền ETF, coin mạnh / yếu so với BTC. |
+| | Chỉ số & xác suất đúng | 18 chỉ số đoán đúng bao nhiêu % theo coin × khung × giai đoạn; cuối trang là sổ theo dõi kết quả thật. Bấm tên chỉ số để mở giải thích. |
+| | Tình huống & đáy / đỉnh | BTC cách đáy / đỉnh các khung bao xa; bảng 22 tình huống đã kiểm chứng; cách bỏ vốn; vì sao không nhìn tỷ lệ thắng một mình. |
+| | Chiến lược theo coin | Quy tắc vào / ra kiểm thử riêng cho từng coin. |
+| **Cảnh báo** | Cảnh báo tự động | Bật / tắt từng loại cảnh báo, giờ yên lặng, bản tin sáng, nhật ký đã gửi, kết quả kiểm chứng từng loại. |
+| | Cảnh báo tự đặt | Tự đặt ngưỡng giá / % cho từng coin. |
+| **Quyết định** | Ra quyết định | Lọc coin, mô phỏng quy tắc trên quá khứ, danh mục tự nhập. |
+| | Công cụ rủi ro | Rủi ro 1 ngày của danh mục, cỡ lệnh. |
+| **Hệ thống** | Sức khỏe mô hình | Độ trúng thực tế theo thời gian + kiểm định lùi từng coin × khung. Đỏ = nên huấn luyện lại. |
+| | Vận hành | Lần chạy theo lịch gần nhất, lỗi liên tiếp, kiểm tra dữ liệu, sao lưu, nhật ký. |
+| | Cài đặt / Chạy | Trạng thái gói, token Telegram, lịch Windows, nút chạy lệnh. |
+| **Giải thích** | Từ điển chỉ số | Mọi chỉ số xếp theo câu hỏi nó trả lời: đo gì, tính thế nào, đọc thế nào, lưu ý, bằng chứng đã đo. Có ô tìm. |
+| | Đọc bảng dự báo | Giải thích các cột của bảng dự báo theo số liệu đang có. |
+| | Hỏi – đáp | Câu hỏi thường gặp. |
+
+### Lệnh bot Telegram (chỉ đọc)
+
+| Nhóm | Lệnh |
 |---|---|
-| **Tổng quan** | Thẻ coin theo dõi + bảng top 50: giá, vùng 70% và 90% cho 6 khung 1 giờ / 4 giờ / 8 giờ / 1 ngày / 1 tuần / 1 tháng; xác suất tăng (chỉ hiện khi đã qua kiểm định lùi). |
-| **Chi tiết coin** | Biểu đồ nến 1h / 4h / 1 ngày, vẽ vùng dự báo mới nhất, mạnh/yếu so với BTC. |
-| **Xu hướng** (P1) | Trạng thái TĂNG / ĐI NGANG / GIẢM 6 khung, lý do (cấu trúc, MA, động lượng), mốc gãy, ma trận top 50, kết quả kiểm chứng lịch sử. |
-| **Ra quyết định** (P5) | Lọc coin (biên độ vùng 70%, mạnh/yếu so với BTC, vị trí trong vùng, xu hướng), mô phỏng quy tắc trên quá khứ, danh mục tự nhập. |
-| **Cảnh báo** | Tự đặt ngưỡng giá / % cho từng coin, chọn gửi Telegram. |
-| **Sức khỏe mô hình** | Độ trúng thực tế theo thời gian (vùng 70% nên trúng ~70%, 90% ~90%) + bảng coin × khung gộp kiểm định lùi và độ trúng 30 ngày. Đỏ = nên huấn luyện lại. |
-| **Vận hành** (P3) | Lần chạy theo lịch gần nhất, lỗi liên tiếp, kiểm tra dữ liệu, sao lưu, phiên bản mô hình, nhật ký. |
-| **Cài đặt / Chạy** | Trạng thái gói, `.venv`, token Telegram, lịch Windows, nút chạy lệnh (init, train, forecast…). |
-| **Báo cáo tuần** | Báo cáo 7/30 ngày (giá, dự báo, độ trúng, sức khỏe, xu hướng), in PDF qua Edge (`reports\bao_cao_tuan\`), nút gửi Telegram. |
-| **Ý nghĩa chỉ số** | Giải thích thuật ngữ. |
+| Xem nhanh | `/bantin` · `/btc` (hoặc `/eth`, `/sol`…) · `/btc 4h` · `/bieudo btc` |
+| Tín hiệu | `/xuhuong` · `/boicanh` · `/daydinh` · `/tinhhuong` |
+| Độ tin cậy | `/chiso` · `/chienluoc` · `/theodoi` · `/giaithich rsi` |
+| Cảnh báo, danh mục, hệ thống | `/canhbao` · `/danhmuc` · `/suckhoe` |
+
+Gõ `/trogiup` để xem danh sách kèm giải thích; bot có nút bấm sẵn bên dưới ô nhập.
 
 ## 3. Cài lần đầu (đã làm trên máy anh – chỉ cần khi cài lại)
 

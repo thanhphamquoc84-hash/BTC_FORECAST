@@ -209,7 +209,7 @@ class Bot(Tam):
         self.assertTrue(all(len(x) <= BOT.TG_MAX for x in ds))
 
     def test_khong_co_lenh_ghi(self):
-        with open(os.path.join(GOC, 'lavita_bot_telegram.py'), encoding='utf-8') as f:
+        with open(os.path.join(GOC, 'lavita', 'tin', 'lavita_bot_telegram.py'), encoding='utf-8') as f:
             src = f.read()
         for cam in ('subprocess', 'os.system', 'luu_cau_hinh', 'schtasks', 'INSERT ', 'UPDATE ', 'DELETE '):
             self.assertNotIn(cam, src)

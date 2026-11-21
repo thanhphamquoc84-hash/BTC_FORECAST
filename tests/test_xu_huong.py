@@ -150,7 +150,7 @@ class GhepTrang(unittest.TestCase):
         self.assertIsInstance(XH.bao_cao_tuan_html(), str)
 
     def test_moc_lich(self):
-        with open(os.path.join(GOC, 'lavita_cap_nhat.py'), encoding='utf-8') as f:
+        with open(os.path.join(GOC, 'lavita', 'van_hanh', 'lavita_cap_nhat.py'), encoding='utf-8') as f:
             self.assertIn("__import__('lavita_xu_huong').moi_gio(", f.read())
 
 

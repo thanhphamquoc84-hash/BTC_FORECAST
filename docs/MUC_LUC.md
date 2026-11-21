@@ -1,0 +1,109 @@
+# Mục lục – việc gì nằm ở đâu (bản 21/11/2026)
+
+Tham khảo, không phải khuyến nghị đầu tư. Phần mềm chỉ đọc dữ liệu thị trường công khai, không nối sàn, không đặt lệnh.
+
+## 1. Tôi muốn… thì xem ở đâu
+
+| Tôi muốn | Trang (menu) | Lệnh bot |
+|---|---|---|
+| Xem nhanh tình hình lúc này | Tổng quan | `/bantin`, `/btc` |
+| Xem vùng giá dự báo của một coin | Chi tiết coin | `/btc 4h`, `/bieudo btc` |
+| Biết giá đang đi hướng nào | Tín hiệu › Xu hướng | `/xuhuong` |
+| Biết đám đông, dòng tiền đang thế nào | Tín hiệu › Bối cảnh | `/boicanh` |
+| Biết chỉ số nào đáng tin | Tín hiệu › Chỉ số & xác suất đúng | `/chiso`, `/chiso eth 4h` |
+| Biết tình huống nào đã qua kiểm chứng | Tín hiệu › Tình huống & đáy / đỉnh | `/tinhhuong` |
+| Biết BTC cách đáy / đỉnh bao xa | Tín hiệu › Tình huống & đáy / đỉnh | `/daydinh` |
+| Xem quy tắc theo từng coin đã kiểm thử | Tín hiệu › Chiến lược theo coin | `/chienluoc` |
+| Xem tín hiệu đã ghi có đúng về sau không | Tín hiệu › Chỉ số & xác suất đúng (cuối trang) | `/theodoi` |
+| Bật / tắt cảnh báo, giờ yên lặng, bản tin sáng | Cảnh báo › Cảnh báo tự động | `/canhbao` |
+| Tự đặt cảnh báo theo mức giá | Cảnh báo › Cảnh báo tự đặt | – |
+| Tính rủi ro danh mục, cỡ lệnh | Quyết định › Ra quyết định, Công cụ rủi ro | `/danhmuc` |
+| Biết mô hình còn đáng tin không | Hệ thống › Sức khỏe mô hình | `/suckhoe` |
+| Biết máy có chạy đều không | Hệ thống › Vận hành | `/suckhoe` |
+| Hiểu một chỉ số đo gì, đọc thế nào | Giải thích › Từ điển chỉ số | `/giaithich rsi` |
+
+## 2. Menu giao diện (6 nhóm)
+
+| Nhóm | Trang |
+|---|---|
+| Tổng quan | Tổng quan · Chi tiết coin · Báo cáo tuần |
+| Tín hiệu | Xu hướng · Bối cảnh · Chỉ số & xác suất đúng · Tình huống & đáy / đỉnh · Chiến lược theo coin |
+| Cảnh báo | Cảnh báo tự động · Cảnh báo tự đặt |
+| Quyết định | Ra quyết định · Công cụ rủi ro |
+| Hệ thống | Sức khỏe mô hình · Vận hành · Cài đặt / Chạy |
+| Giải thích | Từ điển chỉ số · Đọc bảng dự báo · Hỏi – đáp |
+
+Thứ tự nhóm khai báo ở `NHOM_MENU` trong `giao_dien\khung.py`. Trang mới chưa xếp nhóm sẽ hiện ở nhóm "Khác" cuối menu.
+
+## 3. Mã nguồn theo thư mục
+
+```
+BTC_FORECAST\
+├─ btcf\                      LÕI MÔ HÌNH (cần .venv): tải dữ liệu, đặc trưng, huấn luyện, dự báo, chấm
+├─ lavita\                    MÃ NGHIỆP VỤ, chia theo việc (mỗi file có "cầu nối" cùng tên ở thư mục gốc)
+│  ├─ van_hanh\               chạy theo lịch và giám sát
+│  │    lavita_cap_nhat        1 lần cập nhật mỗi giờ (lịch Windows LAVITA_DU_BAO_COIN gọi)
+│  │    lavita_van_hanh        kiểm mạng, thử lại, nhật ký, sao lưu, báo lỗi Telegram
+│  │    lavita_tu_bat          tự bật lại giao diện + bot (lịch LAVITA_COIN_TU_BAT, 10 phút)
+│  │    lavita_kiem_du_lieu    kiểm nến thiếu / cũ / bất thường
+│  ├─ tin_hieu\               đo và đọc tín hiệu
+│  │    lavita_xu_huong        trạng thái xu hướng 6 khung
+│  │    lavita_boi_canh        tâm lý, funding, OI, dòng tiền, mạnh / yếu so với BTC
+│  │    lavita_chi_so          xác suất đúng của 18 chỉ số × coin × khung × giai đoạn
+│  │    lavita_tinh_huong      22 tình huống khung ngắn, đặt sẵn giá bán, bảng tra
+│  │    lavita_tu_dien         từ điển chỉ số (nguồn của trang, bot /giaithich, docs\TU_DIEN_CHI_SO.md)
+│  ├─ canh_bao\               cảnh báo và sổ theo dõi
+│  │    lavita_canh_bao_tm     cảnh báo TỰ ĐỘNG (chống gửi trùng, giờ yên lặng)
+│  │    lavita_canh_bao_kc     KIỂM CHỨNG: sau mỗi loại cảnh báo giá đi thế nào
+│  │    lavita_btc_day_dinh    BTC chạm đáy / đỉnh các khung
+│  │    lavita_theo_doi        sổ theo dõi: ghi tín hiệu lúc xảy ra, tự chấm khi đến hạn
+│  ├─ tin\                    gửi cho người
+│  │    lavita_bot_telegram    bot chỉ đọc + giám sát
+│  │    lavita_ban_tin         bản tin sáng / tuần
+│  │    lavita_bieu_do         ảnh biểu đồ cho bot
+│  ├─ quyet_dinh\
+│  │    lavita_cong_cu         danh mục, rủi ro 1 ngày, cỡ lệnh
+│  │    lavita_chien_luoc      kiểm thử quy tắc theo từng coin
+│  ├─ nghien_cuu\             phép đo một lần / công cụ dữ liệu
+│  │    lavita_mua_dan         mua 1 lần so với chia 3 mua dần
+│  │    lavita_tai_nen_ngan    tải nến 15 phút / 5 phút vào data\nen_ngan.sqlite
+│  │    lavita_so_sanh         so sánh hai phiên bản mô hình
+│  └─ thu_nghiem_mo_hinh\     thử nghiệm nâng độ chính xác mô hình (đợt P2, R5)
+│       lavita_p2_*, lavita_r5_*
+├─ giao_dien\                 GIAO DIỆN (chỉ thư viện chuẩn, chạy bằng _python)
+│    khung.py, khung.css       khung nhiều trang, menu theo nhóm, máy chủ 127.0.0.1:8766
+│    trang_*.py                mỗi file 1 trang (tự nạp)
+│    trang_coin.py             Tổng quan + Chi tiết, Cảnh báo tự đặt, Sức khỏe, Cài đặt, Đọc bảng dự báo
+│    xu_huong.py, quyet_dinh.py, van_hanh.py   3 trang đời đầu
+├─ thong_ke\                  số liệu đo lưu trong Git: tinh_huong.json, btc_day_dinh.json
+├─ tests\                     kiểm thử (không cần mạng)
+├─ docs\                      tài liệu (mục 5)
+└─ lavita_*.py ở gốc           cầu nối (đừng sửa) + 6 file còn nằm ở gốc: lavita_bi_mat, lavita_run, lavita_btc_hoi, lavita_canh_bao_rieng (cảnh báo tự đặt),
+                               lavita_kiem_dinh_lui, lavita_mo_phong (bị test / trang gọi theo đường dẫn file – chuyển sau)
+```
+
+Không vào Git: `.venv\`, `_python\`, `data\` (CSDL), `models\`, `reports\` (kết quả đo lại được), `logs\`.
+
+## 4. Quy ước khi sửa
+
+- Sửa nghiệp vụ trong `lavita\<nhóm>\`, **không sửa file cầu nối** ở gốc.
+- Lịch Windows, file `.bat`, lệnh `python lavita_<x>.py` và `import lavita_<x>` vẫn dùng tên cũ.
+- Thêm chỉ số mới: thêm mục vào `lavita\tin_hieu\lavita_tu_dien.py`, chạy `python lavita_tu_dien.py --tai-lieu`.
+- Thêm trang mới: tạo `giao_dien\trang_<tên>.py` và xếp vào `NHOM_MENU` trong `khung.py`.
+- Giao diện chạy bằng `_python` (không có pandas / numpy): mã mà trang gọi trực tiếp chỉ được dùng thư viện chuẩn.
+
+## 5. Tài liệu
+
+| File | Nội dung |
+|---|---|
+| `MUC_LUC.md` | trang này |
+| `HUONG_DAN_SU_DUNG.md` | cách dùng hằng ngày |
+| `TU_DIEN_CHI_SO.md` | mọi chỉ số: đo gì, tính thế nào, đọc thế nào, bằng chứng (sinh tự động) |
+| `CACH_HOAT_DONG.md` | mô hình dự báo làm gì và không làm gì |
+| `KIEN_TRUC.md` | luồng chạy theo lịch, CSDL, cách cắm trang |
+| `XU_LY_SU_CO.md` | khi máy không chạy |
+| `D0_CHI_SO_XU_HUONG.md` | phép đo xác suất đúng của chỉ số |
+| `D7_TINH_HUONG.md` | phép đo tình huống khung ngắn, chốt lời, mua dần |
+| `P2_DU_BAO_CHINH_XAC.md`, `R5_DU_BAO_CHINH_XAC.md` | thử nghiệm nâng độ chính xác mô hình |
+| `P4_GIAO_DIEN.md` | khung giao diện, xem trên điện thoại |
+| `KE_HOACH_NANG_CAP_LON*.md` | kế hoạch các đợt (lịch sử) |
