@@ -75,3 +75,7 @@ Mô hình chung 50 coin cho khung 1 ngày / 1 tuần / 1 tháng; vùng nền HAR
 - R2 ĐÃ GỘP main (`57e27e2`). R5 trên nhánh `r5-chinh-xac`, chờ duyệt: `lavita_r5_thu_nghiem.py` + `docs/R5_DU_BAO_CHINH_XAC.md` + `reports\r5\ket_qua.json`.
   Thử nghiệm 41 coin × 3 năm: hiệu chuẩn chung mọi coin thắng ở cả 5 khung; HAR-RV + chung tốt nhất ở 1 ngày, 1 tuần. CHƯA thay mô hình đang chạy
   (champion trong thử nghiệm là vùng nền thuần; cần tích hợp + kiểm định lùi bằng bộ máy thật trước).
+- 21/11 11:50 – R5 ĐÃ GỘP main (`11b13a7`). R5b trên nhánh `r5b-tich-hop`, chờ duyệt (chi tiết `docs/R5_DU_BAO_CHINH_XAC.md` mục R5b; `reports\r5b\ket_qua.json`):
+  kiểm định lùi thật 1 năm, 8 coin. Hiệu chuẩn chung mọi coin KHÔNG thắng ở 1h / 1 ngày / 1 tuần / 1 tháng (IS ×1,007 – ×1,306) → không đưa vào.
+  HAR-RV thay GARCH: 1 tuần THẮNG (IS ×0,983, 4/8 coin), 1 ngày không (×0,991). Mặc định vẫn `sigma_kieu: garch`; CHƯA bật HAR-RV (chờ anh quyết, nên chờ thắng lần chạy thứ 2;
+  bật riêng khung 1 tuần cần thêm cấu hình theo khung).
