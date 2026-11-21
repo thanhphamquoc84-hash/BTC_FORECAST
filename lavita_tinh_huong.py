@@ -15,7 +15,9 @@ import sys
 
 GOC = os.path.dirname(os.path.abspath(__file__))
 PHI = 0.002                   # 0,1% moi chieu x 2
-TAM = (1, 2, 4, 8, 24)        # so nen 1 gio giu
+KHUNG = {'1h': 60, '15m': 15, '5m': 5}                    # khung -> so phut 1 nen
+TAM_KHUNG = {'1h': (1, 2, 4, 8, 24), '15m': (1, 2, 4, 8, 16, 96), '5m': (1, 3, 6, 12, 48, 288)}   # so nen giu (tam dai nhat = 24 gio)
+TAM = TAM_KHUNG['1h']
 NAM_KIEM = 2024               # tu nam nay tro di la phan KIEM (khong dung de chon)
 MAU_KIEM = 300                # so lan toi thieu o phan KIEM (gop moi coin)
 TY_LE_COIN = 0.6              # ty le coin co loi sau phi o phan KIEM de ghi DAT
@@ -50,7 +52,7 @@ TEN = dict(TINH_HUONG)
 
 
 # ====================== TINH ======================
-def dieu_kien(kl, btc_ret=None):
+def dieu_kien(kl, btc_ret=None, nen_gio=1):
     """kl: nen 1h (open, high, low, close, volume), chi so thoi gian tang dan. btc_ret: Series thay doi 1 gio cua BTC (cung chi so thoi gian) hoac None.
     -> dict ma -> mang bool; chi dung du lieu toi nen do."""
     import numpy as np
@@ -63,7 +65,7 @@ def dieu_kien(kl, btc_ret=None):
     rsi = 100 - 100 / (1 + len_ / xuong.replace(0, np.nan))
     rsi = rsi.where(xuong > 0, 100.0).where(len_.notna())
     ma20, sd = c.rolling(20).mean(), c.rolling(20).std(ddof=0)
-    ma_ngay = c.rolling(1200).mean()                       # MA 50 ngay tinh tren nen gio
+    ma_ngay = c.rolling(1200 * nen_gio).mean()                       # MA 50 ngay tinh tren nen gio
     tang, giam = c > ma_ngay, c < ma_ngay
     bbd, bbt = c < ma20 - 2 * sd, c > ma20 + 2 * sd
     sig = ret.rolling(100).std().shift(1)                  # muc dao dong thuong (khong gom nen dang xet)
@@ -112,11 +114,12 @@ def _gom(f, ym):
     return ra
 
 
-def cham_coin(kl, btc_ret=None):
+def cham_coin(kl, btc_ret=None, khung='1h'):
     """-> {'_nen': {H: {yyyymm: [n, tong, so_tang, so_giam]}} (MOI nen - muc so sanh "vao bat ky luc nao"), ma: {H: {yyyymm: [...]}}}.
     tong = tong thay doi gia sau H nen; su kien cua tinh huong lay khong chong lan."""
     import numpy as np
-    dk = dieu_kien(kl, btc_ret)
+    dk = dieu_kien(kl, btc_ret, 60 // KHUNG[khung])
+    TAM = TAM_KHUNG[khung]
     c = kl['close'].astype(float).values
     ym = (kl.index.year * 100 + kl.index.month).values
     ra = {'_nen': {}}
@@ -127,7 +130,8 @@ def cham_coin(kl, btc_ret=None):
         vt = np.flatnonzero(m)
         ra[ma] = {}
         for H in TAM:
-            chon = np.array([i for i in khong_chong(vt, H) if i + H < len(c)], dtype=int)
+            chon = vt[np.diff(vt, prepend=-10 ** 9) >= H] if H > 1 else vt      # lan dau xuat hien sau it nhat H nen yen -> khong chong lan
+            chon = chon[chon + H < len(c)]
             ra[ma][H] = _gom(c[chon + H] / c[chon] - 1, ym[chon]) if len(chon) else {}
     return ra
 
@@ -149,10 +153,11 @@ def _gop_coin(coin_kq, ma, H):
     return ra
 
 
-def tong_hop(coin_kq):
+def tong_hop(coin_kq, khung='1h'):
     """coin_kq: {coin: cham_coin(...)} -> danh sach tinh huong da xep.
     Chon chieu + tam giu o phan HOC theo muc HON so voi "vao bat ky luc nao" tru phi; bao ket qua cua lua chon do o phan KIEM."""
     ra = []
+    TAM = TAM_KHUNG[khung]
     nen = {H: _gop_coin(coin_kq, '_nen', H) for H in TAM}
     for ma, ten in TINH_HUONG:
         sk = {H: _gop_coin(coin_kq, ma, H) for H in TAM}
@@ -164,7 +169,7 @@ def tong_hop(coin_kq):
                     hon = chieu * (e[1] / e[0] - b[1] / b[0]) - PHI
                     if chon is None or hon > chon[2]:
                         chon = (H, chieu, hon)
-        d = dict(ma=ma, ten=ten, n_hoc=_cong(sk[1], False)[0], n_kiem=_cong(sk[1], True)[0], nhan='it_mau')
+        d = dict(ma=ma, ten=ten, khung=khung, n_hoc=_cong(sk[1], False)[0], n_kiem=_cong(sk[1], True)[0], nhan='it_mau')
         if chon:
             H, chieu, hon_hoc = chon
             e, b = _cong(sk[H], True), _cong(nen[H], True)
@@ -213,16 +218,21 @@ def _pt(v, so=2):
     return '—' if v is None else ('%+.*f%%' % (so, v * 100)).replace('.', ',')
 
 
+def _tg(d):
+    p = d['tam'] * KHUNG[d.get('khung', '1h')]
+    return '%d phút' % p if p < 60 else '%d giờ' % (p // 60)
+
+
 def van_ban(ds):
-    dong = ['SỔ TAY TÌNH HUỐNG – khung 1 giờ (chọn trên dữ liệu trước %d, kiểm trên dữ liệu từ %d)' % (NAM_KIEM, NAM_KIEM)]
+    dong = ['SỔ TAY TÌNH HUỐNG – khung %s (chọn trên dữ liệu trước %d, kiểm trên dữ liệu từ %d)' % (ds[0].get('khung', '1h') if ds else '1h', NAM_KIEM, NAM_KIEM)]
     for i, d in enumerate(ds, 1):
         if 'loi_kiem' not in d:
             dong.append('%d. %s: ÍT MẪU (%d lần)' % (i, d['ten'], d['n_hoc'] + d['n_kiem']))
             continue
         dong.append('%d. %s → %s' % (i, d['ten'], NHAN[d['nhan']]))
-        dong.append('   Lịch sử nghiêng về: giá %s trong %d giờ tới. Phần kiểm: %d lần, đúng chiều %s (lúc thường %s); mỗi lần trước phí %s, '
+        dong.append('   Lịch sử nghiêng về: giá %s trong %s tới. Phần kiểm: %d lần, đúng chiều %s (lúc thường %s); mỗi lần trước phí %s, '
                     'sau phí %s, lúc thường %s → hơn lúc thường %s; %d/%d coin có lời sau phí; hơn lúc thường ở %d/%d tháng (t = %s).'
-                    % ('TĂNG' if d['chieu'] > 0 else 'GIẢM', d['tam'], d['n'], _pt(d['dung'], 1).lstrip('+'), _pt(d['dung_nen'], 1).lstrip('+'),
+                    % ('TĂNG' if d['chieu'] > 0 else 'GIẢM', _tg(d), d['n'], _pt(d['dung'], 1).lstrip('+'), _pt(d['dung_nen'], 1).lstrip('+'),
                        _pt(d['truoc_phi']), _pt(d['loi_kiem']), _pt(d['nen_thuong']), _pt(d['hon_nen']),
                        d['coin_co_loi'], d['so_coin'], d['thang_hon'], d['so_thang'], ('%.1f' % d['t']).replace('.', ',')))
     dong.append(GHI_CHU)
@@ -230,40 +240,40 @@ def van_ban(ds):
 
 
 # ====================== CHAY ======================
-def _doc_nen(db_path, coin):
+def _doc_nen(db_path, coin, khung='1h'):
     import sqlite3
     import pandas as pd
     c = sqlite3.connect('file:%s?mode=ro' % str(db_path).replace('\\', '/'), uri=True)
     try:
-        df = pd.read_sql_query("SELECT open_time, open, high, low, close, volume FROM klines WHERE symbol=? AND interval='1h' ORDER BY open_time",
-                               c, params=(coin,))
+        df = pd.read_sql_query("SELECT open_time, open, high, low, close, volume FROM klines WHERE symbol=? AND interval=? ORDER BY open_time",
+                               c, params=(coin, khung))
     finally:
         c.close()
     df.index = pd.to_datetime(df.pop('open_time'), unit='ms')
     return df
 
 
-def chay(coins, db_path, goc=None, in_ra=print):
+def chay(coins, db_path, goc=None, in_ra=print, khung='1h'):
     import time
     goc = goc or GOC
-    btc = _doc_nen(db_path, 'BTCUSDT')
-    btc_ret = btc['close'].astype(float).pct_change()
+    btc = _doc_nen(db_path, 'BTCUSDT', khung)
+    btc_ret = btc['close'].astype(float).pct_change(60 // KHUNG[khung])          # thay doi trong 1 gio qua
     kq = {}
     for i, coin in enumerate(coins, 1):
-        kl = btc if coin == 'BTCUSDT' else _doc_nen(db_path, coin)
-        if len(kl) < 3000:
+        kl = btc if coin == 'BTCUSDT' else _doc_nen(db_path, coin, khung)
+        if len(kl) < 3000 * (60 // KHUNG[khung]):
             in_ra('%s: bo qua (chi %d nen)' % (coin, len(kl)))
             continue
-        kq[coin] = cham_coin(kl, btc_ret)
+        kq[coin] = cham_coin(kl, btc_ret, khung)
         in_ra('%d/%d %s (%d nen)' % (i, len(coins), coin, len(kl)))
-    ds = tong_hop(kq)
+    ds = tong_hop(kq, khung)
     tm = os.path.join(goc, 'reports', 'tinh_huong')
     os.makedirs(tm, exist_ok=True)
-    ra = dict(tao_luc=int(time.time() * 1000), so_coin=len(kq), phi=PHI, nam_kiem=NAM_KIEM, tinh_huong=ds, ghi_chu=GHI_CHU)
-    tam = os.path.join(tm, 'tong_hop.json.tmp')
+    ra = dict(tao_luc=int(time.time() * 1000), khung=khung, so_coin=len(kq), phi=PHI, nam_kiem=NAM_KIEM, tinh_huong=ds, ghi_chu=GHI_CHU)
+    tam = os.path.join(tm, 'tong_hop_%s.json.tmp' % khung)
     with open(tam, 'w', encoding='utf-8') as f:
         json.dump(ra, f, ensure_ascii=False)
-    os.replace(tam, os.path.join(tm, 'tong_hop.json'))
+    os.replace(tam, os.path.join(tm, 'tong_hop_%s.json' % khung))
     return ra
 
 
@@ -273,6 +283,8 @@ def main(argv=None):
     ap.add_argument('--coin', nargs='*')
     ap.add_argument('--goc', default=GOC)
     ap.add_argument('--db')
+    ap.add_argument('--khung', default='1h', choices=list(KHUNG))
+    ap.add_argument('--universe')
     a = ap.parse_args(argv)
     try:
         sys.stdout.reconfigure(encoding='utf-8')
@@ -281,9 +293,9 @@ def main(argv=None):
     db = a.db or os.path.join(a.goc, 'data', 'btc.sqlite')
     coins = a.coin
     if not coins:
-        with open(os.path.join(os.path.dirname(db), 'universe.json'), encoding='utf-8') as f:
+        with open(a.universe or os.path.join(os.path.dirname(db), 'universe.json'), encoding='utf-8') as f:
             coins = [c['symbol'] for c in json.load(f)['coins']]
-    ra = chay(coins, db, a.goc)
+    ra = chay(coins, db, a.goc, khung=a.khung)
     print(van_ban(ra['tinh_huong']))
     return 0
 

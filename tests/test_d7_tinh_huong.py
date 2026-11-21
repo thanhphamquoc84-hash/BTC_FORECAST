@@ -58,6 +58,16 @@ class Cham(unittest.TestCase):
         self.assertEqual(TH._cong(kq['_nen'][1], False)[0] + TH._cong(kq['_nen'][1], True)[0], len(kl) - 1)   # nen thuong = moi nen
         self.assertLessEqual(TH._cong(kq['bb_duoi'][24], False)[0], TH._cong(x, False)[0])   # tam dai: it mau hon vi khong chong lan
 
+    def test_khung_ngan(self):
+        kl = nen(9000, bat_dau='2023-11-01')
+        kl.index = pd.date_range('2023-11-01', periods=len(kl), freq='15min')
+        kq = TH.cham_coin(kl, kl['close'].pct_change(4), '15m')
+        self.assertEqual(set(kq['_nen']), set(TH.TAM_KHUNG['15m']))
+        d = TH.tong_hop({'A': kq}, '15m')[0]
+        self.assertEqual(d['khung'], '15m')
+        self.assertEqual(TH._tg(dict(tam=2, khung='15m')), '30 phút')
+        self.assertEqual(TH._tg(dict(tam=288, khung='5m')), '24 giờ')
+
     def _kq(self, hoc, kiem, nen_tb=0.0):
         """hoc / kiem: loi trung binh moi lan cua tinh huong o tam 4; 12 thang moi phan, 40 lan / thang; nen thuong = nen_tb."""
         def thang(tb, nam, lech=0.002):
