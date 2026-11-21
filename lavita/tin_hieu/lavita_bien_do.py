@@ -47,11 +47,63 @@ def sigma_thuan(dong):
 
 
 # ====================== HOC HE SO + KIEM ======================
-def chuan_hoa(h, l, c, H):
+CUA_SO_TV = 720               # so nen de lay muc dao dong "thuong" (trung vi 30 ngay)
+DS_G = (0.0, 0.25, 0.5, 0.75)  # cac muc keo sigma ve muc thuong de thu (0 = khong keo)
+
+
+def sigma_hc_np(c, g=0.0):
+    """sigma 1 gio DA DIEU CHINH theo che do bien dong: s x (trung vi 30 ngay truoc / s) ^ g. g = 0 -> sigma goc.
+    Ly do: ngay sau cu bien dong manh sigma vot len roi lui dan ve muc thuong; dung nguyen sigma thi vung qua rong (va qua hep luc yen ang)."""
+    import numpy as np
+    import pandas as pd
+    s = sigma_np(c)
+    if not g:
+        return s
+    tv = pd.Series(s).rolling(CUA_SO_TV, min_periods=CUA_SO_TV // 2).median().shift(1).values
+    with np.errstate(divide='ignore', invalid='ignore'):
+        k = np.where(np.isfinite(tv) & (tv > 0) & (s > 0), (tv / s) ** g, 1.0)
+    return s * k
+
+
+def sigma_hien_tai(dong, g=0.0):
+    """Nhu sigma_hc_np nhung chi tai nen CUOI va chi dung thu vien chuan. dong: gia dong cu -> moi (nen co >= ~1000 nen khi g > 0)."""
+    import math
+    a, v, truoc, ds = 2.0 / (SPAN + 1), 0.0, None, []
+    for x in dong:
+        r2 = 0.0 if truoc is None else math.log(x / truoc) ** 2
+        v = r2 if truoc is None else v + a * (r2 - v)
+        truoc = x
+        ds.append(math.sqrt(v))
+    s = ds[-1]
+    cu = sorted(ds[-CUA_SO_TV - 1:-1])
+    n = len(cu)
+    tv = None if n < CUA_SO_TV // 2 else cu[n // 2] if n % 2 else (cu[n // 2 - 1] + cu[n // 2]) / 2
+    if g is None:
+        return s, tv                                   # de tu keo theo tung khung (sigma_khung)
+    return keo(s, tv, g)
+
+
+def keo(s, tv, g):
+    """Keo sigma ve muc thuong: s x (tv / s) ^ g."""
+    return s * (tv / s) ** g if g and tv and tv > 0 and s > 0 else s
+
+
+def g_cua(tk, key):
+    """Muc keo cua khung `key` trong file he so (ban cu: 1 so chung / khong co -> 0)."""
+    g = (tk or {}).get('g')
+    return float(g.get(key, 0.0)) if isinstance(g, dict) else float(g or 0.0)
+
+
+def sigma_khung(s, tv, tk):
+    """-> {khung: sigma 1 gio da keo theo muc cua khung do}."""
+    return {key: keo(s, tv, g_cua(tk, key)) for key, _, _ in KHUNG}
+
+
+def chuan_hoa(h, l, c, H, g=0.0):
     """-> (a, b, hop_le): gia len cao nhat / xuong thap nhat trong H nen toi, tinh bang so LAN sigma x can(H). Chi so cung do dai voi c."""
     import numpy as np
     import pandas as pd
-    s = sigma_np(c) * np.sqrt(H)
+    s = sigma_hc_np(c, g) * np.sqrt(H)
     len_ = pd.Series(h[::-1]).rolling(H).max().values[::-1]          # max(h[t .. t+H-1])
     xuong = pd.Series(l[::-1]).rolling(H).min().values[::-1]
     len_ = np.roll(len_, -1)                                         # -> max(h[t+1 .. t+H])
@@ -70,10 +122,10 @@ PV = [i / 100 for i in range(1, 100)]          # luoi phan vi 1% .. 99% cua "len
 K_CHAM = (0.5, 1.0, 1.5, 2.0, 3.0)             # cac khoang cach (tinh bang lan sigma) dung de kiem xac suat cham
 
 
-def dong_chuan_hoa(c, H):
+def dong_chuan_hoa(c, H, g=0.0):
     """Thay doi gia DONG sau H nen, tinh bang so lan sigma x can(H) (co dau). Cung do dai voi c; cuoi day = nan."""
     import numpy as np
-    s = sigma_np(c) * np.sqrt(H)
+    s = sigma_hc_np(c, g) * np.sqrt(H)
     z = np.full(len(c), np.nan)
     with np.errstate(divide='ignore', invalid='ignore'):
         z[:-H] = (c[H:] / c[:-H] - 1) / s[:-H]
@@ -111,27 +163,64 @@ def tim_he_so(a, b, P):
     return float(A), float(B), float(q)
 
 
-def hoc_va_kiem(coin_nen, in_ra=None):
+def chon_g(coin_nen, H=24, in_ra=None):
+    """Chon muc keo sigma ve muc thuong (g) tren phan HOC: g nao cho vung gia dong 70% co DIEM KHOANG (interval score) thap nhat o khung 1 ngay.
+    Diem khoang thuong ca vung rong lan viec ra ngoai vung -> thap hon = vung vua hep vua trung."""
+    import numpy as np
+    diem = {}
+    for g in DS_G:
+        Z, S = [], []
+        for kl in coin_nen.values():
+            c = kl['close'].astype(float).values
+            s = sigma_hc_np(c, g) * np.sqrt(H)
+            z = dong_chuan_hoa(c, H, g)
+            ok = np.isfinite(z) & (s > 0) & (kl.index.year.values < NAM_KIEM)
+            ok[:CUA_SO_TV + SPAN * 3] = False
+            vt = np.flatnonzero(ok)[::max(1, H // 4)]
+            Z.append(z[vt])
+            S.append(s[vt])
+        Z, S = np.concatenate(Z), np.concatenate(S)
+        d, t = np.quantile(Z, 0.15), np.quantile(Z, 0.85)
+        y, lo, hi = Z * S, d * S, t * S
+        diem[g] = float(np.mean((hi - lo) + 2 / 0.3 * np.clip(lo - y, 0, None) + 2 / 0.3 * np.clip(y - hi, 0, None)))
+        if in_ra:
+            in_ra('g = %.2f: diem khoang 70%% = %.5f' % (g, diem[g]))
+    return min(diem, key=diem.get), diem
+
+
+def hoc_va_kiem(coin_nen, in_ra=None, g=None):
     """coin_nen: {coin: DataFrame nen 1h co chi so thoi gian}. -> dict he_so[khung][P] + kiem (ty le nam tron that o phan KIEM, theo coin va theo nam)."""
     import numpy as np
-    ra = dict(lap_luc=int(time.time() * 1000), span=SPAN, nam_kiem=NAM_KIEM, so_coin=len(coin_nen), he_so={}, kiem={}, ghi_chu=GHI_CHU)
+    import pandas as pd
+    g_co_dinh = g
+    ra = dict(lap_luc=int(time.time() * 1000), span=SPAN, nam_kiem=NAM_KIEM, so_coin=len(coin_nen), g={}, diem_g={}, he_so={}, kiem={}, kiem_che_do={}, ghi_chu=GHI_CHU)
     for key, ten, H in KHUNG:
         buoc = max(1, H // 4)
-        hoc_a, hoc_b, hoc_z, kiem, kz = [], [], [], {}, []
+        if g_co_dinh is None:                          # moi khung 1 muc keo rieng, chon tren phan HOC
+            g, ra['diem_g'][key] = chon_g(coin_nen, H)
+        else:
+            g = g_co_dinh
+        ra['g'][key] = g
+        hoc_a, hoc_b, hoc_z, kiem, kz, kr = [], [], [], {}, [], []
         for coin, kl in coin_nen.items():
             h, l, c = (kl[k].astype(float).values for k in ('high', 'low', 'close'))
-            a, b, ok = chuan_hoa(h, l, c, H)
-            z = dong_chuan_hoa(c, H)
+            a, b, ok = chuan_hoa(h, l, c, H, g)
+            z = dong_chuan_hoa(c, H, g)
             nam = kl.index.year.values
+            ok[:CUA_SO_TV + SPAN * 3] = False
+            s0 = sigma_np(c)
+            with np.errstate(divide='ignore', invalid='ignore'):
+                r = s0 / pd.Series(s0).rolling(CUA_SO_TV, min_periods=CUA_SO_TV // 2).median().shift(1).values      # che do: sigma goc so voi muc thuong
             vt = np.flatnonzero(ok)[::buoc]
             m_hoc = nam[vt] < NAM_KIEM
             hoc_a.append(a[vt][m_hoc])
             hoc_b.append(b[vt][m_hoc])
             hoc_z.append(z[vt][m_hoc])
             kz.append(z[vt][~m_hoc])
+            kr.append(r[vt][~m_hoc])
             kiem[coin] = (a[vt][~m_hoc], b[vt][~m_hoc], nam[vt][~m_hoc])
         A_, B_, Z_ = np.concatenate(hoc_a), np.concatenate(hoc_b), np.concatenate(hoc_z)
-        KZ = np.concatenate(kz)
+        KZ, KR = np.concatenate(kz), np.concatenate(kr)
         KA = np.concatenate([x[0] for x in kiem.values()])
         KB = np.concatenate([x[1] for x in kiem.values()])
         ra['he_so'][key], ra['kiem'][key] = {}, {}
@@ -146,6 +235,10 @@ def hoc_va_kiem(coin_nen, in_ra=None):
             ra['he_so'][key]['%d' % round(P * 100)] = dict(A=round(A, 4), B=round(B, 4), A1=round(A1, 4), B1=round(B1, 4), Zd=round(Zd, 4), Zt=round(Zt, 4),
                                                          n_hoc=int(len(A_)))
             ra['kiem_dong'][key]['%d' % round(P * 100)] = float(((KZ >= Zd) & (KZ <= Zt)).mean()) if len(KZ) else None
+            if P == 0.7:                                   # do trung cua vung gia dong 70% theo che do bien dong (phan kiem)
+                tr = (KZ >= Zd) & (KZ <= Zt)
+                ra['kiem_che_do'][key] = {ten: dict(n=int(mk.sum()), trung=float(tr[mk].mean()) if mk.any() else None) for ten, mk in (
+                    ('yen', KR < 0.7), ('thuong', (KR >= 0.7) & (KR < 1.3)), ('cao', (KR >= 1.3) & (KR < 2)), ('rat_cao', KR >= 2))}
             theo_coin, tat, theo_nam = [], [], {}
             for coin, (a, b, nam) in kiem.items():
                 if len(a) < 200:
@@ -163,7 +256,7 @@ def hoc_va_kiem(coin_nen, in_ra=None):
                 coin_thap=float(np.min(theo_coin)) if theo_coin else None, coin_giua=float(np.median(theo_coin)) if theo_coin else None,
                 coin_cao=float(np.max(theo_coin)) if theo_coin else None, nam={str(y): round(v[1] / v[0], 4) for y, v in sorted(theo_nam.items()) if v[0]})
         if in_ra:
-            in_ra('%s: %s' % (key, {p: round(x['trong'], 3) for p, x in ra['kiem'][key].items() if x['trong'] is not None}))
+            in_ra('%s (g = %.2f): %s' % (key, g, {p: round(x['trong'], 3) for p, x in ra['kiem'][key].items() if x['trong'] is not None}))
     return ra
 
 
@@ -204,7 +297,7 @@ def bien_do(gia, sigma, tk):
     """gia hien tai + sigma 1 gio + he so -> {khung: {P: dict(duoi, tren, pt_duoi, pt_tren)}}."""
     ra = {}
     for key, ten, H in KHUNG:
-        s = sigma * H ** 0.5
+        s = (sigma[key] if isinstance(sigma, dict) else sigma) * H ** 0.5
         ra[key] = {}
         for P, x in (tk.get('he_so', {}).get(key) or {}).items():
             ra[key][P] = dict(duoi=gia * (1 - x['B'] * s), tren=gia * (1 + x['A'] * s), pt_duoi=-x['B'] * s, pt_tren=x['A'] * s,
@@ -233,13 +326,13 @@ def tinh_hien_tai(goc=None, db_path=None, coins=None, bay_gio=None):
     try:
         for coin in coins:
             r = c.execute("SELECT open_time, close FROM klines WHERE symbol=? AND interval='1h' AND open_time<=? ORDER BY open_time DESC LIMIT ?",
-                          (coin, bay_gio - GIO, SPAN * 6)).fetchall()[::-1]
+                          (coin, bay_gio - GIO, CUA_SO_TV + SPAN * 6)).fetchall()[::-1]
             if len(r) < SPAN * 3:
                 continue
-            gia, s = float(r[-1][1]), sigma_thuan([float(x[1]) for x in r])
+            gia, (s, tv) = float(r[-1][1]), sigma_hien_tai([float(x[1]) for x in r], None)
             if s <= 0:
                 continue
-            ra['coin'][coin] = dict(gia=gia, luc=int(r[-1][0]) + GIO, sigma=s, khung=bien_do(gia, s, tk))
+            ra['coin'][coin] = dict(gia=gia, luc=int(r[-1][0]) + GIO, sigma=s, sigma_thuong=tv, khung=bien_do(gia, sigma_khung(s, tv, tk), tk))
     finally:
         c.close()
     _ghi(_file_ht(goc), ra)
@@ -276,7 +369,10 @@ def van_ban(goc=None, coin='BTCUSDT', P='70'):
     if P not in ('50', '70', '80', '90'):
         P = '70'
     ra = ['BIÊN ĐỘ DAO ĐỘNG %s – mức %s%%' % (coin.replace('USDT', ''), P),
-          'Giá %s lúc %s.' % (_gia(x['gia']), time.strftime('%H:%M %d/%m', time.localtime(x['luc'] / 1000))), '']
+          'Giá %s lúc %s.' % (_gia(x['gia']), time.strftime('%H:%M %d/%m', time.localtime(x['luc'] / 1000))),
+          '' if not x.get('sigma_thuong') else 'Mức dao động đang %s (%s lần mức thường 30 ngày).' % (
+              'CAO' if x['sigma'] / x['sigma_thuong'] >= 1.3 else 'THẤP' if x['sigma'] / x['sigma_thuong'] < 0.7 else 'bình thường',
+              ('%.1f' % (x['sigma'] / x['sigma_thuong'])).replace('.', ',')), '']
     for key, ten, H in KHUNG:
         b = x['khung'].get(key, {}).get(P)
         k = ((tk.get('kiem') or {}).get(key) or {}).get(P) or {}

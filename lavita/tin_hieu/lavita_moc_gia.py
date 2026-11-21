@@ -77,7 +77,7 @@ def ghep(gia, sigma, moc, tk, P='70'):
             continue
         x = dict(m, cach=d, vai_tro='kháng cự' if d > 0 else 'hỗ trợ', khung={})
         for key, ten, H in BD.KHUNG:
-            s = sigma * H ** 0.5
+            s = (sigma[key] if isinstance(sigma, dict) else sigma) * H ** 0.5
             b = (bd.get(key) or {}).get(P) or {}
             x['khung'][key] = dict(xs=BD.xs_cham(tk, key, abs(d) / s, 'len' if d > 0 else 'xuong') if s > 0 else None,
                                    trong=bool(b) and b['duoi'] <= m['gia'] <= b['tren'])
@@ -113,10 +113,11 @@ def tinh_coin(c, coin, tk, bay_gio):
     if len(r) < BD.SPAN * 3:
         return None
     h, l, d = [float(x[1]) for x in r], [float(x[2]) for x in r], [float(x[3]) for x in r]
-    gia, s = d[-1], BD.sigma_thuan(d[-BD.SPAN * 6:])
+    gia, (s, tv) = d[-1], BD.sigma_hien_tai(d[-(BD.CUA_SO_TV + BD.SPAN * 6):], None)
     if s <= 0:
         return None
-    return dict(gia=gia, luc=int(r[-1][0]) + GIO, sigma=s, so_nen=len(r), bien_do=BD.bien_do(gia, s, tk), moc=ghep(gia, s, tim_moc(h, l, d), tk))
+    sk = BD.sigma_khung(s, tv, tk)
+    return dict(gia=gia, luc=int(r[-1][0]) + GIO, sigma=s, sigma_thuong=tv, so_nen=len(r), bien_do=BD.bien_do(gia, sk, tk), moc=ghep(gia, sk, tim_moc(h, l, d), tk))
 
 
 def tinh_hien_tai(goc=None, db_path=None, coins=None, bay_gio=None):
@@ -172,8 +173,9 @@ def do_moc(coin_nen, tk, H=24, in_ra=None):
     gom = {}
     for coin, kl in coin_nen.items():
         h, l, c = (kl[x].astype(float).values for x in ('high', 'low', 'close'))
-        a, b, ok = BD.chuan_hoa(h, l, c, H)
-        s = BD.sigma_np(c) * np.sqrt(H)
+        g = BD.g_cua(tk, key)
+        a, b, ok = BD.chuan_hoa(h, l, c, H, g)
+        s = BD.sigma_hc_np(c, g) * np.sqrt(H)
         ok = ok & (kl.index.year.values >= BD.NAM_KIEM)
         H_, L_, C_ = pd.Series(h), pd.Series(l), pd.Series(c)
         ds = []

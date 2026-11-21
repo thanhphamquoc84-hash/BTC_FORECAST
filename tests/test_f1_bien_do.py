@@ -46,6 +46,55 @@ class Sigma(unittest.TestCase):
         self.assertAlmostEqual(b[t], max(1 - l[t + 1:t + 9].min() / c[t], 0) / s)
 
 
+class CheDoBienDong(unittest.TestCase):
+    """F4: keo sigma ve muc thuong 30 ngay (moi khung 1 muc keo hoc tu du lieu) de vung trung deu hon giua luc yen va luc bien dong manh."""
+
+    def _gia(self):
+        r = np.random.default_rng(9)
+        c = 100 * np.exp(np.cumsum(r.normal(0, 0.008, 3000)))
+        c[2600:] = c[2599] * np.exp(np.cumsum(r.normal(0, 0.03, 400)))          # cuoi day: bien dong vot len
+        return c
+
+    def test_g_0_la_sigma_goc_va_g_lon_keo_ve_muc_thuong(self):
+        c = self._gia()
+        s0, s5 = BD.sigma_np(c), BD.sigma_hc_np(c, 0.5)
+        self.assertTrue((BD.sigma_hc_np(c, 0.0) == s0).all())
+        self.assertLess(s5[-1], s0[-1])                                        # dang bien dong manh -> keo xuong
+        self.assertGreater(s5[-1], np.median(s0[-721:-1]))                     # nhung khong xuong qua muc thuong
+        self.assertAlmostEqual(BD.keo(4.0, 1.0, 0.5), 2.0)
+        self.assertEqual(BD.keo(4.0, None, 0.5), 4.0)
+        self.assertEqual(BD.keo(4.0, 1.0, 0.0), 4.0)
+
+    def test_ban_thuan_khop_ban_numpy(self):
+        c = self._gia()
+        for g in (0.0, 0.25, 0.75):
+            self.assertAlmostEqual(BD.sigma_hien_tai(list(c), g), BD.sigma_hc_np(c, g)[-1], places=10)
+        s, tv = BD.sigma_hien_tai(list(c), None)
+        self.assertAlmostEqual(BD.keo(s, tv, 0.25), BD.sigma_hc_np(c, 0.25)[-1], places=10)
+
+    def test_khong_nhin_truoc(self):
+        c = self._gia()
+        c2 = c.copy()
+        c2[2000:] *= 3
+        self.assertTrue(np.allclose(BD.sigma_hc_np(c, 0.5)[:2000], BD.sigma_hc_np(c2, 0.5)[:2000]))
+
+    def test_g_theo_khung(self):
+        tk = dict(g={'1h': 0.0, '1w': 0.75})
+        self.assertEqual((BD.g_cua(tk, '1h'), BD.g_cua(tk, '1w'), BD.g_cua(tk, '1d')), (0.0, 0.75, 0.0))
+        self.assertEqual(BD.g_cua(dict(g=0.25), '4h'), 0.25)                   # file ban cu: 1 so chung
+        self.assertEqual(BD.g_cua({}, '4h'), 0.0)
+        sk = BD.sigma_khung(4.0, 1.0, tk)
+        self.assertEqual(sk['1h'], 4.0)
+        self.assertLess(sk['1w'], sk['1h'])
+
+    def test_file_that_trung_deu_giua_cac_che_do(self):
+        tk = BD.doc_thong_ke(GOC)
+        self.assertEqual(set(tk['g']), {k[0] for k in BD.KHUNG})
+        for key in ('4h', '8h', '1d', '1w'):
+            for ten, x in tk['kiem_che_do'][key].items():
+                self.assertTrue(0.60 <= x['trung'] <= 0.76, '%s %s %.3f' % (key, ten, x['trung']))   # truoc khi keo: 1w tu 0,53 den 0,89
+
+
 class HocKiem(unittest.TestCase):
     def test_he_so_cho_dung_ty_le(self):
         r = np.random.default_rng(1)

@@ -123,10 +123,10 @@ Các chỉ số xếp theo CÂU HỎI mà nó trả lời, theo thứ tự nên 
 - **Xếp hạng:** CÓ BẰNG CHỨNG
 - **Tên khác:** vùng dao động, cao nhất thấp nhất trong khung, range
 - **Đo gì:** Trong SUỐT khung thời gian tới, giá cao nhất và thấp nhất sẽ nằm trọn trong khoảng nào, với xác suất 50 / 70 / 80 / 90%.
-- **Cách tính:** Lấy độ dao động hiện tại của coin (trung bình mũ 72 nến 1 giờ) nhân với hệ số học từ quá khứ: giá thường lên / xuống tối đa bao nhiêu lần mức dao động đó trong khung. Không dùng mô hình học máy.
+- **Cách tính:** Lấy độ dao động hiện tại của coin (trung bình mũ 72 nến 1 giờ), kéo một phần về mức dao động bình thường của 30 ngày trước (vì sau cú biến động mạnh, dao động thường lùi dần; mức kéo học riêng cho từng khung), rồi nhân với hệ số học từ quá khứ: giá thường lên / xuống tối đa bao nhiêu lần mức dao động đó trong khung. Không dùng mô hình học máy.
 - **Cách đọc:** Khác vùng 70% của mô hình: vùng 70% chỉ nói GIÁ ĐÓNG ở cuối khung, còn biên độ nói giá KHÔNG RA KHỎI khoảng trong cả khung - nên rộng hơn. Dùng để biết mức giá nào là "xa bất thường" trong khung đó.
 - **Lưu ý:** Không cho biết hướng. Mép vùng không phải mốc hỗ trợ / kháng cự. 70% nghĩa là 3/10 lần giá VẪN ra ngoài, thường khi có tin lớn.
-- **Bằng chứng đã đo:** Hệ số học trên dữ liệu trước 2024, kiểm trên 2024–nay (49 coin): mức 70% nằm trọn 69–70% số lần ở mọi khung 1 giờ → 1 tuần; mức 90% nằm trọn 90–91%.
+- **Bằng chứng đã đo:** Hệ số học trên dữ liệu trước 2024, kiểm trên 2024–nay (49 coin): mức 70% nằm trọn 69–71% số lần ở mọi khung 1 giờ → 1 tuần; mức 90% nằm trọn 90–91%. Sau khi kéo về mức thường, vùng giá đóng 70% khung 1 tuần trúng 65–69% ở cả lúc yên ắng lẫn lúc biến động rất mạnh (trước khi kéo: 53% lúc yên, 89% lúc rất mạnh).
 - **Xem ở:** Bot /biendo btc, /biendo eth 90
 
 ### Vùng giá đóng thống kê (50 / 70 / 80 / 90%)

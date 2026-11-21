@@ -72,7 +72,7 @@ function vgGT(m){window.tdCho=m;if(typeof di=='function'){di('tu-dien');history.
 async function vgTai(){const sel=$('#vgCoin'),P=$('#vgMuc').value;try{const d=await api('/api/mr/vung-gia?lenh=tt&coin='+encodeURIComponent(sel.value||'BTCUSDT'));
  if(!sel.options.length||sel.options.length!==d.ds_coin.length){sel.innerHTML=d.ds_coin.map(s=>`<option value="${esc(s)}">${esc(s.replace('USDT',''))}</option>`).join('');sel.value=d.coin}
  if(!d.co){$('#vgVung').innerHTML='<span class="mu">Chưa có số liệu cho coin này (tự tính trong lần cập nhật mỗi giờ).</span>';$('#vgMoc').innerHTML='';$('#vgDo').innerHTML='';return}
- const x=d.du_lieu;$('#vgLuc').textContent='· giá '+vgG(x.gia)+' lúc '+vgLucF(x.luc);
+ const x=d.du_lieu,cd=x.sigma_thuong?x.sigma/x.sigma_thuong:null;$('#vgLuc').textContent='· giá '+vgG(x.gia)+' lúc '+vgLucF(x.luc)+(cd==null?'':' · mức dao động đang '+(cd>=1.3?'CAO':cd<0.7?'THẤP':'bình thường')+' ('+cd.toFixed(1).replace('.',',')+' lần mức thường 30 ngày)');
  const kc=(o,k)=>o&&o[k]&&o[k][P]!=null?(typeof o[k][P]==='object'?o[k][P].trong:o[k][P]):null;
  $('#vgVung').innerHTML='<table><thead><tr><th>Khung tới</th><th>Biên độ dao động '+P+'%</th><th>Kiểm chứng</th><th>Giá đóng '+P+'% (thống kê)</th><th>Kiểm chứng</th><th>Giá đóng (mô hình)</th></tr></thead><tbody>'+
   d.khung.map(k=>{const b=(x.bien_do[k.ma]||{})[P];if(!b)return '';const m=d.mo_hinh[k.ma],mh=m?(P==='90'?[m.q05,m.q95,'90%']:[m.q15,m.q85,'70%']):null;
