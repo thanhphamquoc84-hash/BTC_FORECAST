@@ -105,7 +105,8 @@ JS_CHUNG = r'''
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function api(p,b){const o={headers:{'X-Lavita':'1'}};if(b!==undefined){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(b)}
- const r=await fetch(p,o);let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.loi||('Lỗi '+r.status));return j}
+ let r;for(let lan=0;;lan++){try{r=await fetch(p,o);break}catch(e){if(b!==undefined||lan>=2)throw e;await new Promise(x=>setTimeout(x,300*(lan+1)))}}
+ let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.loi||('Lỗi '+r.status));return j}
 async function taiTep(p,ten){const r=await fetch(p,{headers:{'X-Lavita':'1'}});if(!r.ok){let j={};try{j=await r.json()}catch(e){}throw new Error(j.loi||('Lỗi '+r.status))}
  const u=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=u;a.download=ten||'tep';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 function toast(m,er){const d=document.createElement('div');d.textContent=m;if(er)d.className='er';$('#toast').append(d);setTimeout(()=>d.remove(),er?7000:3500)}
@@ -217,6 +218,12 @@ def trang_html():
 
 
 # ------------------------------------------------------------------ may chu
+class May(ThreadingHTTPServer):
+    """Hang cho ket noi rong hon mac dinh (5): luc mo trang co ~10 yeu cau cung luc, Windows tu choi phan vuot hang cho -> 'Failed to fetch'."""
+    request_queue_size = 128
+    daemon_threads = True
+
+
 class H(BaseHTTPRequestHandler):
     mang_noi_bo = False            # True chi khi chay --mang_noi_bo (anh dong y); test dat rieng
     ten_may = {'127.0.0.1', 'localhost'}
@@ -360,7 +367,7 @@ def main(argv=None):
     chuan_bi()
     url = 'http://127.0.0.1:%d/' % cong
     try:
-        may = ThreadingHTTPServer((dia_chi, cong), H)
+        may = May((dia_chi, cong), H)
     except OSError:                                   # dang chay roi -> chi mo trinh duyet
         if '--khong_mo' not in argv:
             webbrowser.open(url)

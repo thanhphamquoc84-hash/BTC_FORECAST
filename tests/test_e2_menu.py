@@ -31,6 +31,37 @@ class Menu(unittest.TestCase):
             self.assertIn('.nav-nhom{', f.read())
 
 
+class MayChu(unittest.TestCase):
+    def test_hang_cho_rong_va_goi_lai_khi_loi_mang(self):
+        """Mo trang gui ~10 yeu cau cung luc: hang cho mac dinh (5) lam Windows tu choi ket noi -> trang hien 'Failed to fetch'."""
+        self.assertGreaterEqual(K.May.request_queue_size, 64)
+        self.assertTrue(issubclass(K.May, K.ThreadingHTTPServer))
+        import socket, threading, urllib.request
+        may = K.May(('127.0.0.1', 0), K.H)
+        try:
+            threading.Thread(target=may.serve_forever, daemon=True).start()
+            cong, loi, ds = may.server_address[1], [], []
+
+            def goi():
+                try:
+                    with urllib.request.urlopen('http://127.0.0.1:%d/' % cong, timeout=30) as r:
+                        ds.append(r.status)
+                except Exception as e:
+                    loi.append(type(e).__name__)
+            ts = [threading.Thread(target=goi) for _ in range(40)]
+            for t in ts:
+                t.start()
+            for t in ts:
+                t.join()
+            self.assertEqual(loi, [])
+            self.assertEqual(len(ds), 40)
+        finally:
+            may.shutdown()
+            may.server_close()
+        self.assertIn('lan>=2', K.JS_CHUNG)                                   # api(): GET goi lai toi da 2 lan khi loi mang
+        self.assertIn('b!==undefined||', K.JS_CHUNG)                          # POST khong goi lai (tranh lam 2 lan)
+
+
 class TrangTinhHuong(unittest.TestCase):
     def test_trang_va_du_lieu(self):
         import trang_tinh_huong as T
