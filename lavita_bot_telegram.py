@@ -225,6 +225,14 @@ def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None):
     return off, tra, bo
 
 
+def nhip(goc):
+    try:
+        with open(os.path.join(goc, 'data', 'bot_telegram.nhip'), 'w') as f:
+            f.write(str(os.getpid()))
+    except OSError:
+        pass
+
+
 def vong_lap(goc=None):
     goc = goc or GOC
     import lavita_van_hanh as VH
@@ -237,6 +245,7 @@ def vong_lap(goc=None):
     print('Bot Telegram dang chay (chi doc). Dong cua so nay de tat.')
     lan_gs = 0
     while True:
+        nhip(goc)                                      # nhip song cho lavita_tu_bat.py (biet bot con chay)
         try:
             r = _goi(tk, 'getUpdates', dict(offset=tt.get('offset'), timeout=50, allowed_updates=['message']), 70)
             off, tra, bo = xu_ly(r.get('result') or [], chat, gui, goc)
