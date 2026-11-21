@@ -72,3 +72,6 @@ Mô hình chung 50 coin cho khung 1 ngày / 1 tuần / 1 tháng; vùng nền HAR
   - Cảnh báo "Rủi ro danh mục vượt ngưỡng" (ngưỡng % đặt ở trang Cảnh báo tự động, mặc định 10%).
   - Trang Công cụ rủi ro: so sánh 2–5 quy tắc tự đặt (tham số riêng).
   - CHƯA LÀM: kiểm chứng riêng cho gãy mốc / nhiều khung đổi xu hướng (dùng kiểm chứng của trang Xu hướng).
+- R2 ĐÃ GỘP main (`57e27e2`). R5 trên nhánh `r5-chinh-xac`, chờ duyệt: `lavita_r5_thu_nghiem.py` + `docs/R5_DU_BAO_CHINH_XAC.md` + `reports\r5\ket_qua.json`.
+  Thử nghiệm 41 coin × 3 năm: hiệu chuẩn chung mọi coin thắng ở cả 5 khung; HAR-RV + chung tốt nhất ở 1 ngày, 1 tuần. CHƯA thay mô hình đang chạy
+  (champion trong thử nghiệm là vùng nền thuần; cần tích hợp + kiểm định lùi bằng bộ máy thật trước).
