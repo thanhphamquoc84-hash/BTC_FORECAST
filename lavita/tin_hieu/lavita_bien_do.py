@@ -66,6 +66,37 @@ def chuan_hoa(h, l, c, H):
     return a, b, ok
 
 
+PV = [i / 100 for i in range(1, 100)]          # luoi phan vi 1% .. 99% cua "len / xuong toi da bao nhieu lan sigma" -> xac suat cham 1 muc gia
+K_CHAM = (0.5, 1.0, 1.5, 2.0, 3.0)             # cac khoang cach (tinh bang lan sigma) dung de kiem xac suat cham
+
+
+def dong_chuan_hoa(c, H):
+    """Thay doi gia DONG sau H nen, tinh bang so lan sigma x can(H) (co dau). Cung do dai voi c; cuoi day = nan."""
+    import numpy as np
+    s = sigma_np(c) * np.sqrt(H)
+    z = np.full(len(c), np.nan)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        z[:-H] = (c[H:] / c[:-H] - 1) / s[:-H]
+    return z
+
+
+def xs_cham(tk, key, k, phia):
+    """Xac suat gia CHAM muc cach gia hien tai k lan (sigma x can(H)) ve phia 'len' / 'xuong' trong khung `key`. Chi thu vien chuan.
+    Noi suy tren luoi phan vi; ngoai luoi -> 0.995 / 0.005 (khong ngoai suy)."""
+    g = ((tk.get('pv') or {}).get(key) or {}).get('a' if phia == 'len' else 'b')
+    if not g or k <= 0:
+        return None if not g else 1.0
+    if k <= g[0]:
+        return 0.995
+    if k >= g[-1]:
+        return 0.005
+    for i in range(1, len(g)):
+        if k <= g[i]:
+            w = (k - g[i - 1]) / (g[i] - g[i - 1]) if g[i] > g[i - 1] else 0.0
+            return 1 - (PV[i - 1] + w * (PV[i] - PV[i - 1]))
+    return 0.005
+
+
 def tim_he_so(a, b, P):
     """Tim muc phan vi q sao cho P(a <= A_q va b <= B_q) = P. -> (A, B, q)."""
     import numpy as np
@@ -86,22 +117,35 @@ def hoc_va_kiem(coin_nen, in_ra=None):
     ra = dict(lap_luc=int(time.time() * 1000), span=SPAN, nam_kiem=NAM_KIEM, so_coin=len(coin_nen), he_so={}, kiem={}, ghi_chu=GHI_CHU)
     for key, ten, H in KHUNG:
         buoc = max(1, H // 4)
-        hoc_a, hoc_b, kiem = [], [], {}
+        hoc_a, hoc_b, hoc_z, kiem, kz = [], [], [], {}, []
         for coin, kl in coin_nen.items():
             h, l, c = (kl[k].astype(float).values for k in ('high', 'low', 'close'))
             a, b, ok = chuan_hoa(h, l, c, H)
+            z = dong_chuan_hoa(c, H)
             nam = kl.index.year.values
             vt = np.flatnonzero(ok)[::buoc]
             m_hoc = nam[vt] < NAM_KIEM
             hoc_a.append(a[vt][m_hoc])
             hoc_b.append(b[vt][m_hoc])
+            hoc_z.append(z[vt][m_hoc])
+            kz.append(z[vt][~m_hoc])
             kiem[coin] = (a[vt][~m_hoc], b[vt][~m_hoc], nam[vt][~m_hoc])
-        A_, B_ = np.concatenate(hoc_a), np.concatenate(hoc_b)
+        A_, B_, Z_ = np.concatenate(hoc_a), np.concatenate(hoc_b), np.concatenate(hoc_z)
+        KZ = np.concatenate(kz)
+        KA = np.concatenate([x[0] for x in kiem.values()])
+        KB = np.concatenate([x[1] for x in kiem.values()])
         ra['he_so'][key], ra['kiem'][key] = {}, {}
+        ra.setdefault('pv', {})[key] = dict(a=[round(float(x), 4) for x in np.quantile(A_, PV)], b=[round(float(x), 4) for x in np.quantile(B_, PV)])
+        ra.setdefault('kiem_cham', {})[key] = [dict(k=k, len_du_bao=float((A_ >= k).mean()), len_that=float((KA >= k).mean()) if len(KA) else None,
+                                                    xuong_du_bao=float((B_ >= k).mean()), xuong_that=float((KB >= k).mean()) if len(KB) else None) for k in K_CHAM]
+        ra.setdefault('kiem_dong', {})[key] = {}
         for P in MUC_XS:
             A, B, q = tim_he_so(A_, B_, P)
             A1, B1 = float(np.quantile(A_, P)), float(np.quantile(B_, P))          # 1 phia: P% so lan gia khong len qua A1 / khong xuong qua B1
-            ra['he_so'][key]['%d' % round(P * 100)] = dict(A=round(A, 4), B=round(B, 4), A1=round(A1, 4), B1=round(B1, 4), n_hoc=int(len(A_)))
+            Zd, Zt = float(np.quantile(Z_, (1 - P) / 2)), float(np.quantile(Z_, (1 + P) / 2))   # vung GIA DONG cuoi khung (thong ke, khong phai mo hinh)
+            ra['he_so'][key]['%d' % round(P * 100)] = dict(A=round(A, 4), B=round(B, 4), A1=round(A1, 4), B1=round(B1, 4), Zd=round(Zd, 4), Zt=round(Zt, 4),
+                                                         n_hoc=int(len(A_)))
+            ra['kiem_dong'][key]['%d' % round(P * 100)] = float(((KZ >= Zd) & (KZ <= Zt)).mean()) if len(KZ) else None
             theo_coin, tat, theo_nam = [], [], {}
             for coin, (a, b, nam) in kiem.items():
                 if len(a) < 200:
@@ -165,6 +209,8 @@ def bien_do(gia, sigma, tk):
         for P, x in (tk.get('he_so', {}).get(key) or {}).items():
             ra[key][P] = dict(duoi=gia * (1 - x['B'] * s), tren=gia * (1 + x['A'] * s), pt_duoi=-x['B'] * s, pt_tren=x['A'] * s,
                               duoi_1=gia * (1 - x['B1'] * s), tren_1=gia * (1 + x['A1'] * s))
+            if 'Zd' in x:                                              # vung gia DONG cuoi khung
+                ra[key][P].update(dong_duoi=gia * (1 + x['Zd'] * s), dong_tren=gia * (1 + x['Zt'] * s), pt_dong_duoi=x['Zd'] * s, pt_dong_tren=x['Zt'] * s)
     return ra
 
 

@@ -36,6 +36,7 @@ TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             '/boicanh – tâm lý, funding, dòng tiền, coin mạnh / yếu so với BTC\n'
             '/daydinh – BTC cách đáy / đỉnh các khung bao xa\n'
             '/biendo btc – giá cao / thấp nhất sẽ nằm trong khoảng nào\n'
+            '/moc btc – mốc hỗ trợ / kháng cự và xác suất chạm\n'
             '/tinhhuong – bảng tra: tình huống nào đã qua kiểm chứng\n'
             '\n'
             'ĐỘ TIN CẬY\n'
@@ -196,6 +197,11 @@ def tra_loi(text, goc=None, bay_gio=None):
     if lenh == 'bantin':                     # D4: ban tin gon (chi doc)
         return __import__('lavita_ban_tin').noi_dung(goc, bay_gio, tuan=len(tu) > 1 and tu[1].lower() in ('tuan', 'tuần'),
                                                      coins=XH._G['watchlist']() if XH._G['watchlist'] else None)
+    if lenh == 'moc':                      # F3: moc ho tro / khang cu + xac suat cham (chi doc reports\\moc_gia\\hien_tai.json)
+        ts = [t.lower() for t in tu[1:]]
+        kh = next((t for t in ts if t in ('1h', '4h', '8h', '1d', '1w')), '1d')
+        c = next((t for t in ts if t != kh), 'btc').upper()
+        return __import__('lavita_moc_gia').van_ban(goc, c if c.endswith('USDT') else c + 'USDT', kh)
     if lenh == 'biendo':                   # F1: bien do dao dong (chi doc reports\\bien_do\\hien_tai.json)
         ts = [t.lower() for t in tu[1:]]
         c = next((t for t in ts if not t.isdigit()), 'btc').upper()
@@ -340,7 +346,7 @@ def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None, ban_ph
 
 
 # ---------- D5: nut bam thay cho go lenh (ban phim tra loi cua Telegram; bam nut = gui dung dong lenh do) ----------
-LENH_CHUNG = ('start', 'trogiup', 'help', 'suckhoe', 'xuhuong', 'canhbao', 'boicanh', 'chienluoc', 'chiso', 'theodoi', 'tinhhuong', 'daydinh', 'biendo', 'giaithich', 'bantin', 'danhmuc', 'bieudo')
+LENH_CHUNG = ('start', 'trogiup', 'help', 'suckhoe', 'xuhuong', 'canhbao', 'boicanh', 'chienluoc', 'chiso', 'theodoi', 'tinhhuong', 'daydinh', 'biendo', 'moc', 'giaithich', 'bantin', 'danhmuc', 'bieudo')
 
 
 def ban_phim(text='', coins=None):
@@ -348,7 +354,7 @@ def ban_phim(text='', coins=None):
     coins = [s[:-4].lower() if s.upper().endswith('USDT') else s.lower() for s in (coins or ['BTCUSDT'])][:4]
     tu = (text or '').strip().split()
     lenh = tu[0][1:].split('@')[0].lower() if tu and tu[0].startswith('/') else ''
-    ma = tu[1].lower() if lenh in ('bieudo', 'chiso', 'biendo') and len(tu) > 1 else lenh
+    ma = tu[1].lower() if lenh in ('bieudo', 'chiso', 'biendo', 'moc') and len(tu) > 1 else lenh
     hang = []
     if ma and ma not in LENH_CHUNG and ma.isalnum() and len(ma) <= 12:
         ma = ma[:-4] if ma.endswith('usdt') else ma

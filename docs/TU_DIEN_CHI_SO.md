@@ -8,14 +8,14 @@ Bằng chứng đo trên quá khứ; quá khứ không bảo đảm tương lai.
 
 Các chỉ số xếp theo CÂU HỎI mà nó trả lời, theo thứ tự nên đọc:
 
-1. **Dự báo của mô hình** – Mô hình nói giá sẽ nằm ở đâu? (6 mục)
+1. **Dự báo của mô hình** – Mô hình nói giá sẽ nằm ở đâu? (8 mục)
 2. **Xu hướng** – Giá đang đi theo hướng nào? (7 mục)
 3. **Động lượng** – Đà tăng / giảm đang mạnh hay yếu? (3 mục)
 4. **Quá mua / quá bán** – Giá đã đi quá xa chưa? (6 mục)
 5. **Khối lượng** – Có tiền thật đứng sau biến động không? (3 mục)
 6. **Phái sinh & tâm lý** – Đám đông đang đặt cược thế nào? (5 mục)
 7. **Thị trường chung** – Bối cảnh chung đang thuận hay nghịch? (4 mục)
-8. **Mốc giá** – Giá đang ở đâu so với đáy / đỉnh gần đây? (1 mục)
+8. **Mốc giá** – Giá đang ở đâu so với đáy / đỉnh gần đây? (2 mục)
 9. **Rủi ro** – Nếu sai thì mất bao nhiêu? (3 mục)
 10. **Đọc độ tin cậy** – Con số này tin được đến đâu? (7 mục)
 
@@ -36,6 +36,8 @@ Các chỉ số xếp theo CÂU HỎI mà nó trả lời, theo thứ tự nên 
 | Dự báo của mô hình | Vùng 90% | CÓ BẰNG CHỨNG |
 | Dự báo của mô hình | Giá giữa (trung vị dự báo) | KHÔNG HƠN MAY RỦI |
 | Dự báo của mô hình | Biên độ dao động | CÓ BẰNG CHỨNG |
+| Dự báo của mô hình | Vùng giá đóng thống kê (50 / 70 / 80 / 90%) | CÓ BẰNG CHỨNG |
+| Dự báo của mô hình | Xác suất chạm một mức giá | CÓ BẰNG CHỨNG |
 | Dự báo của mô hình | Độ trúng | KHÁI NIỆM |
 | Dự báo của mô hình | Kiểm định lùi (XANH / VÀNG / ĐỎ) | KHÁI NIỆM |
 | Xu hướng | Giá so với MA50 | HAY NGƯỢC |
@@ -67,6 +69,7 @@ Các chỉ số xếp theo CÂU HỎI mà nó trả lời, theo thứ tự nên 
 | Thị trường chung | Mạnh / yếu so với BTC | HAY NGƯỢC |
 | Thị trường chung | BTC biến động từ 2% trong 1 giờ | BẰNG CHỨNG YẾU |
 | Mốc giá | BTC chạm đáy / đỉnh các khung | KHÔNG HƠN MAY RỦI |
+| Mốc giá | Mốc hỗ trợ / kháng cự | KHÔNG HƠN MAY RỦI |
 | Rủi ro | Rủi ro 1 ngày (mức 90%) | KHÁI NIỆM |
 | Rủi ro | 5% lần xấu nhất / 1% lần xấu nhất | KHÁI NIỆM |
 | Rủi ro | Phí và trượt giá | KHÁI NIỆM |
@@ -125,6 +128,28 @@ Các chỉ số xếp theo CÂU HỎI mà nó trả lời, theo thứ tự nên 
 - **Lưu ý:** Không cho biết hướng. Mép vùng không phải mốc hỗ trợ / kháng cự. 70% nghĩa là 3/10 lần giá VẪN ra ngoài, thường khi có tin lớn.
 - **Bằng chứng đã đo:** Hệ số học trên dữ liệu trước 2024, kiểm trên 2024–nay (49 coin): mức 70% nằm trọn 69–70% số lần ở mọi khung 1 giờ → 1 tuần; mức 90% nằm trọn 90–91%.
 - **Xem ở:** Bot /biendo btc, /biendo eth 90
+
+### Vùng giá đóng thống kê (50 / 70 / 80 / 90%)
+
+- **Xếp hạng:** CÓ BẰNG CHỨNG
+- **Tên khác:** vùng 50%, vùng 80%, vùng giá đóng
+- **Đo gì:** Giá ĐÓNG ở cuối khung sẽ nằm trong khoảng nào với xác suất 50 / 70 / 80 / 90% - tính bằng thống kê, không dùng mô hình học máy.
+- **Cách tính:** Độ dao động hiện tại của coin nhân với phân vị của "giá đóng thay đổi bao nhiêu lần mức dao động" trong quá khứ.
+- **Cách đọc:** Đặt cạnh vùng 70% của mô hình để so: hai cách độc lập mà cho vùng gần nhau thì đáng tin hơn. Bốn mức cho anh chọn độ chắc: 50% hẹp nhất, 90% rộng nhất.
+- **Lưu ý:** Chỉ nói về giá đóng cuối khung; giữa chừng giá có thể ra ngoài - muốn biết giữa chừng thì xem Biên độ dao động.
+- **Bằng chứng đã đo:** Học trước 2024, kiểm 2024–nay (49 coin): mức 70% trúng 68–69%, mức 90% trúng 90–91%, mức 50% trúng 48–49% ở mọi khung.
+- **Xem ở:** Trang Vùng giá & mốc · bot /moc btc
+
+### Xác suất chạm một mức giá
+
+- **Xếp hạng:** CÓ BẰNG CHỨNG
+- **Tên khác:** touch probability, khả năng chạm
+- **Đo gì:** Trong khung thời gian tới, khả năng giá CHẠM tới một mức cụ thể (ví dụ một mốc kháng cự, một giá đặt lệnh chờ) là bao nhiêu %.
+- **Cách tính:** Đo khoảng cách từ giá hiện tại tới mức đó bằng số lần mức dao động của khung, rồi tra thống kê quá khứ: bao nhiêu % số lần giá đi được xa tới vậy.
+- **Cách đọc:** Dùng để biết một lệnh chờ có thực tế không: mức có xác suất chạm 5% trong 1 ngày gần như sẽ không khớp trong hôm đó.
+- **Lưu ý:** Chạm không có nghĩa là dừng ở đó hay quay đầu. Không cho biết hướng: xác suất chạm phía trên và phía dưới ở cùng khoảng cách gần bằng nhau.
+- **Bằng chứng đã đo:** Kiểm trên 2024–nay: dự báo và thực tế lệch nhau không quá 1–2 điểm % ở các khung 1 giờ → 1 ngày (ví dụ mức cách 1 lần dao động trong 1 ngày: dự báo 29%, thực tế 29–30%); khung 1 tuần phía trên dự báo hơi cao hơn thực tế 2–3 điểm.
+- **Xem ở:** Trang Vùng giá & mốc · bot /moc btc
 
 ### Độ trúng
 
@@ -494,6 +519,17 @@ Các chỉ số xếp theo CÂU HỎI mà nó trả lời, theo thứ tự nên 
 - **Lưu ý:** "Chạm đáy thì mua" không được dữ liệu ủng hộ. Giá thấp nhất tính đến giờ chưa chắc là đáy thật.
 - **Bằng chứng đã đo:** BTC, 7 năm, chưa trừ phí: sau khi thủng đáy 30 ngày (89 lần): 7 ngày sau giá cao hơn 46% (lúc thường 53%), trung bình −2,2% (lúc thường +0,9%); sau khi vượt đỉnh 30 ngày (96 lần): 7 ngày sau giá cao hơn 53% (lúc thường 53%), trung bình +0,7% (lúc thường +0,9%); sau khi vượt đỉnh 1 năm (87 lần): 30 ngày sau giá cao hơn 67% (lúc thường 55%), trung bình +12,2% (lúc thường +4,3%). Chạm đáy không phải tín hiệu bật lại.
 - **Xem ở:** Bot /daydinh · cảnh báo "BTC chạm đáy / đỉnh các khung"
+
+### Mốc hỗ trợ / kháng cự
+
+- **Xếp hạng:** KHÔNG HƠN MAY RỦI
+- **Tên khác:** support, resistance, đáy đỉnh xoay, MA50 MA200
+- **Đo gì:** Các mức giá mà thị trường hay nhìn vào: đáy / đỉnh của 24 giờ, 7 ngày, 30 ngày, 90 ngày; MA50, MA200 nến 1 giờ, MA 50 ngày; vùng đỉnh / đáy xoay của 30 ngày qua.
+- **Cách tính:** Đáy / đỉnh: giá thấp / cao nhất của khung. Đỉnh (đáy) xoay: nến cao (thấp) nhất trong 12 nến mỗi bên, gom các điểm cách nhau dưới 0,4%, từ 2 lần chạm mới tính. Mốc dưới giá gọi là hỗ trợ, trên giá gọi là kháng cự.
+- **Cách đọc:** Dùng làm điểm tham chiếu: mốc cách bao xa, xác suất chạm trong khung là bao nhiêu, có nằm trong biên độ dao động 70% không.
+- **Lưu ý:** Phép đo cho thấy đáy / đỉnh các khung KHÔNG cản giá: giá chạm chúng nhiều đúng bằng một mức giá bất kỳ ở cùng khoảng cách. Chỉ MA 50 ngày có cản nhẹ. Đừng coi mốc là "tường".
+- **Bằng chứng đã đo:** Kiểm 2024–nay, khung 1 ngày, 49 coin - tỷ lệ chạm thật so với một mức giá bất kỳ cùng khoảng cách: đáy / đỉnh 7 ngày 0,99; đáy / đỉnh 30 ngày 0,97 / 1,01; đáy / đỉnh 90 ngày 0,98 / 1,02; MA 50 ngày 0,90–0,95 (có cản nhẹ).
+- **Xem ở:** Trang Vùng giá & mốc · bot /moc btc, /moc eth 4h
 
 ## Rủi ro
 

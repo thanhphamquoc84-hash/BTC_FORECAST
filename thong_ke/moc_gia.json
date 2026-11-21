@@ -1,0 +1,81 @@
+{
+ "lap_luc": 1795267855647,
+ "khung": "1d",
+ "gio": 24,
+ "nam_kiem": 2024,
+ "moc": [
+  {
+   "ten": "Đáy 7 ngày",
+   "phia": "xuong",
+   "n": 111963,
+   "so_coin": 49,
+   "that": 0.23699793681841322,
+   "du_bao": 0.23992201119146023,
+   "ty_le": 0.9878123963761142
+  },
+  {
+   "ten": "Đỉnh 7 ngày",
+   "phia": "len",
+   "n": 93108,
+   "so_coin": 49,
+   "that": 0.24258925119216393,
+   "du_bao": 0.2446563268873483,
+   "ty_le": 0.9915511046802555
+  },
+  {
+   "ten": "Đáy 30 ngày",
+   "phia": "xuong",
+   "n": 50765,
+   "so_coin": 49,
+   "that": 0.1951738402442628,
+   "du_bao": 0.20214447758903706,
+   "ty_le": 0.9655165581176762
+  },
+  {
+   "ten": "Đỉnh 30 ngày",
+   "phia": "len",
+   "n": 37844,
+   "so_coin": 49,
+   "that": 0.2371578057287813,
+   "du_bao": 0.23519495382033478,
+   "ty_le": 1.0083456378487863
+  },
+  {
+   "ten": "Đáy 90 ngày",
+   "phia": "xuong",
+   "n": 20757,
+   "so_coin": 49,
+   "that": 0.18668401021342199,
+   "du_bao": 0.19074986503678176,
+   "ty_le": 0.9786848875485402
+  },
+  {
+   "ten": "Đỉnh 90 ngày",
+   "phia": "len",
+   "n": 19861,
+   "so_coin": 48,
+   "that": 0.2420321232566336,
+   "du_bao": 0.23615600423156932,
+   "ty_le": 1.024882361319521
+  },
+  {
+   "ten": "MA 50 ngày (giá đang ở trên)",
+   "phia": "xuong",
+   "n": 34841,
+   "so_coin": 49,
+   "that": 0.23182457449556557,
+   "du_bao": 0.2434576875801135,
+   "ty_le": 0.9522171051562301
+  },
+  {
+   "ten": "MA 50 ngày (giá đang ở dưới)",
+   "phia": "len",
+   "n": 34383,
+   "so_coin": 49,
+   "that": 0.2191780821917808,
+   "du_bao": 0.24342863277672253,
+   "ty_le": 0.9003792187125957
+  }
+ ],
+ "ghi_chu": "Mốc hỗ trợ / kháng cự là mức giá khách quan trong quá khứ, không bảo đảm giá sẽ dừng ở đó. Xác suất chạm tính từ độ dao động hiện tại và thống kê quá khứ, không dự đoán hướng. Quá khứ không bảo đảm tương lai. Tham khảo, không phải khuyến nghị đầu tư."
+}
