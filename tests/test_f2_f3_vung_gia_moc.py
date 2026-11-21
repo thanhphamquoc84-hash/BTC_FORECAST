@@ -160,6 +160,49 @@ class HienTaiTrangBot(unittest.TestCase):
         self.assertFalse(trong['co'])
         self.assertEqual((T.TRANG['ma'], T.TRANG['khi_mo']), ('vung-gia', 'vgTai()'))
 
+    def test_hien_ca_hai_cach_tinh(self):
+        """Anh Thanh yeu cau (21/11): dung CA HAI - da dieu chinh theo che do bien dong va chua dieu chinh."""
+        tk = BD.doc_thong_ke(GOC)
+        cd = tk['chua_dc']
+        for k in ('he_so', 'pv', 'kiem', 'kiem_dong', 'kiem_cham', 'kiem_che_do'):
+            self.assertEqual(set(cd[k]), {x[0] for x in BD.KHUNG}, k)
+        self.assertTrue(all(v == 0.0 for v in cd['g'].values()))
+        self.assertGreater(cd['kiem_che_do']['1w']['rat_cao']['trung'], tk['kiem_che_do']['1w']['rat_cao']['trung'] + 0.1)   # chua dieu chinh: qua rong luc bien dong manh
+        self.assertLess(cd['kiem_che_do']['1w']['yen']['trung'], tk['kiem_che_do']['1w']['yen']['trung'] - 0.1)              # ... va qua hep luc yen
+        g, bay_gio = self._goc()
+        # lam cho nen cuoi bien dong manh de 2 cach tinh khac nhau ro
+        c = sqlite3.connect(os.path.join(g, 'data', 'btc.sqlite'))
+        r = c.execute('SELECT open_time, close FROM klines ORDER BY open_time DESC LIMIT 60').fetchall()
+        for i, (t, x) in enumerate(r):
+            c.execute('UPDATE klines SET close=?, high=?, low=? WHERE open_time=?', (x * (1 + 0.04 * (-1) ** i), x * 1.05, x * 0.95, t))
+        c.commit()
+        c.close()
+        ra = MG.tinh_hien_tai(g, coins=['BTCUSDT'], bay_gio=bay_gio)['coin']['BTCUSDT']
+        self.assertGreater(ra['sigma'], ra['sigma_thuong'] * 1.3)
+        a, b = ra['bien_do']['1w']['70'], ra['bien_do_chua_dc']['1w']['70']
+        self.assertLess(a['tren'] - a['duoi'], b['tren'] - b['duoi'])       # dang bien dong manh: ban da dieu chinh hep hon
+        self.assertAlmostEqual(ra['bien_do']['1h']['70']['tren'] / ra['bien_do_chua_dc']['1h']['70']['tren'], 1.0, places=3)   # khung 1 gio: muc keo = 0 (he so 2 bo lech nhau rat nho do mau hoc khac vai nen dau)
+        self.assertTrue(any(m['khung']['1w'].get('xs_chua_dc') is not None for m in ra['moc']))
+        vb = MG.van_ban(g, 'BTCUSDT', '1w')
+        self.assertIn('Chưa điều chỉnh theo mức dao động', vb)
+        BD.tinh_hien_tai(g, coins=['BTCUSDT'], bay_gio=bay_gio)
+        vb = BD.van_ban(g, 'BTCUSDT', '70')
+        self.assertIn('chưa điều chỉnh:', vb)
+        self.assertIn('Mức dao động đang CAO', vb)
+        import trang_vung_gia as T
+        import xu_huong as XH
+        cu = dict(XH._G)
+        try:
+            XH._gan_mac_dinh()
+            XH._G['goc'] = g
+            d = T.tt(dict(coin='BTCUSDT'))
+        finally:
+            XH._G.clear()
+            XH._G.update(cu)
+        self.assertTrue(d['che_do'] and d['che_do_chua_dc'] and d['g'])
+        self.assertIn('bien_do_chua_dc', d['du_lieu'])
+        self.assertIn('id="vgCheDo"', T.TRANG['html'])
+
     def test_lich_menu_tu_dien(self):
         import lavita_cap_nhat as CN
         with open(CN.__file__, encoding='utf-8') as f:

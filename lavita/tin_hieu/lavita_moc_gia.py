@@ -61,7 +61,7 @@ def tim_moc(h, l, c):
     return ra
 
 
-def ghep(gia, sigma, moc, tk, P='70'):
+def ghep(gia, sigma, moc, tk, P='70', sigma_goc=None):
     """Gan cho tung moc: vai tro (ho tro / khang cu), cach %, xac suat cham theo khung, co nam trong bien do P% cua khung do khong. Xep tu cao xuong thap."""
     bd = BD.bien_do(gia, sigma, tk)
     gop = []
@@ -80,6 +80,8 @@ def ghep(gia, sigma, moc, tk, P='70'):
             s = (sigma[key] if isinstance(sigma, dict) else sigma) * H ** 0.5
             b = (bd.get(key) or {}).get(P) or {}
             x['khung'][key] = dict(xs=BD.xs_cham(tk, key, abs(d) / s, 'len' if d > 0 else 'xuong') if s > 0 else None,
+                                   xs_chua_dc=BD.xs_cham(tk['chua_dc'], key, abs(d) / (sigma_goc * H ** 0.5), 'len' if d > 0 else 'xuong')
+                                   if sigma_goc and tk.get('chua_dc') else None,
                                    trong=bool(b) and b['duoi'] <= m['gia'] <= b['tren'])
         ra.append(x)
     ra.sort(key=lambda x: -x['gia'])
@@ -117,7 +119,8 @@ def tinh_coin(c, coin, tk, bay_gio):
     if s <= 0:
         return None
     sk = BD.sigma_khung(s, tv, tk)
-    return dict(gia=gia, luc=int(r[-1][0]) + GIO, sigma=s, sigma_thuong=tv, so_nen=len(r), bien_do=BD.bien_do(gia, sk, tk), moc=ghep(gia, sk, tim_moc(h, l, d), tk))
+    return dict(gia=gia, luc=int(r[-1][0]) + GIO, sigma=s, sigma_thuong=tv, so_nen=len(r), bien_do=BD.bien_do(gia, sk, tk),
+                bien_do_chua_dc=BD.bien_do(gia, s, tk['chua_dc']) if tk.get('chua_dc') else None, moc=ghep(gia, sk, tim_moc(h, l, d), tk, sigma_goc=s))
 
 
 def tinh_hien_tai(goc=None, db_path=None, coins=None, bay_gio=None):
@@ -229,13 +232,18 @@ def van_ban(goc=None, coin='BTCUSDT', key='1d'):
     ra = ['MỐC GIÁ %s – khung %s tới' % (ten_c, kh[key]), 'Giá %s lúc %s.' % (BD._gia(x['gia']), time.strftime('%H:%M %d/%m', time.localtime(x['luc'] / 1000)))]
     if b:
         ra.append('Biên độ 70%%: %s – %s. Giá đóng 70%%: %s – %s.' % (BD._gia(b['duoi']), BD._gia(b['tren']), BD._gia(b.get('dong_duoi', b['duoi'])), BD._gia(b.get('dong_tren', b['tren']))))
+        c0 = ((x.get('bien_do_chua_dc') or {}).get(key) or {}).get('70')
+        if c0 and abs(c0['tren'] / b['tren'] - 1) + abs(c0['duoi'] / b['duoi'] - 1) > 0.0005:
+            ra.append('Chưa điều chỉnh theo mức dao động: biên độ %s – %s, giá đóng %s – %s.' % (
+                BD._gia(c0['duoi']), BD._gia(c0['tren']), BD._gia(c0.get('dong_duoi', c0['duoi'])), BD._gia(c0.get('dong_tren', c0['tren']))))
     tren = [m for m in x['moc'] if m['cach'] > 0][-6:]
     duoi = [m for m in x['moc'] if m['cach'] < 0][:6]
     for ten, ds in (('KHÁNG CỰ (phía trên)', tren), ('HỖ TRỢ (phía dưới)', duoi)):
         ra += ['', ten]
         for m in ds:
             k = m['khung'][key]
-            ra.append('• %s – %s (%s%s) · chạm: %s%s' % (BD._gia(m['gia']), m['ten'], '+' if m['cach'] > 0 else '−', _p(abs(m['cach']), 1), _xs(k['xs']),
+            cd = '' if k.get('xs_chua_dc') is None or _xs(k['xs_chua_dc']) == _xs(k['xs']) else ' (chưa điều chỉnh: %s)' % _xs(k['xs_chua_dc'])
+            ra.append('• %s – %s (%s%s) · chạm: %s%s%s' % (BD._gia(m['gia']), m['ten'], '+' if m['cach'] > 0 else '−', _p(abs(m['cach']), 1), _xs(k['xs']), cd,
                                                        '' if k['trong'] else ' · ngoài biên độ 70%'))
         if not ds:
             ra.append('  (không có mốc nào)')

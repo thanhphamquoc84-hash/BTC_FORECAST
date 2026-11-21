@@ -332,7 +332,8 @@ def tinh_hien_tai(goc=None, db_path=None, coins=None, bay_gio=None):
             gia, (s, tv) = float(r[-1][1]), sigma_hien_tai([float(x[1]) for x in r], None)
             if s <= 0:
                 continue
-            ra['coin'][coin] = dict(gia=gia, luc=int(r[-1][0]) + GIO, sigma=s, sigma_thuong=tv, khung=bien_do(gia, sigma_khung(s, tv, tk), tk))
+            ra['coin'][coin] = dict(gia=gia, luc=int(r[-1][0]) + GIO, sigma=s, sigma_thuong=tv, khung=bien_do(gia, sigma_khung(s, tv, tk), tk),
+                                    khung_chua_dc=bien_do(gia, s, tk['chua_dc']) if tk.get('chua_dc') else None)
     finally:
         c.close()
     _ghi(_file_ht(goc), ra)
@@ -379,7 +380,12 @@ def van_ban(goc=None, coin='BTCUSDT', P='70'):
         if b:
             ra.append('• %s tới: %s – %s (%s / %s)%s' % (ten, _gia(b['duoi']), _gia(b['tren']), _p(b['pt_duoi'], 1, True), _p(b['pt_tren'], 1, True),
                                                            '' if k.get('trong') is None else ' · kiểm chứng: nằm trọn %s số lần' % _p(k['trong'], 0)))
+            c0 = ((x.get('khung_chua_dc') or {}).get(key) or {}).get(P)
+            if c0 and abs(c0['tren'] / b['tren'] - 1) + abs(c0['duoi'] / b['duoi'] - 1) > 0.0005:
+                ra.append('   chưa điều chỉnh: %s – %s (%s / %s)' % (_gia(c0['duoi']), _gia(c0['tren']), _p(c0['pt_duoi'], 1, True), _p(c0['pt_tren'], 1, True)))
     ra += ['', 'Cách đọc: %s%% số lần, giá cao nhất và thấp nhất của cả khung đều nằm trong khoảng đó.' % P,
+           'Dòng trên = ĐÃ điều chỉnh theo mức dao động (kéo về mức thường 30 ngày); dòng "chưa điều chỉnh" = dùng nguyên mức dao động hiện tại. '
+           'Sau cú biến động mạnh, bản chưa điều chỉnh rộng hơn và thường rộng quá; lúc yên ắng thì ngược lại.',
            'Mức khác: /biendo %s 50 · 80 · 90' % coin.replace('USDT', '').lower(), GHI_CHU]
     return '\n'.join(ra)
 
@@ -410,7 +416,10 @@ def main(argv=None):
                 df.index = pd.to_datetime(df.pop('open_time'), unit='ms')
                 nen[coin] = df
         c.close()
-        _ghi(_file_tk(a.goc), hoc_va_kiem(nen, print), indent=1)
+        tk = hoc_va_kiem(nen, print)                                   # da dieu chinh theo che do bien dong (moi khung 1 muc keo)
+        cd = hoc_va_kiem(nen, print, g=0.0)                            # chua dieu chinh - giu de hien CA HAI canh nhau
+        tk['chua_dc'] = {k: cd[k] for k in ('g', 'he_so', 'pv', 'kiem', 'kiem_dong', 'kiem_cham', 'kiem_che_do')}
+        _ghi(_file_tk(a.goc), tk, indent=1)
     tinh_hien_tai(a.goc, db)
     print(van_ban(a.goc, a.coin))
     return 0

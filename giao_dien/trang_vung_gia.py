@@ -41,6 +41,7 @@ def tt(q=None):
     x = (ht.get('coin') or {}).get(coin)
     return dict(co=bool(x), coin=coin, ds_coin=ds, tao_luc=ht.get('tao_luc'), du_lieu=x, mo_hinh=_mo_hinh(goc, coin) if x else {},
                 khung=[dict(ma=k, ten=t) for k, t, _ in BD.KHUNG], kiem=tk.get('kiem'), kiem_dong=tk.get('kiem_dong'), kiem_cham=tk.get('kiem_cham'),
+                che_do=tk.get('kiem_che_do'), che_do_chua_dc=(tk.get('chua_dc') or {}).get('kiem_che_do'), g=tk.get('g'),
                 nam_kiem=tk.get('nam_kiem'), moc_tk=MG.doc_thong_ke(goc), ghi_chu=MG.GHI_CHU)
 
 
@@ -54,6 +55,10 @@ HTML = r'''<section class="page" id="p-vung-gia">
    <div class="hint sm"><b>Biên độ dao động</b>: giá cao nhất và thấp nhất của CẢ khung nằm trọn trong khoảng đó. <b>Giá đóng (thống kê)</b>: giá ở CUỐI khung, tính từ độ dao động hiện tại.
     <b>Giá đóng (mô hình)</b>: vùng của mô hình học máy đang chạy (chỉ có mức 70% và 90%). Cột "kiểm chứng" là tỷ lệ trúng thật trên dữ liệu chưa dùng để học – nên sát với mức đã chọn.
     Không vùng nào cho biết hướng.</div></div>
+  <div class="card"><h2>Hai cách tính: đã điều chỉnh và chưa điều chỉnh</h2><div id="vgCheDo" class="sm"><span class="mu">…</span></div>
+   <div class="hint sm">Tỷ lệ vùng giá đóng 70% TRÚNG THẬT (kiểm trên dữ liệu chưa dùng để học), chia theo mức dao động hiện tại so với mức thường 30 ngày. Càng gần 70% ở mọi cột càng tốt.
+    <b>Chưa điều chỉnh</b>: dùng nguyên mức dao động hiện tại – quá hẹp lúc yên ắng, quá rộng sau cú biến động mạnh. <b>Đã điều chỉnh</b>: kéo mức dao động về phía mức thường (mỗi khung một mức kéo học từ dữ liệu; 0 = không kéo).
+    Bảng trên hiện cả hai; rê chuột vào ô xác suất chạm để xem số chưa điều chỉnh.</div></div>
   <div class="card"><h2>Mốc hỗ trợ / kháng cự <span class="mu sm" style="font-weight:normal">– xác suất giá chạm mốc trong từng khung</span></h2>
    <div id="vgMoc" class="sm"><span class="mu">…</span></div>
    <div class="hint sm">Ô tô màu: mốc nằm TRONG biên độ dao động của khung đó (theo mức đang chọn). Xác suất chạm không nói giá sẽ dừng hay quay đầu ở mốc.</div></div>
@@ -76,11 +81,17 @@ async function vgTai(){const sel=$('#vgCoin'),P=$('#vgMuc').value;try{const d=aw
  const kc=(o,k)=>o&&o[k]&&o[k][P]!=null?(typeof o[k][P]==='object'?o[k][P].trong:o[k][P]):null;
  $('#vgVung').innerHTML='<table><thead><tr><th>Khung tới</th><th>Biên độ dao động '+P+'%</th><th>Kiểm chứng</th><th>Giá đóng '+P+'% (thống kê)</th><th>Kiểm chứng</th><th>Giá đóng (mô hình)</th></tr></thead><tbody>'+
   d.khung.map(k=>{const b=(x.bien_do[k.ma]||{})[P];if(!b)return '';const m=d.mo_hinh[k.ma],mh=m?(P==='90'?[m.q05,m.q95,'90%']:[m.q15,m.q85,'70%']):null;
-   return `<tr><td><b>${esc(k.ten)}</b></td><td class="nowrap">${vgG(b.duoi)} – ${vgG(b.tren)} <span class="mu">(${vgP(b.pt_duoi)} / ${vgP(b.pt_tren)})</span></td><td>${vgT(kc(d.kiem,k.ma),1)}</td>`+
-    `<td class="nowrap">${b.dong_duoi==null?'–':vgG(b.dong_duoi)+' – '+vgG(b.dong_tren)+` <span class="mu">(${vgP(b.pt_dong_duoi)} / ${vgP(b.pt_dong_tren)})</span>`}</td><td>${vgT(kc(d.kiem_dong,k.ma),1)}</td>`+
+   const c0=((x.bien_do_chua_dc||{})[k.ma]||{})[P],khac=c0&&Math.abs(c0.tren/b.tren-1)+Math.abs(c0.duoi/b.duoi-1)>0.0005;
+   const dc=(a,z,pa,pz)=>khac&&a!=null?`<div class="mu" title="Chưa điều chỉnh theo mức dao động">chưa điều chỉnh: ${vgG(a)} – ${vgG(z)} (${vgP(pa)} / ${vgP(pz)})</div>`:'';
+   return `<tr><td><b>${esc(k.ten)}</b></td><td class="nowrap">${vgG(b.duoi)} – ${vgG(b.tren)} <span class="mu">(${vgP(b.pt_duoi)} / ${vgP(b.pt_tren)})</span>${c0?dc(c0.duoi,c0.tren,c0.pt_duoi,c0.pt_tren):''}</td><td>${vgT(kc(d.kiem,k.ma),1)}</td>`+
+    `<td class="nowrap">${b.dong_duoi==null?'–':vgG(b.dong_duoi)+' – '+vgG(b.dong_tren)+` <span class="mu">(${vgP(b.pt_dong_duoi)} / ${vgP(b.pt_dong_tren)})</span>`}${c0?dc(c0.dong_duoi,c0.dong_tren,c0.pt_dong_duoi,c0.pt_dong_tren):''}</td><td>${vgT(kc(d.kiem_dong,k.ma),1)}</td>`+
     `<td class="nowrap">${mh?vgG(mh[0])+' – '+vgG(mh[1])+` <span class="mu">(vùng ${mh[2]})</span>`:'<span class="mu">–</span>'}</td></tr>`}).join('')+'</tbody></table>';
+ const cdT={yen:'Yên ắng (dưới 0,7 lần)',thuong:'Bình thường',cao:'Cao (1,3–2 lần)',rat_cao:'Rất cao (trên 2 lần)'};
+ $('#vgCheDo').innerHTML=d.che_do&&d.che_do_chua_dc?'<table><thead><tr><th>Khung</th>'+Object.values(cdT).map(t=>`<th>${t}</th>`).join('')+'</tr></thead><tbody>'+
+  d.khung.map(k=>{const a=d.che_do[k.ma],c=d.che_do_chua_dc[k.ma];if(!a||!c)return '';return `<tr><td><b>${esc(k.ten)}</b><div class="mu">mức kéo ${String(d.g&&d.g[k.ma]!=null?d.g[k.ma]:0).replace('.',',')}</div></td>`+
+   Object.keys(cdT).map(t=>`<td class="nowrap"><b>${vgT(a[t]&&a[t].trung,0)}</b> <span class="mu">đã điều chỉnh</span><div class="mu">${vgT(c[t]&&c[t].trung,0)} chưa điều chỉnh</div></td>`).join('')+'</tr>'}).join('')+'</tbody></table>':'<span class="mu">Chưa có số đo.</span>';
  const dong=m=>`<tr><td class="nowrap" style="font-weight:600;color:${m.cach>0?'var(--er)':'var(--ok)'}">${m.cach>0?'Kháng cự':'Hỗ trợ'}</td><td class="nowrap"><b>${vgG(m.gia)}</b></td><td>${esc(m.ten)}</td><td class="nowrap">${vgP(m.cach)}</td>`+
-  d.khung.map(k=>{const o=m.khung[k.ma];return `<td class="nowrap" style="${o.trong?'background:color-mix(in srgb,var(--ac) 14%,transparent);font-weight:600':'color:var(--mu)'}">${vgXs(o.xs)}</td>`}).join('')+'</tr>';
+  d.khung.map(k=>{const o=m.khung[k.ma];return `<td class="nowrap" title="${o.xs_chua_dc==null?'':'Chưa điều chỉnh: '+vgXs(o.xs_chua_dc)}" style="${o.trong?'background:color-mix(in srgb,var(--ac) 14%,transparent);font-weight:600':'color:var(--mu)'}">${vgXs(o.xs)}</td>`}).join('')+'</tr>';
  const tren=x.moc.filter(m=>m.cach>0),duoi=x.moc.filter(m=>m.cach<0);
  $('#vgMoc').innerHTML='<table><thead><tr><th></th><th>Giá</th><th style="min-width:160px">Mốc</th><th>Cách</th>'+d.khung.map(k=>`<th>${esc(k.ten)}</th>`).join('')+'</tr></thead><tbody>'+tren.map(dong).join('')+
   `<tr><td colspan="${4+d.khung.length}" style="text-align:center;font-weight:700;background:var(--bd)">Giá hiện tại ${vgG(x.gia)}</td></tr>`+duoi.map(dong).join('')+'</tbody></table>'+
