@@ -1,0 +1,321 @@
+# Xu hướng và ADX – ghi lại quá trình làm việc để ra kết luận
+
+Ngày làm: 22/11/2026 (từ khoảng 04 giờ đến 07 giờ sáng). Người yêu cầu: anh Thành. Người làm: Claude.
+Nhánh mã: `h1-so-xu-huong`. Dữ liệu: nến 1 giờ trong `data\btc.sqlite`, 50 coin, BTC có từ 01/09/2019 đến 21/11/2026.
+
+Tài liệu này ghi lại **từng câu hỏi anh đặt ra, em đã đo thế nào, ra số gì, và kết luận gì** – kể cả những chỗ em làm sai hoặc kết quả không như mong đợi.
+Mọi số liệu chỉ để tham khảo, không phải khuyến nghị đầu tư.
+
+---
+
+## Tóm tắt kết luận
+
+1. Phần xu hướng của phần mềm **tính đúng công thức**, nhưng công thức là tự đặt, không lấy từ nguồn chuẩn nào.
+2. Trạng thái TĂNG / GIẢM (của cách đang dùng, của ADX, và của 5 cách thông dụng khác) **chỉ mô tả hiện trạng, không dự báo được giá**.
+3. **Nhận định đã chốt:** ADX báo TĂNG nghĩa là giá đã và đang đi lên mạnh trong 14 nến vừa qua. Đây là mô tả quá khứ gần, không phải dự báo.
+4. Ghép ADX với 21 chỉ số khác nâng tỷ lệ "nến kế tiếp tăng" từ 47–48% lên 52–57%, phần lớn không bù được phí.
+5. **Luật đang theo dõi (chưa phải luật chắc):** ở khung ngày, khi BTC báo TĂNG, coin cũng báo TĂNG và nến ngày vừa đóng giảm mạnh, thì đỉnh nến ngày kế tiếp cao hơn giá đóng từ 1% ở gần 9/10 lần. Riêng năm 2026 luật này chỉ hòa vốn. Đã đưa vào sổ theo dõi để phần mềm tự chấm bằng dữ liệu mới.
+
+---
+
+## Cách đo dùng chung
+
+Các nguyên tắc dưới đây áp dụng cho mọi phép đo trong tài liệu, để kết quả không bị "đẹp giả":
+
+| Nguyên tắc | Làm gì | Để tránh |
+|---|---|---|
+| Chỉ dùng nến đã đóng | Trạng thái ở mỗi nến chỉ tính từ dữ liệu có tới lúc đó | Nhìn trước tương lai |
+| Mẫu không chồng lấn | Đo N nến sau thì cứ N nến mới lấy 1 mẫu | Đếm một đợt giá nhiều lần |
+| Học trước 2024, kiểm từ 2024 | Mốc, ngưỡng, luật chọn trên phần trước 2024; kết quả báo trên phần từ 2024 | Luật chỉ khớp quá khứ |
+| So với "lúc thường" | Luôn đặt cạnh tỷ lệ của mọi coin, mọi nến | Nhầm đặc tính chung của coin thành tín hiệu |
+| Trừ phí 0,2% mỗi vòng | 0,1% lúc mua, 0,1% lúc bán | Lời trên giấy |
+| Đếm theo thời điểm / theo tháng | Nhiều coin báo cùng lúc tính là một phiếu | Coin đi cùng nhau làm số mẫu trông lớn |
+
+---
+
+## Bước 1. Xem lại phần xu hướng
+
+**Anh hỏi:** "Tôi muốn xem lại phần xu hướng."
+
+**Em làm:** đọc `btcf\trend.py`, `btcf\xuhuong.py`, số liệu `reports\xu_huong_hien_tai.json` và kết quả kiểm chứng `reports\xu_huong.json` (đo ngày 20/11 trên 9 coin theo dõi).
+
+**Kết quả:**
+- Xu hướng chấm 6 khung, mỗi khung 3 tiêu chí (cấu trúc đỉnh–đáy, đường trung bình, động lượng), mỗi cái −1/0/+1; tổng ≥ +2 là TĂNG, ≤ −2 là GIẢM.
+- Kiểm chứng có sẵn: không khung nào đạt tiêu chí "có giá trị dự báo cùng chiều". Khung 1 giờ và 4 giờ còn hơi ngược (BTC 1 giờ: sau GIẢM nến kế tăng 52,5%, sau TĂNG 48,7%, lúc thường 50,6%).
+- Em nêu 5 điểm yếu: chưa đo nhiều khung đồng thuận; chưa đo lúc đổi trạng thái; mới kiểm 9/50 coin; khung tuần/tháng chậm; chỉ đo tỷ lệ tăng, chưa đo mức lời/lỗ.
+
+## Bước 2. Xu hướng tính có đúng không
+
+**Anh hỏi:** "Xu hướng này tính đúng không."
+
+**Em làm:** viết một bản tính lại **độc lập**, không dùng mã của phần mềm (gộp nến bằng cách khác), rồi so từng con số.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Gộp nến, giá đóng, đường trung bình, động lượng của BTC | Khớp 6/6 khung |
+| Bản tính nhanh mỗi giờ so với bản trên toàn bộ lịch sử (9 coin × 6 khung) | Khớp 54/54 |
+| Không nhìn trước (cắt dữ liệu ở 200 thời điểm ngẫu nhiên) | Sai 0/200 |
+| Dữ liệu nến 1 giờ của BTC | Thiếu 36 giờ trên 63.297 |
+
+**Kết luận:** tính đúng công thức.
+
+**Phát hiện thêm:** mỗi lần cập nhật theo giờ đang mất 63–85 phút (máy chậm) nên số liệu xu hướng trên trang cũ 1–3 giờ. Chưa sửa.
+
+**Chỗ em làm sai:** bản tính lại đầu tiên ra kết quả "LỆCH" – do em gộp nến sai đơn vị thời gian trong script kiểm tra, không phải do phần mềm. Sửa script thì khớp.
+
+## Bước 3. Điều kiện để ghi GIẢM, và cách tính lấy ở đâu
+
+**Anh hỏi:** "Điều kiện để xu hướng giảm" và "Cách tính này bạn lấy ở đâu."
+
+**Trả lời:**
+- GIẢM khi tổng 3 tiêu chí ≤ −2. Cấu trúc −1: đỉnh và đáy cùng thấp dần, hoặc giá đóng thủng đáy gần nhất. Đường trung bình −1: giá dưới đường trung bình 50 nến và đường này dốc xuống. Động lượng −1: giá giảm so với 25 nến trước, vượt ngưỡng nhiễu 0,25 lần mức dao động.
+- Nguồn gốc: ba ý tưởng là kiến thức phổ biến (lý thuyết Dow, đường trung bình, động lượng), nhưng **cách gộp và các con số (50, 5, 25, 0,25…) là tự đặt**, chưa từng được tối ưu hay so với bộ số khác. Bản 4 khung có trong gói v1.5; bản 6 khung do Claude viết ngày 20/11.
+
+## Bước 4. So 7 cách tính xu hướng
+
+**Anh đồng ý** cho em so cách đang dùng với các cách thông dụng.
+
+**Em làm:** viết `lavita\nghien_cuu\lavita_so_xu_huong.py` (8 test), chạy trên 46 coin (4 coin thiếu dữ liệu), 5 khung. Bảy cách: 3 tiêu chí đang dùng; từng tiêu chí dùng riêng (3 cách); MA20 cắt MA50; ADX + DI; kênh Donchian 20 nến.
+
+**Câu hỏi 1 – dự báo:** sau TĂNG giá có đi tốt hơn sau GIẢM không (cần mức tin cậy t ≥ 2, tính theo tháng)?
+- Không cách nào đạt, ở bất kỳ khung nào. Cao nhất: MA20 cắt MA50 khung 1 giờ, t = 1,6, hơn khoảng 0,12% mỗi lần.
+- Khung 1 tuần: cả 7 cách đi ngược; Donchian t = −2,8.
+
+**Câu hỏi 2 – mô tả:** nếu chỉ giữ coin khi trạng thái TĂNG (khung 1 ngày, coin ở giữa, từ 2024, đã trừ phí):
+
+| Cách tính | Mỗi năm | Lần sụt lớn nhất | Đổi trạng thái / năm | Coin hơn giữ suốt |
+|---|---|---|---|---|
+| Giữ suốt | khoảng −18% | khoảng 86% | – | – |
+| 3 tiêu chí (đang dùng) | khoảng +2% | khoảng 59% | 46 | 85% |
+| ADX + DI | khoảng +1% | khoảng 54% | 18 | 85% |
+| Chỉ động lượng | khoảng +5% | khoảng 61% | 60 | 78% |
+| Chỉ đường trung bình 50 | khoảng +2% | khoảng 67% | 34 | 76% |
+| MA20 cắt MA50 | khoảng −4% | khoảng 68% | 8 | 78% |
+| Kênh Donchian | khoảng −7% | khoảng 69% | 8 | 71% |
+
+**Kết luận:** cách đang dùng không kém các cách thông dụng → không có lý do thay. Giá trị của xu hướng là né đợt giảm, không phải kiếm thêm lời. Khung 1 giờ quá nhiễu (đổi trạng thái hơn 1.000 lần/năm). ADX ít nhiễu nhất.
+
+**Giới hạn:** chỉ một giai đoạn, phần lớn coin trong đó giảm giá; số là coin ở giữa; chưa tách riêng BTC.
+
+## Bước 5. Tìm hiểu ADX và làm trang riêng
+
+**Anh hỏi:** "Nói thêm về ADX", rồi "Tôi muốn có 1 trang riêng về ADX."
+
+**ADX là gì:** chỉ số của J. Welles Wilder (1978). ADX (0–100) đo xu hướng mạnh hay yếu, không đo hướng; +DI là sức đẩy lên, −DI là sức đẩy xuống. Kết luận dùng trong phần mềm: ADX trên 25 và +DI lớn hơn → TĂNG; ADX trên 25 và −DI lớn hơn → GIẢM; còn lại KHÔNG RÕ. Chu kỳ 14 và ngưỡng 25 là số mặc định, chưa thử số khác.
+
+**Em làm:**
+- `lavita\tin_hieu\lavita_adx.py`: tính ADX cho 50 coin × 5 khung trong mỗi lần cập nhật theo giờ (khoảng 6 giây), chỉ dùng thư viện chuẩn để trang gọi được.
+- `giao_dien\trang_adx.py`: trang ADX trong nhóm Tín hiệu – bảng 5 khung đặt cạnh cách 3 tiêu chí, đồ thị 60 nến, cách đọc, bảng đã kiểm chứng, bảng 50 coin.
+- 14 test, trong đó có test so bản tính thuần Python với bản dùng pandas (khớp), và test trang không kéo theo pandas.
+
+**Đã kiểm bằng mắt:** mở trang với dữ liệu thật ở máy tính và cỡ điện thoại; hai bảng rộng bị tràn trên điện thoại, đã cho cuộn ngang.
+
+## Bước 6. Khi ADX báo TĂNG thì thực tế giá tăng hay giảm
+
+**Anh hỏi:** "Xu hướng khi ADX nhận định tăng thì thực tế tăng hay giảm."
+
+**Em đo** (46 coin, toàn bộ lịch sử, mẫu không chồng lấn):
+
+| Khung (quãng đo sau đó) | Sau ADX báo TĂNG: tỷ lệ giá tăng | Sau ADX báo GIẢM | Lúc thường |
+|---|---|---|---|
+| 1 giờ (24 giờ sau) | 46,4% | 51,6% | 48,8% |
+| 4 giờ (1 ngày sau) | 47,3% | 52,2% | 49,0% |
+| 8 giờ (3 ngày sau) | 48,7% | 49,4% | 48,3% |
+| 1 ngày (7 ngày sau) | 47,2% | 47,3% | 47,3% |
+| 1 tuần (4 tuần sau) | 46,0% | 45,1% | 44,9% |
+
+- Số lần thắng không nhiều hơn, nhưng lần thắng to hơn: khung 1 ngày trung bình +2,20% sau TĂNG so với +0,27% sau GIẢM, trong khi lần ở giữa là −0,83%. Từ 2024 phần chênh này nhỏ hẳn.
+- Riêng BTC: toàn lịch sử khung 8 giờ và 1 ngày có vẻ đúng chiều (56–57% so với 53%), nhưng từ 2024 chỉ còn 50–51%.
+
+## Bước 7. Ghép ADX với dự báo của mô hình (BTC)
+
+**Anh hỏi:** ADX báo TĂNG cùng với dự báo tăng đối với BTC thì sao.
+
+**Em đo** trên BTC, 12 tháng (20/11/2025–20/11/2026), dùng bộ dự báo kiểm định lùi của mô hình:
+
+| Khung | Số lần cả hai cùng báo TĂNG | Giá thực tế tăng | Lúc thường |
+|---|---|---|---|
+| 1 giờ | 205 | 49% | 49% |
+| 4 giờ | 249 | 49% | 50% |
+| 8 giờ | 205 | 51% | 50% |
+| 1 ngày | 89 | 48% | 48% |
+| 1 tuần | 11 | 27% | 42% |
+
+- Mô hình thiên về "tăng" ở khung dài: dự báo tăng 93% số lần ở khung ngày, 100% ở khung tuần, trong khi BTC năm đó giảm từ khoảng 91.500 xuống 60.000.
+- Khi cả hai cùng báo GIẢM ở khung 4 giờ và 8 giờ, giá giảm tiếp khoảng 58% số lần – quan sát mỏng (một năm, chỉ BTC).
+
+**Chỗ em làm sai:** lần chạy đầu mọi dòng đều ra "ADX không rõ" vì script ghép sai đơn vị thời gian. Sửa rồi chạy lại.
+
+### Nhận định anh chốt
+
+> ADX báo TĂNG nghĩa là giá ĐÃ VÀ ĐANG đi lên mạnh trong 14 nến vừa qua (báo GIẢM: đã và đang đi xuống mạnh). Đây là mô tả quá khứ gần, KHÔNG phải dự báo giá sắp tới.
+
+Đã ghi vào trang ADX (ô đầu trang), Từ điển chỉ số và phần chữ của ADX. Vế "báo GIẢM" do em thêm cho đối xứng.
+
+## Bước 8. Nến kế tiếp sau 14 nến tăng hay giảm
+
+**Anh hỏi:** "Tôi muốn xem cây nến tiếp theo sau 14 cây nến vừa qua sẽ tăng hay giảm."
+
+| Khung | Sau ADX báo TĂNG: nến kế tiếp tăng | Sau ADX báo GIẢM | Lúc thường |
+|---|---|---|---|
+| 1 giờ | 47,5% | 50,4% | 48,6% |
+| 4 giờ | 48,4% | 50,5% | 49,2% |
+| 8 giờ | 48,6% | 50,6% | 49,3% |
+| 1 ngày | 48,7% | 49,8% | 49,1% |
+| 1 tuần | 46,6% | 47,5% | 46,3% |
+
+**Kết luận:** gần như 50/50, còn hơi ngược (sau TĂNG dễ giảm hơn). Khớp với nhận định đã chốt.
+
+## Bước 9. Những lần nến kế tiếp tăng có điểm chung gì
+
+**Anh hỏi:** kiểm tra các trường hợp ADX báo tăng mà nến sau đó tăng thì có điểm chung gì.
+
+**Em làm:** lấy mọi lần ADX báo TĂNG (khoảng 448.000 lần ở khung 1 giờ), với mỗi đặc điểm chia 5 nhóm từ thấp đến cao theo mốc trước 2024, so tỷ lệ nến kế tiếp tăng giữa nhóm thấp nhất và cao nhất ở cả hai giai đoạn.
+
+**Giữ được ở cả hai giai đoạn (khung 1 giờ, 4 giờ, 8 giờ):**
+
+| Đặc điểm | Khung | Tỷ lệ nến kế tiếp tăng (trước 2024 / từ 2024) |
+|---|---|---|
+| Nến vừa đóng giảm mạnh | 4 giờ | 55,0% / 51,7% |
+| Nến vừa đóng tăng mạnh | 4 giờ | 45,1% / 45,9% |
+| Giá sát đỉnh 20 nến | 1 giờ | 42,1% / 45,3% |
+| Giá đã lùi xa đỉnh 20 nến | 1 giờ | 51,6% / 49,8% |
+| RSI thấp nhất trong nhóm | 1 giờ | 51,1% / 50,1% |
+| RSI cao nhất trong nhóm | 1 giờ | 44,2% / 46,6% |
+
+**Không phân biệt được:** mức ADX, ADX đang mạnh lên hay yếu đi, đã báo TĂNG bao lâu, khối lượng.
+
+**Quan sát mới, chưa kiểm kỹ:** khung ngày phụ thuộc BTC (BTC báo GIẢM: 39,5%; BTC báo TĂNG: 49,1%, từ 2024); nến 23 giờ–07 giờ (giờ Việt Nam) hay tăng hơn nến 15–23 giờ ở khung 4 giờ và 8 giờ.
+
+**Điểm chung:** trong đợt tăng, sau một nhịp lùi thì nến kế tiếp dễ bật lại.
+
+## Bước 10. Kết hợp thêm các chỉ số khác
+
+**Anh yêu cầu:** kết hợp thêm với các chỉ số khác.
+
+**Em làm:** thêm 9 chỉ số (MACD mức và chiều đổi, Bollinger, Stochastic, MA20 so với MA50, lợi nhuận 5 nến, khoảng cách tới đáy, nến BTC vừa đóng, RSI của BTC) → tổng 22 đặc điểm. Hai cách ghép, đều học trước 2024, kiểm từ 2024.
+
+**Cách 1 – mô hình ghép tất cả** (10% số lần chấm cao nhất, phần kiểm):
+
+| Khung | Nến kế tiếp tăng | Mức chung | Lời trung bình mỗi nến, sau phí |
+|---|---|---|---|
+| 1 giờ | 52,4% | 47,6% | −0,14% |
+| 4 giờ | 52,9% | 48,2% | −0,05% |
+| 8 giờ | 55,7% | 48,2% | +0,15% |
+| 1 ngày | 50,8% | 46,9% | +0,37% |
+
+Khả năng phân biệt chỉ 0,52–0,53 (0,50 là đoán mò).
+
+**Cách 2 – luật 2–3 điều kiện** (2.500–8.000 luật mỗi khung, lấy 50 luật tốt nhất phần học):
+
+| Khung | Lúc học | Khi kiểm | Luật còn lời sau phí |
+|---|---|---|---|
+| 1 giờ | 57,6% | 53,2% | 0/50 |
+| 4 giờ | 62,2% | 55,0% | 17/50 |
+| 8 giờ | 62,4% | 57,3% | 44/50 |
+| 1 ngày | 65,1% | 51,2% | 32/50 |
+
+**Luật đẹp nhất và vì sao chưa tin:** khung 8 giờ, "nến vừa đóng giảm mạnh + dao động cao + RSI của BTC cao" cho 68,7% khi kiểm. Nhưng 351 lần đó chỉ rơi vào **60 thời điểm** (nhiều coin báo cùng lúc); tính mỗi thời điểm một phiếu còn 56,7%; phần lớn lời đến từ năm 2024.
+
+**Điểm chung của các luật tốt:** coin đang trong đợt tăng, vừa lùi một nhịp, trong khi BTC vẫn khỏe.
+
+## Bước 11. Kiểm luật "coin đang tăng, vừa lùi, BTC khỏe" ở khung ngày
+
+**Anh hỏi:** "Tôi chốt luật này ổn không… Đặc biệt khung ngày."
+
+**Em làm:** kiểm bằng **định nghĩa cố định, không dò tìm**: coin báo TĂNG + nến ngày vừa đóng là nến giảm + BTC báo TĂNG. 45 coin (không tính BTC), mỗi thời điểm một phiếu.
+
+| Trường hợp (nến ngày kế tiếp) | Trước 2024 | Từ 2024 |
+|---|---|---|
+| Mọi lúc | 56% tăng, +0,23% | 51% tăng, 0,00% |
+| Coin TĂNG, vừa lùi, **BTC không tăng** | 51%, −0,05% | 45%, −0,24% |
+| Coin TĂNG, BTC TĂNG, chưa lùi | 52%, +0,61% | 52%, +0,38% |
+| **Luật: TĂNG + vừa lùi + BTC TĂNG** | 56%, +0,45% | 55%, +0,33% |
+| Luật chặt: lùi mạnh + BTC TĂNG | 59%, +0,71% | 54%, +0,69% |
+
+**Rút ra:**
+- Phần quan trọng nhất là "BTC khỏe": cùng tình huống mà BTC không tăng thì còn tệ hơn lúc thường.
+- "Vừa lùi" chỉ góp thêm một ít (52% lên 55%).
+- Chỉ đúng cho 1 nến kế tiếp; giữ 7 ngày thì từ 2024 chỉ còn 47% (2025: 39%, 2026: 42%).
+- Đang mỏng dần: +0,45% (2024), +0,18% (2025), +0,28% (2026) mỗi nến, trước phí.
+
+**Trả lời anh:** chốt được ở mức "có căn cứ, đang theo dõi", chưa nên chốt như luật chắc.
+
+## Bước 12. Đổi câu chốt thành "đỉnh nến cao hơn giá hiện tại 1%"
+
+**Anh hỏi:** nếu thay "nến tăng" bằng "đỉnh nến luôn cao hơn giá hiện tại 1%".
+
+| Trường hợp (khung ngày) | Đỉnh nến kế tiếp ≥ +1%: trước 2024 | Từ 2024 |
+|---|---|---|
+| Mọi lúc | 78% | 76% |
+| Coin TĂNG, vừa lùi, BTC không tăng | 83% | 78% |
+| Luật: TĂNG + vừa lùi + BTC TĂNG | 84% | 81% |
+| Luật chặt: lùi mạnh + BTC TĂNG | 90% | 87% |
+
+Đặt sẵn bán +1%, không chạm thì tính giá đóng, trừ phí 0,2%:
+
+| Trường hợp | Trung bình mỗi lần, trước 2024 | Từ 2024 |
+|---|---|---|
+| Mọi lúc | −0,17% | −0,19% |
+| Luật | −0,06% | −0,09% |
+| Luật chặt | +0,28% | +0,31% |
+
+**Kết luận:**
+- Không dùng được chữ "luôn": 81–84%, và lúc thường đã 76–78%.
+- Tỷ lệ cao mà vẫn không lời vì khoảng 18% số lần không chạm, những lần đó giá đóng ở −3,7% đến −4,3%.
+- Chỉ bản **luật chặt** dương sau phí ở cả hai giai đoạn. Nó có 273 ngày trong cả lịch sử, 115 ngày từ 2024.
+
+## Bước 13. Ghi luật chặt vào sổ theo dõi và trang ADX
+
+**Anh yêu cầu:** "Ghi vào sổ và vào trang ADX."
+
+**Em làm:**
+- `lavita\canh_bao\lavita_theo_doi.py`: thêm `ghi_adx_lui` (mỗi ngày kiểm một lần khi nến ngày đóng, 07:00 giờ Việt Nam), `cham_adx_lui` (chấm sau đúng một nến ngày), `tom_tat_adx`. Bot `/theodoi` có thêm dòng về luật.
+- Trang ADX: ô "Luật đang theo dõi" – câu chốt, bảng quá khứ, cột "Từ khi theo dõi", coin đang chờ chấm.
+- 10 test mới. Không thêm cảnh báo Telegram vì anh chưa yêu cầu. Phần mềm không đặt lệnh.
+
+**Đối chiếu trước khi tin:** em chạy lại luật **bằng chính mã của sổ** trên dữ liệu 01/01–20/11/2026:
+
+| | Quá khứ từ 2024 | Riêng năm 2026 |
+|---|---|---|
+| Đỉnh nến ngày kế tiếp chạm +1% | 87% | 80% |
+| Đặt sẵn bán +1%, trung bình mỗi lần sau phí | +0,31% | 0,00% (hòa vốn) |
+| Số lần | 115 ngày | 365 lần trong 54 ngày |
+
+Phần lời "từ 2024" chủ yếu đến từ năm 2024. Trong năm 2026, giữ tới giá đóng nến ngày kế tiếp (trung bình +0,71% trước phí) còn tốt hơn đặt sẵn bán +1%. Điều này đã ghi rõ trên trang.
+
+**Lỗi phát hiện khi viết test:** giá đứng im hoàn toàn từng bị tính nhầm là "có xu hướng" (hai đường DI gần bằng 0). Đã chặn trong `lavita_adx.py`.
+
+**Câu chốt đang hiện trên trang:**
+
+> ĐANG THEO DÕI (chốt 22/11/2026): khi BTC đang báo TĂNG ở khung ngày (ADX trên 25, +DI lớn hơn −DI), coin cũng đang báo TĂNG mà nến ngày vừa đóng GIẢM MẠNH (giảm nhiều hơn mức dao động thường của coin đó), thì đỉnh nến ngày kế tiếp cao hơn giá đóng từ 1% ở gần 9 trong 10 lần (lúc thường khoảng 7,5 trong 10). Những lần không chạm, giá đóng thấp hơn khoảng 3–4%. Không có BTC tăng thì luật này không đúng. Lợi thế nhỏ, chỉ cho 1 nến ngày.
+
+---
+
+## Những điều chưa làm, chưa chắc
+
+- **Chưa kiểm** các đặc điểm ở Bước 9–10 có riêng cho lúc ADX báo TĂNG không, hay là hiện tượng "lùi rồi bật" chung của giá.
+- **Chưa kiểm kỹ** hai quan sát: khung ngày phụ thuộc BTC; giờ trong ngày ở khung 4 giờ và 8 giờ.
+- **Chưa thử** ngưỡng ADX khác 25 và chu kỳ khác 14.
+- **Luật ở Bước 13** được chọn sau khi đã nhìn nhiều kết quả, nên số quá khứ có phần lạc quan. Chỉ số liệu "từ khi theo dõi" trong sổ mới là kiểm chứng thật; cần đủ 100 lần mới kết luận.
+- **Phí thật** có thể cao hơn 0,2% khi giá chạy nhanh; chưa tính trượt giá.
+- **Số liệu xu hướng trên trang đang trễ 1–3 giờ** do lần cập nhật chạy lâu; chưa sửa.
+- Bộ test toàn bộ chạy lúc 06 giờ 22/11: 422 test đạt (4 bỏ qua, 1 lỗi đã biết trước).
+- Một test có sẵn (`test_p6_khoa`) hỏng nếu chạy đúng Chủ nhật 05–06 giờ; không liên quan phần này, chưa sửa.
+
+## Mã và dữ liệu nằm ở đâu
+
+| Thứ | Nơi |
+|---|---|
+| So 7 cách tính xu hướng | `lavita\nghien_cuu\lavita_so_xu_huong.py`, kết quả `thong_ke\so_xu_huong.json` |
+| Tính ADX mỗi giờ | `lavita\tin_hieu\lavita_adx.py`, kết quả `reports\adx\hien_tai.json` |
+| Trang ADX | `giao_dien\trang_adx.py` |
+| Luật trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "luat ADX"), sổ `data\tin_hieu_theo_doi.json` |
+| Test | `tests\test_h1_so_xu_huong.py`, `test_h2_adx.py`, `test_h3_so_adx.py` |
+| Script đo của Bước 2, 6–12 (chạy một lần, không có test) | `docs\h_adx_script\` |
+
+Cách chạy lại một script đo, ví dụ Bước 12:
+
+```
+.venv\Scripts\python.exe docs\h_adx_script\luat_cham.py <thư mục mã> data\btc.sqlite 1d
+```
