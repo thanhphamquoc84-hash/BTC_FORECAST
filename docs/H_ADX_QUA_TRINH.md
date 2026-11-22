@@ -445,6 +445,123 @@ Khung 8 giờ: cả 4 đợt năm 2022 và 4 đợt năm 2026 đều giảm ti�
 
 **Em làm:** `lavita_ban_tin.py` thêm `rsi_ngay_btc` và `muc_rsi`: RSI nến ngày của BTC, hôm trước, đang ở ngày thứ mấy liên tiếp dưới 30 hoặc trên 70, số ngày RSI dưới 20 trong lịch sử, và tiền lệ tính ngay từ lịch sử trong máy (không ghi cứng). Chạy với dữ liệu thật cho đúng 4 tiền lệ như Bước 20.
 
+## Bước 22. Diễn biến theo ngày khi RSI nến ngày của BTC xuống dưới 20
+
+**Anh yêu cầu:** "Viết tiếp về diễn biến theo ngày của BTC, các coin top và RSI khi RSI dưới 20."
+
+**Em làm:** với mỗi đợt, lấy **ngày 0** là ngày đầu tiên RSI nến ngày của BTC đóng dưới 20, rồi theo dõi từng ngày từ ngày −5 đến ngày +30: giá và RSI của BTC, 5 coin lớn (ETH, BNB, SOL, XRP, DOGE), trung bình 10 coin đầu danh sách (ETH, BNB, XRP, SOL, TRX, ZEC, DOGE, LINK, ADA, XLM), và số coin đang quá bán. Mọi phần trăm tính so với giá đóng ngày 0.
+
+### Hai kiểu diễn biến
+
+Bốn đợt đã kết thúc chia thành hai kiểu rất khác nhau:
+
+| | Kiểu A: sập một ngày rồi bật ngay | Kiểu B: trượt dần |
+|---|---|---|
+| Các đợt | 13/03/2020, 06/02/2026 | 19/08/2023, 04/06/2026 |
+| Ngày 0 BTC giảm | −39,5% và −14,0% trong một ngày | −2,1% và −3,9% (hôm trước đã giảm 6–7%) |
+| Ngày +1 | +16,2% và +12,2% | +0,2% và −0,4% |
+| Đáy của BTC | chính là ngày 0 | ngày +24 và ngày +27 |
+| RSI BTC trở lại trên 30 | sau 7 ngày và 1 ngày | sau 11 ngày và 8 ngày |
+| Sau 30 ngày | +43,3% và +6,9% | +1,8% và −2,4% |
+
+Dấu hiệu phân biệt sớm nhất là **ngày +1**: kiểu A bật mạnh ngay hôm sau, kiểu B gần như không nhúc nhích.
+
+### Đợt 13/03/2020 (kiểu A) – BTC 4.800, RSI 15,3
+
+| Ngày | BTC | RSI BTC | ETH | BNB | XRP | DOGE | 10 coin đầu | Coin RSI dưới 30 |
+|---|---|---|---|---|---|---|---|---|
+| −1 | +65,3% | 33 | +80,5% | +79,0% | +53,6% | +35,8% | +67,2% | 1/17 |
+| 0 | 0 | 15,3 | 0 | 0 | 0 | 0 | 0 | 16/17 |
+| +1 | +16,2% | 26 | +24,3% | +18,0% | +17,1% | +9,2% | +18,6% | 7/17 |
+| +3 | +11,7% | 27 | +14,8% | +12,2% | +13,0% | +5,9% | +12,1% | 6/17 |
+| +7 | +28,4% | 39 | +26,4% | +32,4% | +21,5% | +10,7% | +25,3% | 0/17 |
+| +14 | +40,4% | 48 | +28,4% | +42,6% | +29,8% | +15,8% | +30,0% | 0/17 |
+| +30 | +43,3% | 50 | +46,8% | +49,2% | +39,1% | +22,8% | +46,0% | 0/17 |
+
+Một ngày mất gần 40%, gần như mọi coin cùng quá bán. Sáu ngày đầu giá giằng co trong khoảng +5% đến +16% và RSI vẫn dưới 30; từ ngày +7 mới bứt lên. Các coin đi sát BTC.
+
+### Đợt 19/08/2023 (kiểu B) – BTC 26.054, RSI 18,6
+
+| Ngày | BTC | RSI BTC | ETH | BNB | SOL | XRP | DOGE | 10 coin đầu | Coin RSI dưới 30 |
+|---|---|---|---|---|---|---|---|---|---|
+| −1 | +2,2% | 21 | +1,2% | +0,9% | +1,5% | 0,0% | −3,5% | −0,7% | 23/33 |
+| 0 | 0 | 18,6 | 0 | 0 | 0 | 0 | 0 | 0 | 20/33 |
+| +1 | +0,2% | 19 | +0,5% | +0,3% | +2,6% | +2,7% | +0,8% | +1,9% | 15/33 |
+| +3 | +0,3% | 21 | +0,4% | −2,6% | −0,7% | +3,6% | −1,2% | +1,1% | 13/33 |
+| +7 | 0,0% | 25 | −0,5% | +1,1% | −4,3% | +3,9% | −0,2% | +1,1% | 9/33 |
+| +11 | +6,4% | 53 | +4,1% | +5,0% | +2,1% | +6,6% | +5,0% | +4,7% | 0/33 |
+| +14 | −1,0% | 36 | −2,0% | −1,1% | −9,4% | −1,6% | +1,0% | −1,9% | 6/33 |
+| +30 | +1,8% | 51 | −2,4% | +0,2% | −11,9% | −2,7% | −2,8% | −0,8% | 4/33 |
+
+Giá đi ngang suốt 10 ngày trong biên độ dưới 2%, RSI bò từ 19 lên 27. Ngày +11 bật +6% trong một ngày rồi trả lại hết sau hai ngày. Đáy thật đến ở ngày +24 (−3,4%). Sau một tháng gần như về chỗ cũ.
+
+### Đợt 06/02/2026 (kiểu A) – BTC 62.910, RSI 15,8
+
+| Ngày | BTC | RSI BTC | ETH | BNB | SOL | XRP | DOGE | 10 coin đầu | Coin RSI dưới 30 |
+|---|---|---|---|---|---|---|---|---|---|
+| −1 | +16,3% | 23 | +17,6% | +14,6% | +17,6% | +24,5% | +17,3% | +17,0% | 21/46 |
+| 0 | 0 | 15,8 | 0 | 0 | 0 | 0 | 0 | 0 | 36/46 |
+| +1 | +12,2% | 33 | +12,9% | +8,0% | +11,6% | +21,0% | +11,3% | +12,0% | 6/46 |
+| +3 | +11,8% | 34 | +14,4% | +5,2% | +11,0% | +17,8% | +9,2% | +10,9% | 13/46 |
+| +7 | +5,3% | 29 | +6,6% | +1,0% | +0,1% | +12,3% | +5,1% | +6,3% | 14/46 |
+| +9 | +11,0% | 38 | +14,2% | +4,0% | +12,4% | +24,3% | +25,5% | +19,7% | 0/46 |
+| +14 | +6,5% | 34 | +6,7% | −0,1% | +5,3% | +15,8% | +11,2% | +10,0% | 3/46 |
+| +30 | +6,9% | 45 | +7,8% | +2,0% | +6,2% | +11,7% | +1,6% | +4,8% | 0/46 |
+
+Trước ngày 0 thị trường đã quá bán sẵn 5 ngày (RSI 23–29). Ngày 0 rơi thêm 14%, hôm sau lấy lại 12%. Sau cú bật, giá trả lại một nửa trong tuần đầu rồi đi ngang; cả tháng không vượt nổi mức của ngày −1.
+
+### Đợt 04/06/2026 (kiểu B) – BTC 64.143, RSI 18,7
+
+| Ngày | BTC | RSI BTC | ETH | BNB | SOL | XRP | DOGE | 10 coin đầu | Coin RSI dưới 30 |
+|---|---|---|---|---|---|---|---|---|---|
+| −1 | +4,1% | 22 | +2,6% | +4,8% | +3,7% | +0,9% | +1,5% | +2,5% | 18/48 |
+| 0 | 0 | 18,7 | 0 | 0 | 0 | 0 | 0 | 0 | 16/48 |
+| +1 | −0,4% | 18 | −2,3% | −2,6% | −3,8% | −2,7% | −3,1% | −5,8% | 21/48 |
+| +3 | −5,1% | 15,5 | −13,4% | −7,4% | −13,1% | −9,0% | −10,4% | −12,9% | 24/48 |
+| +7 | −4,1% | 24 | −10,6% | −5,5% | −11,8% | −8,7% | −9,2% | −12,5% | 20/48 |
+| +12 | +3,4% | 44 | −0,9% | −0,4% | +3,3% | +3,1% | −3,6% | −2,8% | 0/48 |
+| +14 | +0,6% | 39 | −3,4% | −3,1% | +0,6% | −1,2% | −6,0% | −5,1% | 0/48 |
+| +30 | −2,4% | 48 | −3,0% | −7,5% | +15,0% | −5,5% | −15,2% | −6,2% | 0/48 |
+
+RSI ở dưới 20 liền 4 ngày và xuống tới 15,5 ở ngày +3. Trong lúc BTC chỉ mất thêm 5%, các coin lớn mất 9–13%. Đỉnh hồi ở ngày +12 (+3,4%), rồi lại xuống đáy mới ở ngày +27 (−8,6%).
+
+### Đợt 15/11/2026 (đang diễn ra) – BTC 64.150, RSI 19,7
+
+| Ngày | BTC | RSI BTC | ETH | BNB | SOL | XRP | DOGE | 10 coin đầu | Coin RSI dưới 30 |
+|---|---|---|---|---|---|---|---|---|---|
+| −1 | +6,5% | 25 | +9,1% | +8,3% | +11,3% | +10,6% | +12,5% | +9,5% | 13/48 |
+| 0 | 0 | 19,7 | 0 | 0 | 0 | 0 | 0 | 0 | 30/48 |
+| +1 | +1,9% | 24 | +3,7% | +2,6% | +3,5% | +6,5% | +4,4% | +4,1% | 17/48 |
+| +3 | +1,2% | 24 | +3,1% | +2,7% | +7,0% | +7,6% | +4,8% | +5,2% | 10/48 |
+| +5 | −3,4% | 20 | −0,7% | −0,3% | +4,1% | +5,0% | +1,5% | +1,6% | 20/48 |
+| +6 | −8,1% | 17,4 | −8,3% | −7,1% | −2,0% | −0,4% | −5,2% | −4,9% | 31/48 |
+
+Ngày +1 chỉ bật +1,9%, tức giống kiểu B. Đến ngày +6 BTC đã thấp hơn ngày 0 là 8,1%, xấu hơn cả 4 đợt trước ở cùng thời điểm (ngày +6 của các đợt trước: +12,4%, +0,5%, +6,6%, −3,8%). Điểm khác lần này: các coin lớn đang giữ giá tốt hơn BTC (10 coin đầu −4,9%, XRP −0,4%, SOL −2,0%), ngược với đợt 06/2026.
+
+### Trung bình 4 đợt đã kết thúc
+
+| Ngày | BTC trung bình | BTC thấp nhất đến cao nhất | RSI BTC | 10 coin đầu | Tỷ lệ coin RSI dưới 30 |
+|---|---|---|---|---|---|
+| −1 | +22,0% | +2,2% đến +65,3% | 25 | +21,5% | 40% |
+| 0 | 0 | | 17 | 0 | 67% |
+| +1 | +7,0% | −0,4% đến +16,2% | 24 | +6,7% | 36% |
+| +3 | +4,7% | −5,1% đến +11,8% | 24 | +2,8% | 38% |
+| +7 | +7,4% | −4,1% đến +28,4% | 29 | +5,0% | 25% |
+| +10 | +7,8% | +0,3% đến +21,2% | 34 | +5,1% | 5% |
+| +14 | +11,6% | −1,0% đến +40,4% | 39 | +8,2% | 6% |
+| +30 | +12,4% | −2,4% đến +43,3% | 48 | +10,9% | 3% |
+
+Số trung bình bị đợt 3/2020 kéo lên rất mạnh; cột "thấp nhất đến cao nhất" cho thấy các đợt lệch nhau thế nào.
+
+### Điều rút ra
+
+- **RSI của BTC cần 1–11 ngày để trở lại trên 30**, và 11–32 ngày để trở lại 50. Ngay cả đợt hồi mạnh nhất (3/2020) RSI cũng nằm dưới 30 suốt 6 ngày.
+- **Cả thị trường cùng quá bán:** ngày 0 trung bình 67% số coin có RSI dưới 30. Sau 8–11 ngày con số này về gần 0, kể cả ở những đợt giá không hồi – tức RSI hết quá bán không có nghĩa là giá đã lên lại.
+- **Các coin lớn đi cùng BTC nhưng mạnh tay hơn:** khi bật thì bật bằng hoặc hơn BTC; khi trượt thì trượt sâu hơn (06/2026: BTC −5%, các coin lớn −9% đến −13%).
+- **Ngày +1 là chỗ nhìn đầu tiên:** hai đợt bật trên 10% ngay hôm sau có đáy đúng ở ngày 0; hai đợt gần như đứng im hôm sau thì đáy thật đến sau 24–27 ngày.
+
+**Giới hạn:** chỉ 4 đợt đã kết thúc, chia hai kiểu thì mỗi kiểu 2 đợt – đây là mô tả những gì đã xảy ra, không đủ để coi là quy luật. Các đợt đầu có ít coin hơn (17 coin năm 2020).
+
 ---
 
 ## Những điều chưa làm, chưa chắc
@@ -469,7 +586,7 @@ Khung 8 giờ: cả 4 đợt năm 2022 và 4 đợt năm 2026 đều giảm ti�
 | Luật trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "luat ADX"), sổ `data\tin_hieu_theo_doi.json` |
 | Test | `tests\test_h1_so_xu_huong.py`, `test_h2_adx.py`, `test_h3_so_adx.py` |
 | Tổ hợp ADX + vùng giá trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "to hop ADX + VUNG GIA"), test `tests\test_h5_so_vung_gia.py` |
-| Script đo của Bước 2, 6–12, 15, 17–20 (chạy một lần, không có test) | `docs\h_adx_script\` |
+| Script đo của Bước 2, 6–12, 15, 17–20, 22 (chạy một lần, không có test) | `docs\h_adx_script\` |
 
 Cách chạy lại một script đo, ví dụ Bước 12:
 
