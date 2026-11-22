@@ -19,6 +19,7 @@ Mọi số liệu chỉ để tham khảo, không phải khuyến nghị đầu 
 7. **RSI:** vùng giữa 30–70 không cho thông tin. Quá bán chỉ ổn định ở nến 1 giờ dưới 20 (trên 45 coin, không đúng cho riêng BTC). RSI rất cao không phải tín hiệu giảm. Với nến ngày, quá bán tốt khi cả thị trường cùng quá bán và ở ngày thứ 1–2; kéo dài từ ngày thứ 5 thì xấu. RSI nến ngày dưới 30 của BTC từng hay hồi nhưng 4 đợt gần nhất đều giảm tiếp.
 8. **Đỉnh và đáy:** trên thang log, giá từ đỉnh giảm và giá từ đáy tăng đi với tốc độ gần bằng nhau; giảm nhanh hơn rõ chỉ ở BTC trong cú sập một ngày (−40% so với ngày tốt nhất +20%) và ở mức giảm cỡ 30%. Sau ngày giảm trên 10%, hôm sau hay bật lại (58% số lần với các coin, 68% với BTC).
 9. **Bán gần đỉnh (BTC):** không cách nào làm được ổn định. Các cách báo quá nóng (RSI cao) báo quá sớm; các cách đi sau giá (giảm 5% từ đỉnh 90 ngày, đóng dưới MA20) có mặt ở 12/13 đỉnh lớn với giá bán thấp hơn đỉnh 7,5–9,6% nhưng báo giả nhiều trong thị trường tăng.
+10. **Bán rồi mua lại (BTC):** là cách giảm rủi ro, không phải kiếm thêm. "Bán khi đóng dưới MA50, mua lại khi ADX báo TĂNG" giảm mức sụt từ 77% xuống 31%, nhưng năm tăng mạnh chỉ được khoảng một nửa giữ suốt; trong 120 tổ hợp chỉ 8 tổ hợp lời hơn giữ suốt ở cả hai giai đoạn.
 
 ---
 
@@ -659,6 +660,56 @@ Một lần báo được tính là **gần đỉnh** khi cách đỉnh không q
 
 **Giới hạn:** một coin, 13 đỉnh lớn, 7 năm; "gần đỉnh" được chấm bằng dữ liệu về sau nên chỉ dùng để so các cách với nhau; chưa đo phần mua lại sau khi bán, nên chưa biết một chiến lược trọn vẹn sẽ ra sao; chưa trừ phí.
 
+## Bước 26. Chiến lược trọn vẹn cho BTC: bán theo quy tắc đi sau giá rồi mua lại
+
+**Anh yêu cầu:** "Đo tiếp."
+
+**Cách đo:** BTC nến ngày từ 21/03/2020 đến 21/11/2026. Đang giữ thì bán theo một trong 10 quy tắc; đang đứng ngoài thì mua lại theo một trong 12 quy tắc; tổng 120 tổ hợp. Khớp ở giá đóng nến ngày có tín hiệu, phí 0,1% mỗi lần mua hoặc bán. Chọn tổ hợp trên dữ liệu trước 2024, rồi xem dữ liệu từ 2024.
+
+**Mốc so sánh – giữ suốt:** trước 2024 lời +66% mỗi năm, sụt sâu nhất 77%; từ 2024 +12% mỗi năm, sụt 53%; cả kỳ +40% mỗi năm (vốn nhân 9,5 lần), sụt 77%.
+
+**Tổng quan 120 tổ hợp:**
+
+| | Trước 2024 | Từ 2024 | Cả hai giai đoạn |
+|---|---|---|---|
+| Sụt nhỏ hơn giữ suốt | 120/120 | 115/120 | |
+| Lời mỗi năm cao hơn giữ suốt | 13/120 | 46/120 | 8/120 |
+
+Tức là gần như tổ hợp nào cũng giảm được mức sụt, nhưng rất ít tổ hợp lời hơn giữ suốt ở cả hai giai đoạn.
+
+**Các tổ hợp đứng đầu (chọn theo lời chia cho mức sụt, trước 2024):**
+
+| Bán khi | Mua lại khi | Trước 2024 | Từ 2024 | Cả kỳ | Số lần bán | Thời gian giữ coin |
+|---|---|---|---|---|---|---|
+| (giữ suốt) | | +66%/năm, sụt 77% | +12%/năm, sụt 53% | +40%/năm, sụt 77%, ×9,5 | 0 | 100% |
+| đóng dưới MA50 | ADX báo TĂNG | +89%/năm, sụt 25% | +8%/năm, sụt 31% | +48%/năm, sụt 31%, ×13,7 | 23 | 38% |
+| đóng dưới MA50 | đóng trên MA200 | +82%/năm, sụt 33% | +24%/năm, sụt 29% | +54%/năm, sụt 33%, ×17,7 | 40 | 44% |
+| đóng dưới MA50 | đóng trên MA50 | +82%/năm, sụt 58% | +30%/năm, sụt 26% | +57%/năm, sụt 58%, ×20,3 | 65 | 55% |
+| MA20 dưới MA50 | đóng trên MA200 | +61%/năm, sụt 27% | +22%/năm, sụt 39% | +43%/năm, sụt 39%, ×10,6 | 19 | 45% |
+| giảm 5% từ đỉnh 90 ngày | hồi 20% từ đáy sau khi bán | +43%/năm, sụt 19% | +5%/năm, sụt 20% | +25%/năm, sụt 20%, ×4,5 | 26 | 15% |
+
+**Theo từng năm** (giữ suốt so với "bán khi đóng dưới MA50, mua lại khi ADX báo TĂNG"):
+
+| Năm | Giữ suốt | Chiến lược |
+|---|---|---|
+| 2020 (từ 21/03) | +365% | +148% |
+| 2021 | +63% | +160% |
+| 2022 | −65% | −8% |
+| 2023 | +154% | +84% |
+| 2024 | +120% | +42% |
+| 2025 | −5% | −5% |
+| 2026 (đến 21/11) | −33% | −6% |
+
+**Điều rút ra:**
+
+1. **Đây là cách giảm rủi ro, không phải cách kiếm thêm.** Năm thị trường tăng mạnh (2020, 2023, 2024) chiến lược chỉ được khoảng một nửa so với giữ suốt; năm giảm (2022, 2026) nó né được phần lớn.
+2. **Đa số lần bán là bán hớ nhẹ.** Ở tổ hợp đứng đầu, chỉ 32% số lần mua lại được ở giá thấp hơn giá bán; lần ở giữa mua lại cao hơn 5,3%. Lợi ích đến từ vài lần né cú giảm lớn: bán 04/2021 mua lại thấp hơn 30%; bán 11/2021 thấp hơn 23%; bán 02/2022 thấp hơn 51%; bán 10/2025 thấp hơn 20%; bán 01/2026 thấp hơn 18%.
+3. **Quy tắc bán "đóng dưới MA50" tốt nhất trong 10 quy tắc bán.** Các quy tắc "giảm X% từ đỉnh 90 ngày" – vốn bắt đỉnh tốt ở Bước 25 – lại cho kết quả trọn vẹn kém hơn, vì chúng bán và mua lại quá nhiều lần.
+4. **Hai cách mua lại không dùng được:** "mua lại khi RSI ngày dưới 30" (gần như không bao giờ giữ coin) và "mua lại khi giá vượt lại giá đã bán" (luôn mua lại cao hơn).
+5. **Lúc đo:** cả ba tổ hợp đứng đầu đều đang đứng ngoài, lần bán gần nhất là 23/10/2026 ở giá 81.416; giá lúc đo 58.952.
+
+**Giới hạn:** tổ hợp đứng đầu được chọn từ 120 tổ hợp nên có phần may mắn – ở giai đoạn kiểm nó chỉ +8% mỗi năm, thấp hơn giữ suốt (+12%). Chỉ một coin, một đoạn lịch sử, khoảng 20–40 lần bán. Điểm bắt đầu 21/03/2020 nằm ngay sau đáy nên con số giữ suốt rất cao. Khớp ở giá đóng nến ngày; chưa tính thuế và trượt giá.
+
 ---
 
 ## Những điều chưa làm, chưa chắc
@@ -683,7 +734,7 @@ Một lần báo được tính là **gần đỉnh** khi cách đỉnh không q
 | Luật trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "luat ADX"), sổ `data\tin_hieu_theo_doi.json` |
 | Test | `tests\test_h1_so_xu_huong.py`, `test_h2_adx.py`, `test_h3_so_adx.py` |
 | Tổ hợp ADX + vùng giá trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "to hop ADX + VUNG GIA"), test `tests\test_h5_so_vung_gia.py` |
-| Script đo của Bước 2, 6–12, 15, 17–20, 22, 24, 25 (chạy một lần, không có test) | `docs\h_adx_script\` |
+| Script đo của Bước 2, 6–12, 15, 17–20, 22, 24–26 (chạy một lần, không có test) | `docs\h_adx_script\` |
 
 Cách chạy lại một script đo, ví dụ Bước 12:
 
