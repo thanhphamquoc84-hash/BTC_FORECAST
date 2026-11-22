@@ -239,6 +239,37 @@ class BaoCaoHangNgay(unittest.TestCase):
         m = '\n'.join(BT.muc_adx(g, COINS, luc))
         self.assertIn('Hôm nay không áp dụng: BTC nến ngày đang GIẢM', m)
 
+    def test_muc_rsi_ngay_btc(self):
+        import lavita_ban_tin as BT
+        luc = DONG + 5 * 60000
+        for kieu, can in (('giam', 'liên tiếp dưới 30'), ('tang', 'liên tiếp trên 70')):
+            g = tao(btc=kieu)
+            c = mo(g)
+            try:
+                x = BT.rsi_ngay_btc(c, luc)
+                m = '\n'.join(BT.muc_rsi(c, luc))
+                self.assertEqual(x['luc'], DONG)                                                # chi nen ngay DA DONG
+                self.assertEqual(BT.rsi_ngay_btc(c, DONG - 3 * 3600000)['luc'], DONG - NGAY)
+            finally:
+                c.close()
+            self.assertIn('RSI NẾN NGÀY CỦA BTC', m)
+            self.assertIn(can, m)
+            self.assertIn('không phải dự báo', m)
+            self.assertEqual((x['duoi_30'] > 0, x['tren_70'] > 0), (kieu == 'giam', kieu == 'tang'))
+            self.assertIn('Chưa có tiền lệ', m)                                                 # ca lich su la 1 dot duy nhat -> khong tu lay chinh dot hien tai lam tien le
+            for cam in ('nên mua', 'nên bán'):
+                self.assertNotIn(cam, m)
+        g = tao(btc='ngang')
+        c = mo(g)
+        try:
+            m = '\n'.join(BT.muc_rsi(c, luc))
+        finally:
+            c.close()
+        self.assertIn('vùng giữa', m)
+        self.assertNotIn('Tiền lệ', m.replace('Tiền lệ rất ít lần', ''))
+        self.assertEqual(BT.muc_rsi(None, luc), [])
+        self.assertIn('RSI NẾN NGÀY CỦA BTC', BT.noi_dung(tao(), luc, coins=COINS))
+
     def test_bot_adx(self):
         import lavita_adx as AD
         import lavita_bot_telegram as BOT

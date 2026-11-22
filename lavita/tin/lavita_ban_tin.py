@@ -284,6 +284,57 @@ def muc_adx(goc, coins, bay_gio=None, toi_da=6):
     return ra
 
 
+def rsi_ngay_btc(c, bay_gio, coin='BTCUSDT'):
+    """H6: RSI(14) nen NGAY cua 1 coin tren toan bo lich su + chuoi ngay lien tiep duoi 30 / tren 70 + TIEN LE trong chinh lich su do. -> dict hoac None."""
+    import lavita_adx as AD
+    import lavita_theo_doi as TD
+    r = c.execute("SELECT open_time, high, low, close FROM klines WHERE symbol=? AND interval='1h' AND open_time<=? ORDER BY open_time", (coin, bay_gio - 3600000)).fetchall()
+    nen = AD.gop([(int(t), float(h), float(l), float(cl)) for t, h, l, cl in r], 24)
+    if len(nen) < 100:
+        return None
+    gia = [x[3] for x in nen]
+    rsi = TD.rsi_wilder(gia)
+    bat = 70                                              # bo doan dau RSI chua on dinh
+    duoi, tren, k1, k2 = [0] * len(gia), [0] * len(gia), 0, 0
+    for i in range(bat, len(gia)):
+        k1 = k1 + 1 if rsi[i] < 30 else 0
+        k2 = k2 + 1 if rsi[i] > 70 else 0
+        duoi[i], tren[i] = k1, k2
+    ra = dict(rsi=rsi[-1], rsi_truoc=rsi[-2], gia=gia[-1], luc=nen[-1][0], duoi_30=duoi[-1], tren_70=tren[-1], so_ngay=len(gia) - bat,
+              ngay_duoi_20=sum(1 for v in rsi[bat:] if v < 20), tu_nam=time.gmtime(nen[bat][0] / 1000).tm_year, tien_le=None)
+    ds, ten = (duoi, 'dưới 30') if duoi[-1] else (tren, 'trên 70') if tren[-1] else (None, None)
+    if ds:
+        moc = min(ds[-1], 7)                              # dot hien tai da sang ngay thu k: lay tien le o ngay thu min(k, 7) de con du so lan
+        vt = [i for i in range(bat, len(gia) - 1) if ds[i] == moc and i != len(gia) - 1 and not (ds[-1] >= moc and i > len(gia) - 1 - ds[-1])]
+        s7 = sorted(gia[i + 7] / gia[i] - 1 for i in vt if i + 7 < len(gia))
+        s30 = [gia[i + 30] / gia[i] - 1 for i in vt if i + 30 < len(gia)]
+        ra['tien_le'] = dict(ten=ten, moc=moc, n7=len(s7), len7=sum(1 for v in s7 if v > 0), giua7=(s7[len(s7) // 2] if len(s7) % 2 else (s7[len(s7) // 2 - 1] + s7[len(s7) // 2]) / 2) if s7 else None,
+                             n30=len(s30), len30=sum(1 for v in s30 if v > 0))
+    return ra
+
+
+def muc_rsi(c, bay_gio):
+    """H6: 1 muc ngan trong ban tin sang - RSI nen ngay cua BTC, dang o ngay thu may duoi 30 / tren 70, tien le."""
+    x = rsi_ngay_btc(c, bay_gio) if c else None
+    if not x:
+        return []
+    so = lambda v: ('%.1f' % v).replace('.', ',')       # noqa: E731
+    vung = ('rất thấp (dưới 20)' if x['rsi'] < 20 else 'quá bán (dưới 30)' if x['rsi'] < 30 else 'rất cao (trên 80)' if x['rsi'] > 80 else 'cao (trên 70)' if x['rsi'] > 70 else 'vùng giữa')
+    ra = ['RSI NẾN NGÀY CỦA BTC', '• RSI %s (hôm trước %s) – %s%s.' % (so(x['rsi']), so(x['rsi_truoc']), vung,
+          ', ngày thứ %d liên tiếp dưới 30' % x['duoi_30'] if x['duoi_30'] else ', ngày thứ %d liên tiếp trên 70' % x['tren_70'] if x['tren_70'] else '')]
+    if x['rsi'] < 20:
+        ra.append('• Từ %d đến nay chỉ có %d ngày RSI dưới 20 trong %d ngày.' % (x['tu_nam'], x['ngay_duoi_20'], x['so_ngay']))
+    t = x['tien_le']
+    if t and t['n7']:
+        ra.append('• Tiền lệ "ngày thứ %d liên tiếp %s": %d lần; sau 7 ngày giá cao hơn %d/%d lần (lần ở giữa %s)%s.' % (
+            t['moc'], t['ten'], t['n7'], t['len7'], t['n7'], _pt(t['giua7'], 1), '; sau 30 ngày %d/%d lần' % (t['len30'], t['n30']) if t['n30'] else ''))
+    elif t:
+        ra.append('• Chưa có tiền lệ "ngày thứ %d liên tiếp %s" trong lịch sử có trong máy.' % (t['moc'], t['ten']))
+    ra.append('  Cách đọc: RSI ở vùng giữa (30–70) không cho thông tin. Quá bán từng hay hồi trong 7 ngày nhưng mấy đợt gần đây giảm tiếp; RSI cao là giá đang mạnh, '
+              'không phải sắp giảm. Tiền lệ rất ít lần – chỉ để biết đã từng ra sao, không phải dự báo.')
+    return ra
+
+
 def muc_suc_khoe(goc, bay_gio):
     import lavita_bot_telegram as BOT
     vd = BOT.giam_sat(goc, bay_gio)
@@ -336,7 +387,7 @@ def noi_dung(goc=None, bay_gio=None, tuan=False, coins=None):
     c = sqlite3.connect('file:%s?mode=ro' % p.replace('\\', '/'), uri=True, timeout=30) if os.path.isfile(p) else None
     try:
         muc = [lambda: muc_gia(c, coins, bay_gio) if c else [], lambda: muc_xu_huong(goc, coins), lambda: muc_vung_gia(goc, coins), lambda: muc_moc(goc),
-               lambda: muc_day_dinh(goc), lambda: muc_adx(goc, coins, bay_gio), lambda: muc_tinh_huong(goc), lambda: muc_canh_bao(goc, bay_gio), lambda: muc_danh_muc(goc),
+               lambda: muc_day_dinh(goc), lambda: muc_adx(goc, coins, bay_gio), lambda: muc_rsi(c, bay_gio), lambda: muc_tinh_huong(goc), lambda: muc_canh_bao(goc, bay_gio), lambda: muc_danh_muc(goc),
                lambda: muc_boi_canh(goc, bay_gio, coins), lambda: muc_chi_so(goc), lambda: muc_theo_doi(goc), lambda: muc_suc_khoe(goc, bay_gio)]
         for ham in muc:
             try:

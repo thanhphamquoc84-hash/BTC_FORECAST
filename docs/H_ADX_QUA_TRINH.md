@@ -1,4 +1,4 @@
-# Xu hướng và ADX – ghi lại quá trình làm việc để ra kết luận
+# Xu hướng, ADX và RSI – ghi lại quá trình làm việc để ra kết luận
 
 Ngày làm: 22/11/2026 (từ khoảng 04 giờ đến 07 giờ sáng). Người yêu cầu: anh Thành. Người làm: Claude.
 Nhánh mã: `h1-so-xu-huong`. Dữ liệu: nến 1 giờ trong `data\btc.sqlite`, 50 coin, BTC có từ 01/09/2019 đến 21/11/2026.
@@ -16,6 +16,7 @@ Mọi số liệu chỉ để tham khảo, không phải khuyến nghị đầu 
 4. Ghép ADX với 21 chỉ số khác nâng tỷ lệ "nến kế tiếp tăng" từ 47–48% lên 52–57%, phần lớn không bù được phí.
 5. **Luật đang theo dõi (chưa phải luật chắc):** ở khung ngày, khi BTC báo TĂNG, coin cũng báo TĂNG và nến ngày vừa đóng giảm mạnh, thì đỉnh nến ngày kế tiếp cao hơn giá đóng từ 1% ở gần 9/10 lần. Riêng năm 2026 luật này chỉ hòa vốn. Đã đưa vào sổ theo dõi để phần mềm tự chấm bằng dữ liệu mới.
 6. **Kết hợp ADX với vùng giá:** lợi thế đến từ vùng giá, không phải ADX. Ở khung ngày, đặt mua chờ ở cận dưới biên độ 70% rồi bán cuối ngày cho trung bình +0,47% mỗi lần khớp sau phí (từ 2024); lọc thêm coin TĂNG + BTC TĂNG thì năm nào cũng dương nhưng mỏng dần (2026: +0,25%). Không có cắt lỗ. Đã đưa vào sổ theo dõi.
+7. **RSI:** vùng giữa 30–70 không cho thông tin. Quá bán chỉ ổn định ở nến 1 giờ dưới 20 (trên 45 coin, không đúng cho riêng BTC). RSI rất cao không phải tín hiệu giảm. Với nến ngày, quá bán tốt khi cả thị trường cùng quá bán và ở ngày thứ 1–2; kéo dài từ ngày thứ 5 thì xấu. RSI nến ngày dưới 30 của BTC từng hay hồi nhưng 4 đợt gần nhất đều giảm tiếp.
 
 ---
 
@@ -345,6 +346,105 @@ Phần lời "từ 2024" chủ yếu đến từ năm 2024. Trong năm 2026, gi�
 
 **Phát hiện khi đối chiếu:** trong 387 lần khớp chỉ có 23 lần giá lên lại được giá đóng cũ trong cùng ngày. Tức gần như mọi lần đều kết thúc bằng "bán cuối ngày"; phần "đặt bán ở giá đóng cũ" hầu như không có tác dụng.
 
+## Bước 17. Nghiên cứu RSI – tổng quát
+
+**Anh yêu cầu:** "Tôi muốn nghiên cứu về RSI."
+
+**Em làm:** đo RSI(14) trên 45 coin (không tính BTC) và riêng BTC, 4 khung (1 giờ, 4 giờ, 8 giờ, 1 ngày), học trước 2024 và kiểm từ 2024. Năm phần: theo mức (8 nhóm), theo sự kiện, sự kiện ghép với ADX, chu kỳ 7/14/21, theo năm.
+
+**Kết quả:**
+
+1. **Vùng giữa (30–70) không cho thông tin**: tỷ lệ tăng và mức lời gần bằng lúc thường ở mọi khung.
+2. **Quá bán chỉ ổn định ở một trường hợp** (trung bình mỗi lần, sau phí 0,2%):
+
+| Sự kiện | Giữ | Trước 2024 | Từ 2024 | Theo năm |
+|---|---|---|---|---|
+| Nến 1 giờ, RSI xuống dưới 20 | 24 giờ | +1,17% | +0,84% | dương mọi năm từ 2020 |
+| Nến 1 giờ, RSI xuống dưới 30 | 24 giờ | +0,32% | −0,12% | quanh 0 |
+| Nến 4 giờ, RSI xuống dưới 20 | 3 ngày | −0,43% | +4,69% | 2022: −3,25% |
+| Nến 8 giờ, RSI xuống dưới 20 | 3 ngày | −0,27% | +4,29% | 2022: −2,70% |
+| Nến ngày, RSI xuống dưới 30 | 7 ngày | +2,52% | +1,84% | 2022: −1,40%, 2026: −3,77% |
+
+3. **RSI rất cao không phải tín hiệu giảm**: sau khi RSI lên trên 80, giá tăng khoảng một nửa số lần nhưng trung bình vẫn dương rõ (nến ngày, 7 ngày sau: +11,18% / +6,82%). Con số bị thổi lên vì danh sách coin là top 50 hiện tại; điều chắc chắn chỉ là "RSI trên 80 không làm giá dễ giảm hơn".
+4. **Ba cách dùng phổ biến không có tác dụng**: RSI cắt mốc 50; RSI thoát lên khỏi 30 ("chờ xác nhận"); RSI rơi xuống khỏi 70.
+5. **Ghép với ADX**: quá bán ghép ADX không có chiều ổn định. RSI nến ngày lên trên 70 khi BTC báo TĂNG: 7 ngày sau 58% tăng, +8,86% (BTC không rõ: 44%, +1,53%) – chịu cùng lưu ý về danh sách coin.
+6. **Chu kỳ dài hơn thì tốt hơn** (RSI xuống dưới 30, nến ngày, 7 ngày sau, trước 2024 / từ 2024): chu kỳ 7: 50% / 48%; chu kỳ 14: 59% / 54%; chu kỳ 21: 71% / 66%. Chiều này giống nhau ở cả 4 khung.
+
+## Bước 18. RSI nến ngày của riêng BTC
+
+**Anh hỏi:** "Nói rõ BTC khung ngày."
+
+**Em làm:** đo riêng BTC trên toàn bộ lịch sử (2.563 nến ngày từ 11/2019), liệt kê theo đợt vì số lần ít.
+
+| RSI nến ngày | Số ngày | 7 ngày sau | 30 ngày sau |
+|---|---|---|---|
+| Dưới 20 | 10 | 62%, +4,9% | 75%, +7,5% |
+| 20–30 | 91 | 63%, +2,8% | 67%, +4,5% |
+| 30–40 | 358 | 50%, −0,6% | 49%, −1,0% |
+| 70–80 | 197 | 62%, +3,4% | 74%, +11,8% |
+| Trên 80 | 84 | 71%, +4,3% | 89%, +11,9% |
+| Mọi lúc | 2.563 | 53%, +0,9% | 55%, +4,4% |
+
+- 22 đợt RSI xuống dưới 30: sau 7 ngày 12/22 tăng, sau 30 ngày 12/21 tăng; trung bình 30 ngày +5,6% nhưng đợt ở giữa chỉ +2,0% (bị kéo bởi 3/2020, 3/2023, 12/2019). Trong 7 ngày sau, đáy sâu thêm khoảng 8% ở đợt điển hình.
+- **Đang yếu đi:** trước 2024, 7 ngày sau 65% tăng, +4,6%; từ 2024, 59% tăng, 0,0%. Bốn đợt gần nhất đã đủ 30 ngày (02/2025, 11/2025, 02/2026, 06/2026) đều giảm tiếp.
+- 17 đợt RSI lên trên 75: sau 30 ngày 13/17 tăng, đợt ở giữa +11,3%.
+- Lúc đo (nến đóng 21/11/2026): RSI 17,4, giá 58.952.
+
+## Bước 19. Các đợt RSI dưới 20
+
+**Anh yêu cầu:** "Đánh giá tiếp về các trường hợp RSI dưới 20."
+
+**BTC nến ngày – 5 đợt:** 13/03/2020 (+43,3% sau 30 ngày), 19/08/2023 (+1,8%), 06/02/2026 (+6,9%), 04/06/2026 (−2,4%), 15/11/2026 (đang diễn ra). Đợt nào giá cũng xuống thêm trước (4% đến 21%).
+
+**BTC các khung ngắn hơn:**
+
+| Khung | Số đợt | Quãng đo | Tỷ lệ tăng | Đợt ở giữa |
+|---|---|---|---|---|
+| 8 giờ | 16 | 3 ngày | 27% | −3,7% |
+| 8 giờ | 16 | 14 ngày | 29% | −3,7% |
+| 4 giờ | 31 | 7 ngày | 53% | +0,7% |
+| 1 giờ | 110 | 24 giờ | 50% | −0,1% |
+
+Khung 8 giờ: cả 4 đợt năm 2022 và 4 đợt năm 2026 đều giảm tiếp. Khung 1 giờ: BTC khác các coin nhỏ – tình huống "RSI nến 1 giờ dưới 20" có lời trên 45 coin nhưng riêng BTC chỉ như tung đồng xu.
+
+**46 coin nến ngày – 64 đợt trong 28 ngày khác nhau:**
+
+| Trường hợp | Số đợt | Sau 7 ngày | Sau 30 ngày |
+|---|---|---|---|
+| Tất cả | 64 | 71%, giữa +3,7% | 71%, giữa +4,5% |
+| BTC cũng quá bán (RSI dưới 30) | 51 | 76%, giữa +3,8% | 76%, giữa +5,4% |
+| BTC không quá bán (coin sụt riêng) | 13 | 54%, trung bình −0,9% | 54%, trung bình −0,8% |
+| Đợt chỉ 1 ngày dưới 20 | 36 | 88%, giữa +6,0% | 70%, giữa +6,2% |
+| Đợt kéo dài từ 3 ngày | 14 | 29%, giữa −3,2% | 57%, giữa +0,7% |
+
+Đợt điển hình xuống thêm khoảng 11% và chạm đáy sau 3 ngày; RSI trở lại trên 30 sau khoảng 6 ngày.
+
+## Bước 20. Đợt quá bán kéo dài – tính từ ngày thứ 2, thứ 3
+
+**Anh yêu cầu:** "Đo tiếp."
+
+**45 coin, RSI nến ngày dưới 20, theo ngày thứ mấy liên tiếp:**
+
+| Ngày thứ | Số lần | Sau 7 ngày | Sau 30 ngày |
+|---|---|---|---|
+| 1 | 66 | 70%, +3,9% | 70%, +5,2% |
+| 2 | 26 | 72%, +5,2% | 64%, +4,7% |
+| 3 | 13 | 54%, +1,3% | 62%, +5,4% |
+| 4 | 9 | 67%, +0,9% | 44%, −0,8% |
+| 5 trở đi | 22 | 41%, −1,1% | 27%, −6,9% |
+
+- BTC khỏe hay yếu quyết định nhiều hơn số ngày: ngày thứ 1 và BTC cũng quá bán: 78% tăng sau 7 ngày; BTC không quá bán: 47%.
+- Ngược trực giác: từ ngày thứ 2, "RSI đã nhích lên" (vẫn dưới 20) cho 38% tăng sau 7 ngày; "RSI vẫn giảm" cho 67%. Mẫu nhỏ (21 và 49 lần).
+- Với ngưỡng 30 (hơn 2.700 lần), số ngày gần như không quan trọng: 58–64% tăng sau 7 ngày ở mọi ngày thứ; sau 30 ngày chỉ như tung đồng xu.
+
+**BTC lúc đo:** ngày thứ 9 liên tiếp dưới 30, lần thứ hai dưới 20 trong 10 ngày (chưa có tiền lệ). Tiền lệ "ngày thứ 7 liên tiếp dưới 30": 19/03/2020 (+23,8% sau 7 ngày), 20/06/2022 (+2,3%), 24/08/2023 (+3,3%), 09/06/2026 (+5,1%) – cả 4 đều cao hơn sau 7 ngày, đáy chỉ sâu thêm 2,5–4,6%. Đợt hiện tại đã xuống thêm 8,4% sau hai ngày, xấu hơn cả 4 tiền lệ.
+
+## Bước 21. Đưa RSI nến ngày của BTC vào bản tin sáng
+
+**Anh yêu cầu:** "Ghi và thêm."
+
+**Em làm:** `lavita_ban_tin.py` thêm `rsi_ngay_btc` và `muc_rsi`: RSI nến ngày của BTC, hôm trước, đang ở ngày thứ mấy liên tiếp dưới 30 hoặc trên 70, số ngày RSI dưới 20 trong lịch sử, và tiền lệ tính ngay từ lịch sử trong máy (không ghi cứng). Chạy với dữ liệu thật cho đúng 4 tiền lệ như Bước 20.
+
 ---
 
 ## Những điều chưa làm, chưa chắc
@@ -352,6 +452,7 @@ Phần lời "từ 2024" chủ yếu đến từ năm 2024. Trong năm 2026, gi�
 - **Chưa kiểm** các đặc điểm ở Bước 9–10 có riêng cho lúc ADX báo TĂNG không, hay là hiện tượng "lùi rồi bật" chung của giá.
 - **Chưa kiểm kỹ** hai quan sát: khung ngày phụ thuộc BTC; giờ trong ngày ở khung 4 giờ và 8 giờ.
 - **Chưa thử** ngưỡng ADX khác 25 và chu kỳ khác 14.
+- **RSI:** chưa đo phân kỳ RSI; chưa loại ảnh hưởng của danh sách coin "sống sót"; các nhóm "ngày thứ 3 trở đi" chỉ có 9–22 lần; riêng BTC nến ngày chỉ có 4–5 đợt dưới 20.
 - **Luật ở Bước 13** được chọn sau khi đã nhìn nhiều kết quả, nên số quá khứ có phần lạc quan. Chỉ số liệu "từ khi theo dõi" trong sổ mới là kiểm chứng thật; cần đủ 100 lần mới kết luận.
 - **Phí thật** có thể cao hơn 0,2% khi giá chạy nhanh; chưa tính trượt giá.
 - **Số liệu xu hướng trên trang đang trễ 1–3 giờ** do lần cập nhật chạy lâu; chưa sửa.
@@ -368,7 +469,7 @@ Phần lời "từ 2024" chủ yếu đến từ năm 2024. Trong năm 2026, gi�
 | Luật trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "luat ADX"), sổ `data\tin_hieu_theo_doi.json` |
 | Test | `tests\test_h1_so_xu_huong.py`, `test_h2_adx.py`, `test_h3_so_adx.py` |
 | Tổ hợp ADX + vùng giá trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "to hop ADX + VUNG GIA"), test `tests\test_h5_so_vung_gia.py` |
-| Script đo của Bước 2, 6–12, 15 (chạy một lần, không có test) | `docs\h_adx_script\` |
+| Script đo của Bước 2, 6–12, 15, 17–20 (chạy một lần, không có test) | `docs\h_adx_script\` |
 
 Cách chạy lại một script đo, ví dụ Bước 12:
 
