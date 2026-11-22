@@ -139,6 +139,10 @@ def main():
                     __import__('lavita_canh_bao_kc').chay(coins, str(GOC))          # R2: do lai "sau canh bao gia di the nao"
                     log.info('Chi so: %s', __import__('lavita_chi_so').chay(coins, str(GOC), str(cfg.db_path), in_ra=lambda *a: None)['dem'])   # D0
                 _buoc(log, loi, 'Kiem thu chien luoc', _chien_luoc)
+                try:                                # H8: do lai kho nghien cuu moi tuan (loi rieng khong tinh la loi cua lan cap nhat)
+                    __import__('lavita_nghien_cuu').chay_tat_ca(str(GOC), str(cfg.db_path), log=log.info)
+                except Exception:
+                    log.exception('Nghien cuu loi')
         sl = VH.sao_luu(str(cfg.db_path))
         if sl.get('loi'):
             loi.append('Sao lưu: ' + sl['loi'])

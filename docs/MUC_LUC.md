@@ -68,6 +68,7 @@ BTC_FORECAST\
 │  ├─ nghien_cuu\             phép đo một lần / công cụ dữ liệu
 │  │    lavita_mua_dan         mua 1 lần so với chia 3 mua dần
 │  │    lavita_so_xu_huong     so 7 cách tính xu hướng (3 tiêu chí, ADX, Donchian…)
+│  │    lavita_nghien_cuu      kho nghiên cứu: 7 phép đo đo lại được, lưu số cho trang Nghiên cứu
 │  │    lavita_tai_nen_ngan    tải nến 15 phút / 5 phút vào data\nen_ngan.sqlite
 │  │    lavita_so_sanh         so sánh hai phiên bản mô hình
 │  └─ thu_nghiem_mo_hinh\     thử nghiệm nâng độ chính xác mô hình (đợt P2, R5)

@@ -1,0 +1,107 @@
+{
+ "ma": "dinh_day",
+ "do_luc": 1795311354169,
+ "giay": 23.7,
+ "du_lieu_den": 1795302000000,
+ "bang": [
+  {
+   "tieu_de": "Số ngày để đi hết ngưỡng, tính từ đỉnh hoặc từ đáy (sóng ở giữa)",
+   "cot": [
+    "Ngưỡng",
+    "Các coin: từ đỉnh xuống",
+    "Các coin: từ đáy lên",
+    "BTC: từ đỉnh xuống",
+    "BTC: từ đáy lên"
+   ],
+   "dong": [
+    [
+     "giảm 20% / tăng 25%",
+     "10 ngày (1.165 sóng)",
+     "9 ngày (1.136 sóng)",
+     "24 ngày (16 sóng)",
+     "23 ngày (15 sóng)"
+    ],
+    [
+     "giảm 30% / tăng 43%",
+     "18 ngày (559 sóng)",
+     "21 ngày (531 sóng)",
+     "39 ngày (6 sóng)",
+     "44 ngày (5 sóng)"
+    ],
+    [
+     "giảm 50% / tăng 100%",
+     "56 ngày (210 sóng)",
+     "57 ngày (196 sóng)",
+     "quá ít",
+     "quá ít"
+    ]
+   ],
+   "ghi_chu": "Hai chiều được đặt cân nhau trên thang log: giảm 50% tương đương tăng 100%."
+  },
+  {
+   "tieu_de": "Ngày biến động lớn",
+   "cot": [
+    "",
+    "Số ngày",
+    "Ngày giảm trên 10%",
+    "Ngày tăng trên 10%",
+    "Ngày xấu nhất",
+    "Ngày tốt nhất"
+   ],
+   "dong": [
+    [
+     "Các coin (không tính BTC)",
+     "83.009",
+     "2.363",
+     "2.685",
+     "−52%",
+     "+392%"
+    ],
+    [
+     "BTC",
+     "2.632",
+     "19",
+     "15",
+     "−40%",
+     "+20%"
+    ]
+   ]
+  },
+  {
+   "tieu_de": "Hôm sau một ngày biến động trên 10%",
+   "cot": [
+    "Trường hợp",
+    "Số ngày",
+    "Hôm sau tăng",
+    "Trung bình hôm sau"
+   ],
+   "dong": [
+    [
+     "Các coin (không tính BTC), sau ngày giảm trên 10%",
+     "2.359",
+     "58%",
+     "+1,95%"
+    ],
+    [
+     "Các coin (không tính BTC), sau ngày tăng trên 10%",
+     "2.685",
+     "45%",
+     "+0,54%"
+    ],
+    [
+     "BTC, sau ngày giảm trên 10%",
+     "19",
+     "68%",
+     "+2,40%"
+    ],
+    [
+     "BTC, sau ngày tăng trên 10%",
+     "15",
+     "40%",
+     "−0,26%"
+    ]
+   ]
+  }
+ ],
+ "hien_tai": null
+}

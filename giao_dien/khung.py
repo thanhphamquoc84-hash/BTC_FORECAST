@@ -44,7 +44,7 @@ NHOM_MENU = [   # E2: menu xep theo NHOM viec (thu tu trong nhom = thu tu liet k
     ('Cảnh báo', ['canh-bao-tm', 'canh-bao']),
     ('Quyết định', ['quyet-dinh', 'cong-cu']),
     ('Hệ thống', ['suc-khoe', 'van-hanh', 'cai-dat']),
-    ('Giải thích', ['tu-dien', 'y-nghia', 'hoi-dap']),
+    ('Giải thích', ['nghien-cuu', 'tu-dien', 'y-nghia', 'hoi-dap']),
 ]
 TEN_MENU = {'canh-bao': 'Cảnh báo tự đặt', 'y-nghia': 'Đọc bảng dự báo'}     # ten tren menu ro nghia hon ten goc cua trang
 NHOM_KHAC = 'Khác'
