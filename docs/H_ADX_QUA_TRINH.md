@@ -16,8 +16,8 @@ Mọi số liệu chỉ để tham khảo, không phải khuyến nghị đầu 
 4. Ghép ADX với 21 chỉ số khác nâng tỷ lệ "nến kế tiếp tăng" từ 47–48% lên 52–57%, phần lớn không bù được phí.
 5. **Luật đang theo dõi (chưa phải luật chắc):** ở khung ngày, khi BTC báo TĂNG, coin cũng báo TĂNG và nến ngày vừa đóng giảm mạnh, thì đỉnh nến ngày kế tiếp cao hơn giá đóng từ 1% ở gần 9/10 lần. Riêng năm 2026 luật này chỉ hòa vốn. Đã đưa vào sổ theo dõi để phần mềm tự chấm bằng dữ liệu mới.
 6. **Kết hợp ADX với vùng giá:** lợi thế đến từ vùng giá, không phải ADX. Ở khung ngày, đặt mua chờ ở cận dưới biên độ 70% rồi bán cuối ngày cho trung bình +0,47% mỗi lần khớp sau phí (từ 2024); lọc thêm coin TĂNG + BTC TĂNG thì năm nào cũng dương nhưng mỏng dần (2026: +0,25%). Không có cắt lỗ. Đã đưa vào sổ theo dõi.
-8. **Đỉnh và đáy:** trên thang log, giá từ đỉnh giảm và giá từ đáy tăng đi với tốc độ gần bằng nhau; giảm nhanh hơn rõ chỉ ở BTC trong cú sập một ngày (−40% so với ngày tốt nhất +20%) và ở mức giảm cỡ 30%. Sau ngày giảm trên 10%, hôm sau hay bật lại (58% số lần với các coin, 68% với BTC).
 7. **RSI:** vùng giữa 30–70 không cho thông tin. Quá bán chỉ ổn định ở nến 1 giờ dưới 20 (trên 45 coin, không đúng cho riêng BTC). RSI rất cao không phải tín hiệu giảm. Với nến ngày, quá bán tốt khi cả thị trường cùng quá bán và ở ngày thứ 1–2; kéo dài từ ngày thứ 5 thì xấu. RSI nến ngày dưới 30 của BTC từng hay hồi nhưng 4 đợt gần nhất đều giảm tiếp.
+8. **Đỉnh và đáy:** trên thang log, giá từ đỉnh giảm và giá từ đáy tăng đi với tốc độ gần bằng nhau; giảm nhanh hơn rõ chỉ ở BTC trong cú sập một ngày (−40% so với ngày tốt nhất +20%) và ở mức giảm cỡ 30%. Sau ngày giảm trên 10%, hôm sau hay bật lại (58% số lần với các coin, 68% với BTC).
 
 ---
 
