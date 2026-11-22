@@ -16,6 +16,7 @@ Mọi số liệu chỉ để tham khảo, không phải khuyến nghị đầu 
 4. Ghép ADX với 21 chỉ số khác nâng tỷ lệ "nến kế tiếp tăng" từ 47–48% lên 52–57%, phần lớn không bù được phí.
 5. **Luật đang theo dõi (chưa phải luật chắc):** ở khung ngày, khi BTC báo TĂNG, coin cũng báo TĂNG và nến ngày vừa đóng giảm mạnh, thì đỉnh nến ngày kế tiếp cao hơn giá đóng từ 1% ở gần 9/10 lần. Riêng năm 2026 luật này chỉ hòa vốn. Đã đưa vào sổ theo dõi để phần mềm tự chấm bằng dữ liệu mới.
 6. **Kết hợp ADX với vùng giá:** lợi thế đến từ vùng giá, không phải ADX. Ở khung ngày, đặt mua chờ ở cận dưới biên độ 70% rồi bán cuối ngày cho trung bình +0,47% mỗi lần khớp sau phí (từ 2024); lọc thêm coin TĂNG + BTC TĂNG thì năm nào cũng dương nhưng mỏng dần (2026: +0,25%). Không có cắt lỗ. Đã đưa vào sổ theo dõi.
+8. **Đỉnh và đáy:** trên thang log, giá từ đỉnh giảm và giá từ đáy tăng đi với tốc độ gần bằng nhau; giảm nhanh hơn rõ chỉ ở BTC trong cú sập một ngày (−40% so với ngày tốt nhất +20%) và ở mức giảm cỡ 30%. Sau ngày giảm trên 10%, hôm sau hay bật lại (58% số lần với các coin, 68% với BTC).
 7. **RSI:** vùng giữa 30–70 không cho thông tin. Quá bán chỉ ổn định ở nến 1 giờ dưới 20 (trên 45 coin, không đúng cho riêng BTC). RSI rất cao không phải tín hiệu giảm. Với nến ngày, quá bán tốt khi cả thị trường cùng quá bán và ở ngày thứ 1–2; kéo dài từ ngày thứ 5 thì xấu. RSI nến ngày dưới 30 của BTC từng hay hồi nhưng 4 đợt gần nhất đều giảm tiếp.
 
 ---
@@ -562,6 +563,57 @@ Số trung bình bị đợt 3/2020 kéo lên rất mạnh; cột "thấp nhất
 
 **Giới hạn:** chỉ 4 đợt đã kết thúc, chia hai kiểu thì mỗi kiểu 2 đợt – đây là mô tả những gì đã xảy ra, không đủ để coi là quy luật. Các đợt đầu có ít coin hơn (17 coin năm 2020).
 
+## Bước 23. Cảnh báo RSI riêng cho BTC
+
+**Anh yêu cầu:** "Làm cảnh báo riêng RSI."
+
+**Em làm:** `lavita\canh_bao\lavita_rsi_btc.py` – khi nến ngày của BTC vừa đóng (07:00 giờ Việt Nam) mà vượt một trong sáu mốc thì gửi một tin Telegram qua hệ cảnh báo tự động: RSI xuống dưới 30; xuống dưới 20; trở lại trên 30; lên trên 70; nến ngày tăng từ 10%; nến ngày giảm từ 10%. Mỗi ngày tối đa một tin (gộp các mốc cùng xảy ra), kèm câu "đã từng ra sao" lấy từ Bước 18–22 và tiền lệ tính từ lịch sử trong máy. Không báo lại mỗi ngày khi RSI vẫn nằm dưới mốc. 8 test.
+
+**Thử trên dữ liệu thật:** ngày 07/02/2026 ra đúng tin "RSI trở lại trên 30 + nến ngày tăng từ 10%"; ngày 12/06/2026 ra "RSI trở lại trên 30"; nến đóng 21/11/2026 ra "RSI xuống dưới 20".
+
+## Bước 24. Giá từ đỉnh giảm có nhanh hơn giá từ đáy đi lên không
+
+**Anh yêu cầu:** nghiên cứu việc giá trên đỉnh giảm sẽ nhanh hơn giá ở đáy đi lên trong thị trường coin.
+
+**Cách đo:** dùng thang log để hai chiều cân nhau (giảm 20% tương đương tăng 25%; giảm 30% tương đương tăng 43%; giảm 50% tương đương tăng 100%). Chia giá đóng nến ngày thành các sóng: một đỉnh được xác nhận khi giá giảm đủ ngưỡng từ đó, một đáy được xác nhận khi giá tăng đủ ngưỡng. So "số ngày từ đỉnh đến khi giảm đủ ngưỡng" với "số ngày từ đáy đến khi tăng đủ ngưỡng". 45 coin và riêng BTC.
+
+**Số ngày để đi hết ngưỡng (sóng ở giữa), nến ngày:**
+
+| Ngưỡng | 45 coin: từ đỉnh xuống | 45 coin: từ đáy lên | BTC: xuống | BTC: lên |
+|---|---|---|---|---|
+| giảm 20% / tăng 25% | 9 ngày (1.122 sóng) | 9 ngày (1.134 sóng) | 24 ngày (15 sóng) | 23 ngày (15 sóng) |
+| giảm 30% / tăng 43% | 17 ngày (517 sóng) | 21 ngày (528 sóng) | 33 ngày (5 sóng) | 44 ngày (5 sóng) |
+| giảm 50% / tăng 100% | 54 ngày (176 sóng) | 57 ngày (185 sóng) | quá ít | quá ít |
+
+- Ở ngưỡng 20% và 50%: hai chiều gần bằng nhau. Ở ngưỡng 30%: giảm nhanh hơn khoảng 20%, đúng ở 28/41 coin.
+- Theo giai đoạn: trước 2022 giảm nhanh hơn rõ (ngưỡng 50%: 30 so với 46 ngày); từ 2024 gần bằng nhau (63 so với 65 ngày).
+- Tính trên cả sóng (từ đỉnh tới đáy, từ đáy tới đỉnh): sóng lên của các coin còn ngắn hơn và nhanh hơn sóng xuống (1,57% so với 1,26% mỗi ngày ở ngưỡng 30%).
+- Khung 4 giờ cho kết quả tương tự.
+
+**Ngày biến động lớn (thang log):**
+
+| | Ngày giảm trên 10% | Ngày tăng trên 10% | Ngày xấu nhất | Ngày tốt nhất | Độ lệch |
+|---|---|---|---|---|---|
+| 45 coin (83.009 ngày) | 2.363 | 2.685 | −52% | +392% | +0,56 |
+| BTC (2.632 ngày) | 19 | 15 | −40% | +20% | −1,46 |
+
+- BTC: ngày sập lớn hơn hẳn ngày bật (−40% so với +20%) – đây là chỗ nhận định của anh đúng rõ nhất.
+- Các coin nhỏ thì ngược lại: ngày tăng cực lớn nhiều hơn ngày giảm cực lớn.
+- Cửa sổ 7 ngày của BTC: 1% xấu nhất là −21%, 1% tốt nhất là +24%. Cửa sổ 30 ngày: −35% và +55%.
+
+**Sau một ngày giảm mạnh thì hôm sau hay bật lại; sau một ngày tăng mạnh thì không:**
+
+| Ngày biến động trên 10% | Hôm sau tăng | Trung bình hôm sau |
+|---|---|---|
+| 45 coin, sau ngày giảm (2.359 ngày) | 58% | +1,46% |
+| 45 coin, sau ngày tăng (2.685 ngày) | 45% | +0,09% |
+| BTC, sau ngày giảm (19 ngày) | 68% | +2,17% |
+| BTC, sau ngày tăng (15 ngày) | 40% | −0,31% |
+
+**Kết luận:** nhận định "giảm từ đỉnh nhanh hơn tăng từ đáy" chỉ đúng một phần. Đúng với BTC ở cú sập một ngày và ở mức giảm cỡ 30%; đúng hơn ở giai đoạn trước 2022. Tính chung trên thang log thì hai chiều đi với tốc độ gần bằng nhau, và với các coin nhỏ thì chiều lên còn có nhiều ngày cực lớn hơn. Cảm giác "giảm nhanh hơn" một phần đến từ phép tính phần trăm: giảm 50% rồi phải tăng 100% mới về chỗ cũ.
+
+**Giới hạn:** đỉnh và đáy chỉ biết sau khi giá đã đảo chiều đủ ngưỡng, nên đây là mô tả hình dạng thị trường, không dùng để vào lệnh. BTC chỉ có 3–15 sóng tùy ngưỡng. Danh sách coin là top 50 hiện tại nên chiều lên có phần được thổi lên.
+
 ---
 
 ## Những điều chưa làm, chưa chắc
@@ -586,7 +638,7 @@ Số trung bình bị đợt 3/2020 kéo lên rất mạnh; cột "thấp nhất
 | Luật trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "luat ADX"), sổ `data\tin_hieu_theo_doi.json` |
 | Test | `tests\test_h1_so_xu_huong.py`, `test_h2_adx.py`, `test_h3_so_adx.py` |
 | Tổ hợp ADX + vùng giá trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "to hop ADX + VUNG GIA"), test `tests\test_h5_so_vung_gia.py` |
-| Script đo của Bước 2, 6–12, 15, 17–20, 22 (chạy một lần, không có test) | `docs\h_adx_script\` |
+| Script đo của Bước 2, 6–12, 15, 17–20, 22, 24 (chạy một lần, không có test) | `docs\h_adx_script\` |
 
 Cách chạy lại một script đo, ví dụ Bước 12:
 
