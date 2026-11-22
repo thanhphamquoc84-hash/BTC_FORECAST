@@ -18,6 +18,7 @@ Mọi số liệu chỉ để tham khảo, không phải khuyến nghị đầu 
 6. **Kết hợp ADX với vùng giá:** lợi thế đến từ vùng giá, không phải ADX. Ở khung ngày, đặt mua chờ ở cận dưới biên độ 70% rồi bán cuối ngày cho trung bình +0,47% mỗi lần khớp sau phí (từ 2024); lọc thêm coin TĂNG + BTC TĂNG thì năm nào cũng dương nhưng mỏng dần (2026: +0,25%). Không có cắt lỗ. Đã đưa vào sổ theo dõi.
 7. **RSI:** vùng giữa 30–70 không cho thông tin. Quá bán chỉ ổn định ở nến 1 giờ dưới 20 (trên 45 coin, không đúng cho riêng BTC). RSI rất cao không phải tín hiệu giảm. Với nến ngày, quá bán tốt khi cả thị trường cùng quá bán và ở ngày thứ 1–2; kéo dài từ ngày thứ 5 thì xấu. RSI nến ngày dưới 30 của BTC từng hay hồi nhưng 4 đợt gần nhất đều giảm tiếp.
 8. **Đỉnh và đáy:** trên thang log, giá từ đỉnh giảm và giá từ đáy tăng đi với tốc độ gần bằng nhau; giảm nhanh hơn rõ chỉ ở BTC trong cú sập một ngày (−40% so với ngày tốt nhất +20%) và ở mức giảm cỡ 30%. Sau ngày giảm trên 10%, hôm sau hay bật lại (58% số lần với các coin, 68% với BTC).
+9. **Bán gần đỉnh (BTC):** không cách nào làm được ổn định. Các cách báo quá nóng (RSI cao) báo quá sớm; các cách đi sau giá (giảm 5% từ đỉnh 90 ngày, đóng dưới MA20) có mặt ở 12/13 đỉnh lớn với giá bán thấp hơn đỉnh 7,5–9,6% nhưng báo giả nhiều trong thị trường tăng.
 
 ---
 
@@ -614,6 +615,50 @@ Số trung bình bị đợt 3/2020 kéo lên rất mạnh; cột "thấp nhất
 
 **Giới hạn:** đỉnh và đáy chỉ biết sau khi giá đã đảo chiều đủ ngưỡng, nên đây là mô tả hình dạng thị trường, không dùng để vào lệnh. BTC chỉ có 3–15 sóng tùy ngưỡng. Danh sách coin là top 50 hiện tại nên chiều lên có phần được thổi lên.
 
+## Bước 25. Tìm cách bán gần đỉnh – áp dụng cho BTC
+
+**Anh yêu cầu:** "Tôi muốn tìm phương án để bán gần đỉnh. Áp dụng BTC."
+
+**Cách đo:** BTC nến ngày (2.633 nến từ 09/2019). Thử 25 cách báo bán, mỗi cách chỉ dùng dữ liệu có tới lúc báo; các lần báo cách nhau dưới 10 ngày gộp làm một. Chấm mỗi lần báo bằng ba số:
+- **Cách đỉnh:** giá lúc báo so với giá đóng cao nhất trong 90 ngày trước và 90 ngày sau (0% = đúng đỉnh).
+- **Bỏ lỡ:** sau khi báo, giá còn lên thêm tối đa bao nhiêu trước khi rơi 20% dưới giá báo.
+- **Né được:** giá thấp nhất trong 90 ngày sau so với giá báo.
+
+Một lần báo được tính là **gần đỉnh** khi cách đỉnh không quá 10% và bỏ lỡ không quá 10%. Ngoài ra, với 13 **đỉnh lớn** (sau đó giá giảm từ 20%), xem cách nào có báo trong vòng 21 ngày quanh đỉnh và ở giá nào.
+
+**13 đỉnh lớn của BTC trông thế nào lúc tạo đỉnh:** RSI nến ngày từ 62 đến 90, đỉnh ở giữa khoảng 68; chỉ 4/13 đỉnh có RSI trên 75. Giá so với đường trung bình 200 ngày từ −26% đến +183%. Tức là không có một mức "quá mua" chung cho các đỉnh.
+
+**Kết quả chính:**
+
+| Cách báo | Số lần | Gần đỉnh | Bỏ lỡ (lần ở giữa) | Bắt được trong 13 đỉnh lớn | Giá bán so với đỉnh | Sớm / muộn |
+|---|---|---|---|---|---|---|
+| Bán vào một ngày bất kỳ (để so) | | 14% | +41,8% | | | |
+| RSI ngày lên trên 70 | 32 | 19% | +104,7% | 7 | −0,9% | sớm 7 ngày |
+| RSI ngày lên trên 80 | 15 | 13% | +182,8% | 3 | −21,9% | sớm 11 ngày |
+| RSI ngày rơi xuống khỏi 70 | 31 | 23% | +69,5% | 9 | −4,9% | muộn 1 ngày |
+| RSI tuần lên trên 80 | 5 | 0% | +139,1% | 2 | −23,0% | sớm 12 ngày |
+| Giá cao hơn MA200 từ 30% | 16 | 19% | +182,1% | 2 | −9,7% | sớm 9 ngày |
+| Phân kỳ âm RSI | 19 | 32% | +35,1% | 5 | 0,0% | đúng ngày |
+| Giảm 5% từ đỉnh 90 ngày | 36 | 28% | +26,0% | 12 | −7,5% | muộn 3 ngày |
+| Giảm 8% từ đỉnh 90 ngày | 33 | 21% | +44,1% | 10 | −10,8% | muộn 3 ngày |
+| Giảm 10% từ đỉnh 90 ngày | 26 | 0% | +36,9% | 10 | −11,0% | muộn 4 ngày |
+| Đóng dưới MA20 sau khi lập đỉnh 90 ngày | 35 | 26% | +43,7% | 12 | −9,6% | muộn 4 ngày |
+| Đóng dưới MA50 sau khi lập đỉnh 90 ngày | 25 | 20% | +18,0% | 8 | −10,6% | muộn 11 ngày |
+| MA20 cắt xuống MA50 | 26 | 12% | +25,3% | 9 | −11,7% | muộn 17 ngày |
+| +DI cắt xuống −DI khi ADX trên 25 | 22 | 18% | +40,4% | 7 | −11,1% | muộn 6 ngày |
+
+**Điều rút ra:**
+
+1. **Không cách nào bán gần đỉnh một cách ổn định.** Tốt nhất cũng chỉ khoảng 1/3 số lần báo là gần đỉnh (bán bừa: 14%).
+2. **Các cách báo "quá nóng" (RSI cao, giá xa đường trung bình) báo quá sớm.** Sau khi RSI ngày lên trên 80, giá còn lên thêm +183% ở lần điển hình. Chúng phù hợp để biết thị trường đang mạnh, không phải để bán.
+3. **Các cách "đi sau đỉnh" bắt được gần hết các đỉnh lớn nhưng báo giả nhiều.** "Giảm 5% từ đỉnh 90 ngày" và "đóng dưới MA20" có mặt ở 12/13 đỉnh lớn, bán ở giá thấp hơn đỉnh 7,5–9,6%, muộn 3–4 ngày. Đổi lại, 36 lần báo chỉ có 13 đỉnh thật; các lần báo giả trong đợt tăng 2020–2021 và 2023–2024 bỏ lỡ hàng trăm phần trăm.
+4. **Phân kỳ âm RSI là cách duy nhất từng trúng đúng ngày đỉnh** (5/13 đỉnh lớn), nhưng chỉ bắt được 5 đỉnh và cũng báo giả nhiều trong đợt tăng mạnh.
+5. **Kết quả phụ thuộc mạnh vào giai đoạn.** "Giảm 5% từ đỉnh 90 ngày": trước tháng 12/2024 có 25 lần báo, 3 lần gần đỉnh; từ tháng 12/2024 có 11 lần báo, 7 lần gần đỉnh. Trong thị trường tăng dài các cách này liên tục bán hớ; trong thị trường đi ngang rồi giảm thì chúng làm tốt.
+
+**Kết luận:** bán đúng đỉnh không làm được bằng các chỉ số thông dụng. Thứ làm được là bán sau đỉnh khoảng 5–10% bằng một quy tắc đi sau giá, và chấp nhận rằng trong thị trường tăng mạnh quy tắc đó sẽ báo giả nhiều lần.
+
+**Giới hạn:** một coin, 13 đỉnh lớn, 7 năm; "gần đỉnh" được chấm bằng dữ liệu về sau nên chỉ dùng để so các cách với nhau; chưa đo phần mua lại sau khi bán, nên chưa biết một chiến lược trọn vẹn sẽ ra sao; chưa trừ phí.
+
 ---
 
 ## Những điều chưa làm, chưa chắc
@@ -638,7 +683,7 @@ Số trung bình bị đợt 3/2020 kéo lên rất mạnh; cột "thấp nhất
 | Luật trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "luat ADX"), sổ `data\tin_hieu_theo_doi.json` |
 | Test | `tests\test_h1_so_xu_huong.py`, `test_h2_adx.py`, `test_h3_so_adx.py` |
 | Tổ hợp ADX + vùng giá trong sổ | `lavita\canh_bao\lavita_theo_doi.py` (phần "to hop ADX + VUNG GIA"), test `tests\test_h5_so_vung_gia.py` |
-| Script đo của Bước 2, 6–12, 15, 17–20, 22, 24 (chạy một lần, không có test) | `docs\h_adx_script\` |
+| Script đo của Bước 2, 6–12, 15, 17–20, 22, 24, 25 (chạy một lần, không có test) | `docs\h_adx_script\` |
 
 Cách chạy lại một script đo, ví dụ Bước 12:
 
