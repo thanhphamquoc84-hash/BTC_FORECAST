@@ -29,6 +29,8 @@ LOAI = {   # ma: (ten, uu tien, gian cach gio, mo ta)
     'btc_day': ('BTC chạm đáy các khung', 'thuong', 3, 'Nến 1 giờ của BTC vừa có giá thấp hơn mọi mức thấp nhất của 7 ngày / 30 ngày / 90 ngày / 1 năm trước đó. Giá thấp nhất tính đến giờ chưa chắc là đáy thật; tin kèm số liệu quá khứ. Xem nhanh: /daydinh.'),
     'btc_dinh': ('BTC chạm đỉnh các khung', 'thuong', 3, 'Nến 1 giờ của BTC vừa có giá cao hơn mọi mức cao nhất của 7 ngày / 30 ngày / 90 ngày / 1 năm trước đó. Giá cao nhất tính đến giờ chưa chắc là đỉnh thật; tin kèm số liệu quá khứ. Xem nhanh: /daydinh.'),
 }
+LOAI['rsi_btc'] = ('RSI nến ngày của BTC vượt mốc', 'thuong', 20, 'Nến ngày của BTC (đóng 07:00) vừa có RSI xuống dưới 30 / dưới 20, trở lại trên 30, lên trên 70, '
+                   'hoặc tăng / giảm từ 10% trong một ngày. Mỗi ngày tối đa 1 tin, kèm tiền lệ trong lịch sử. Chỉ là thông tin – phần mềm không đặt lệnh.')
 KHUNG_GAY = ('4h', '1d', '1w')
 MAC_DINH = dict(bat=True, telegram=True, loai={k: True for k in LOAI}, yen_lang=dict(bat=True, tu=22, den=7), he_so_vung_rong=1.5, nguong_danh_muc=10)
 GHI_CHU = 'Tham khảo, không phải khuyến nghị đầu tư.'
@@ -264,6 +266,10 @@ def tim_su_kien(goc=None, bay_gio=None, coins=None, doi_cu=None, he_so=1.5, nguo
         pass
     try:                                                  # D9: BTC cham day / dinh cac khung
         ra += __import__('lavita_btc_day_dinh').su_kien(goc, bay_gio)
+    except Exception:
+        pass
+    try:                                                  # H7: RSI nen ngay cua BTC vuot moc
+        ra += __import__('lavita_rsi_btc').su_kien(goc, bay_gio)
     except Exception:
         pass
     kc = (_json(goc, 'canh_bao_kiem_chung.json') or {}).get('coin') or {}

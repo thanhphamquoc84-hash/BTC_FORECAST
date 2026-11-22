@@ -285,32 +285,8 @@ def muc_adx(goc, coins, bay_gio=None, toi_da=6):
 
 
 def rsi_ngay_btc(c, bay_gio, coin='BTCUSDT'):
-    """H6: RSI(14) nen NGAY cua 1 coin tren toan bo lich su + chuoi ngay lien tiep duoi 30 / tren 70 + TIEN LE trong chinh lich su do. -> dict hoac None."""
-    import lavita_adx as AD
-    import lavita_theo_doi as TD
-    r = c.execute("SELECT open_time, high, low, close FROM klines WHERE symbol=? AND interval='1h' AND open_time<=? ORDER BY open_time", (coin, bay_gio - 3600000)).fetchall()
-    nen = AD.gop([(int(t), float(h), float(l), float(cl)) for t, h, l, cl in r], 24)
-    if len(nen) < 100:
-        return None
-    gia = [x[3] for x in nen]
-    rsi = TD.rsi_wilder(gia)
-    bat = 70                                              # bo doan dau RSI chua on dinh
-    duoi, tren, k1, k2 = [0] * len(gia), [0] * len(gia), 0, 0
-    for i in range(bat, len(gia)):
-        k1 = k1 + 1 if rsi[i] < 30 else 0
-        k2 = k2 + 1 if rsi[i] > 70 else 0
-        duoi[i], tren[i] = k1, k2
-    ra = dict(rsi=rsi[-1], rsi_truoc=rsi[-2], gia=gia[-1], luc=nen[-1][0], duoi_30=duoi[-1], tren_70=tren[-1], so_ngay=len(gia) - bat,
-              ngay_duoi_20=sum(1 for v in rsi[bat:] if v < 20), tu_nam=time.gmtime(nen[bat][0] / 1000).tm_year, tien_le=None)
-    ds, ten = (duoi, 'dưới 30') if duoi[-1] else (tren, 'trên 70') if tren[-1] else (None, None)
-    if ds:
-        moc = min(ds[-1], 7)                              # dot hien tai da sang ngay thu k: lay tien le o ngay thu min(k, 7) de con du so lan
-        vt = [i for i in range(bat, len(gia) - 1) if ds[i] == moc and i != len(gia) - 1 and not (ds[-1] >= moc and i > len(gia) - 1 - ds[-1])]
-        s7 = sorted(gia[i + 7] / gia[i] - 1 for i in vt if i + 7 < len(gia))
-        s30 = [gia[i + 30] / gia[i] - 1 for i in vt if i + 30 < len(gia)]
-        ra['tien_le'] = dict(ten=ten, moc=moc, n7=len(s7), len7=sum(1 for v in s7 if v > 0), giua7=(s7[len(s7) // 2] if len(s7) % 2 else (s7[len(s7) // 2 - 1] + s7[len(s7) // 2]) / 2) if s7 else None,
-                             n30=len(s30), len30=sum(1 for v in s30 if v > 0))
-    return ra
+    """H6: RSI(14) nen NGAY + chuoi ngay duoi 30 / tren 70 + tien le (ma that o lavita_rsi_btc.rsi_ngay)."""
+    return __import__('lavita_rsi_btc').rsi_ngay(c, bay_gio, coin)
 
 
 def muc_rsi(c, bay_gio):
