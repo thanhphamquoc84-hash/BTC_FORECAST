@@ -70,6 +70,13 @@ DS = [
          nhan_dinh='Là cách giảm rủi ro, không phải kiếm thêm: gần như tổ hợp nào cũng giảm mức sụt, nhưng rất ít tổ hợp lời hơn giữ suốt ở cả hai giai đoạn. '
                    'Năm tăng mạnh chỉ được khoảng một nửa giữ suốt; năm giảm thì né được phần lớn. Đa số lần bán là bán hớ nhẹ.',
          gioi_han='Tổ hợp đứng đầu được chọn từ 120 tổ hợp nên có phần may mắn. Một coin, một đoạn lịch sử. Khớp ở giá đóng nến ngày; chưa tính thuế và trượt giá.'),
+    dict(ma='sut_giam_lon', ten='Cảnh báo trước đợt sụt giảm lớn (BTC)', nhom='Đỉnh và đáy', nang=False, viet='23/11/2026',
+         cau_hoi='Có điều kiện nào (giá so với MA50, funding, Open Interest, Long/Short, biến động kỳ vọng, dòng tiền ETF…) hay bật trước khi BTC giảm từ 10% trong 3 ngày hoặc 15% trong 7 ngày không?',
+         nhan_dinh='Không điều kiện nào về giá hay phái sinh báo trước được đợt sụt giảm lớn một cách ổn định. "Giá dưới MA50" bật gần một nửa thời gian nên bắt được khoảng một nửa số đợt, đúng bằng mức bắt được nhờ may. Funding nóng, Open Interest tăng mạnh, Long đông đều không hơn mức nền. '
+                   '"Đã giảm từ 5% trong 3 ngày" và "RSI dưới 30" có tỷ lệ trúng cao nhưng gần như không bắt được ngày đầu của đợt nào: chúng bật khi đợt giảm đã chạy rồi. Riêng "ETF rút ròng từ 1 tỷ USD trong 5 phiên" hơn mức may rõ nhất (bắt 4/8 đợt từ 2024, trong khi chỉ bật 10% thời gian), '
+                   'nhưng ETF mới có từ 2024 nên chưa có giai đoạn khác để kiểm lại.',
+         gioi_han='Một coin; từ 2024 chỉ có 8 đợt, nên số của từng điều kiện có thể đổi nhiều khi thêm vài đợt. Mười sáu điều kiện cùng được thử, cái đứng đầu có phần may. Điều kiện ETF không có phần "trước 2024" để chọn trước rồi kiểm sau. '
+                  'Các điều kiện cho biết mức rủi ro đang cao hay thấp, không cho biết thời điểm. Open Interest, Long/Short có từ 09/2020, DVOL từ 03/2021.'),
 ]
 THEO_MA = {x['ma']: x for x in DS}
 
@@ -812,7 +819,167 @@ def do_adx_vung_gia(goc, db, coins=None):
     return dict(bang=bang)
 
 
-HAM = dict(xu_huong_adx=do_xu_huong_adx, adx_ghep=do_adx_ghep, adx_vung_gia=do_adx_vung_gia, rsi_btc_ngay=do_rsi_btc_ngay, rsi_su_kien=do_rsi_su_kien, rsi_qua_ban_ngay=do_rsi_qua_ban_ngay, dinh_day=do_dinh_day,
+# ------------------------------------------------------------------ 10. canh bao truoc dot sut giam lon cua BTC (H10)
+SG_3, SG_7 = -0.10, -0.15          # "sut giam lon": gia dong thap nhat trong 3 ngay toi <= -10% HOAC trong 7 ngay toi <= -15%
+SG_TRUOC = 3                       # "bat duoc" = dieu kien da bat trong 3 ngay truoc ngay dau dot (tinh ca ngay dau)
+
+
+def _chuoi(db, ten):
+    """Chuoi `series` cua CSDL -> (ts ms tang dan, gia tri) dang numpy; thieu bang / thieu chuoi -> 2 mang rong."""
+    import sqlite3
+    import numpy as np
+    try:
+        c = sqlite3.connect('file:%s?mode=ro' % str(db).replace(chr(92), '/'), uri=True, timeout=30)
+        try:
+            r = c.execute('SELECT ts, value FROM series WHERE name=? AND value IS NOT NULL ORDER BY ts', (ten,)).fetchall()
+        finally:
+            c.close()
+    except Exception:
+        r = []
+    if not r:
+        return np.array([], dtype='int64'), np.array([], dtype=float)
+    a = np.array(r, dtype=float)
+    return a[:, 0].astype('int64'), a[:, 1]
+
+
+def _tai_luc(ts, v, luc):
+    """Gia tri MOI NHAT da co tai tung moc `luc` (ms) - khong nhin truoc; chua co -> nan."""
+    import numpy as np
+    if not len(ts):
+        return np.full(len(luc), np.nan)
+    i = np.searchsorted(ts, luc, side='right') - 1
+    return np.where(i >= 0, v[np.clip(i, 0, len(v) - 1)], np.nan)
+
+
+def _nhan_sut_giam(c):
+    """c: gia dong nen ngay -> mang bool: tu ngay t, dot sut giam lon xay ra trong nhung ngay toi (7 ngay cuoi chua biet = False)."""
+    import numpy as np
+    n = len(c)
+    y = np.zeros(n, bool)
+    for i in range(n - 1):
+        m3 = c[i + 1:i + 4].min() / c[i] - 1
+        m7 = c[i + 1:i + 8].min() / c[i] - 1
+        y[i] = (m3 <= SG_3) or (m7 <= SG_7)
+    return y
+
+
+def _cac_dot(y, cach=7):
+    """-> [(vi tri ngay dau, vi tri ngay cuoi)] ; 2 ngay canh bao cach nhau > `cach` ngay la 2 dot."""
+    import numpy as np
+    ds, dau, truoc = [], None, None
+    for i in np.where(y)[0]:
+        if dau is None or i - truoc > cach:
+            if dau is not None:
+                ds.append((int(dau), int(truoc)))
+            dau = i
+        truoc = i
+    if dau is not None:
+        ds.append((int(dau), int(truoc)))
+    return ds
+
+
+def do_sut_giam_lon(goc, db, coins=None):
+    import numpy as np
+    import pandas as pd
+    d = _nen_ngay(db, 'BTCUSDT')
+    c = d.c.values.astype(float)
+    n = len(c)
+    luc = np.asarray(d.luc.dt.tz_localize(None) if getattr(d.luc.dt, 'tz', None) is not None else d.luc).astype('datetime64[ms]').astype('int64')
+    nam = d.luc.dt.year.values
+    S_ = pd.Series
+    y = _nhan_sut_giam(c)
+
+    def pv(s, w):                                   # phan vi cua gia tri hom nay trong w ngay gan nhat (0-100)
+        return S_(s).rolling(w).apply(lambda x: (x <= x[-1]).mean() * 100, raw=True).values
+    ma20, ma50 = S_(c).rolling(20).mean().values, S_(c).rolling(50).mean().values
+    r = np.r_[np.nan, np.diff(np.log(c))]
+    rv30 = S_(r).rolling(30).std().values
+    rsi = _rsi(c)
+    b = pd.DataFrame(dict(open=d.o.values, high=d.h.values, low=d.l.values, close=c, volume=d.v.values))
+    adx_st = _adx_st(b)[0]
+    NGAY = 86400000
+    # --- chuoi ngoai gia (co the thieu o CSDL nho / giai doan dau): thieu -> nan -> dieu kien khong tinh cho ngay do
+    f_ts, f_v = _chuoi(db, 'BTCUSDT:funding')
+    f7 = _tai_luc(f_ts, S_(f_v).rolling(21, min_periods=15).mean().values, luc) if len(f_ts) else np.full(n, np.nan)      # 21 lan = 7 ngay
+    o_ts, o_v = _chuoi(db, 'BTCUSDT:oi_arc')
+    oi, oi7 = _tai_luc(o_ts, o_v, luc), _tai_luc(o_ts, o_v, luc - 7 * NGAY)
+    l_ts, l_v = _chuoi(db, 'BTCUSDT:ls_ratio_arc')
+    ls = _tai_luc(l_ts, l_v, luc)
+    v_ts, v_v = _chuoi(db, 'BTCUSDT:dvol')
+    dvol = _tai_luc(v_ts, v_v, luc)
+    e_ts, e_v = _chuoi(db, 'BTCUSDT:etf_flow')                                        # trieu USD / phien, moc = 00:00 UTC hom sau (khong dung som)
+    e5 = _tai_luc(e_ts, S_(e_v).rolling(5).sum().values, luc) if len(e_ts) else np.full(n, np.nan)
+    e3 = _tai_luc(e_ts, S_((e_v < 0).astype(float)).rolling(3).sum().values, luc) if len(e_ts) else np.full(n, np.nan)
+    if len(e_ts):                                                                    # so ETF cu hon 4 ngay (nghi le / ngung cap nhat) -> khong dung
+        cu = luc - _tai_luc(e_ts, e_ts.astype(float), luc) > 4 * NGAY
+        e5[cu], e3[cu] = np.nan, np.nan
+    with np.errstate(invalid='ignore', divide='ignore'):
+        DK = [
+            ('Giá dưới MA50', c < ma50, ma50),
+            ('MA20 dưới MA50', ma20 < ma50, ma50),
+            ('Giá cao hơn MA50 từ 10% (kéo căng)', c > ma50 * 1.10, ma50),
+            ('Đã giảm từ 5% trong 3 ngày qua', np.r_[np.full(3, np.nan), c[3:] / c[:-3] - 1] <= -0.05, np.r_[np.full(3, np.nan), c[3:]]),
+            ('RSI nến ngày dưới 30', rsi < 30, rsi),
+            ('ADX nến ngày báo GIẢM', adx_st == -1, np.where(np.arange(n) >= 60, 1.0, np.nan)),
+            ('Biến động 30 ngày trong 20% thấp nhất của 180 ngày (lặng sóng)', pv(rv30, 180) <= 20, pv(rv30, 180)),
+            ('Biến động 30 ngày trong 20% cao nhất của 180 ngày', pv(rv30, 180) >= 80, pv(rv30, 180)),
+            ('Funding nóng (trung bình 7 ngày trên 0,01% và trong 10% cao nhất của 90 ngày)', (f7 > 0.0001) & (pv(f7, 90) >= 90), pv(f7, 90)),
+            ('Funding âm (trung bình 7 ngày dưới 0)', f7 < 0, f7),
+            ('Open Interest tăng từ 10% trong 7 ngày', oi / oi7 - 1 >= 0.10, oi / oi7),
+            ('Long/Short trong 10% cao nhất của 90 ngày (Long đông)', pv(ls, 90) >= 90, pv(ls, 90)),
+            ('Biến động kỳ vọng (DVOL) cao hơn biến động thực 30 ngày từ 1,3 lần', dvol / (rv30 * np.sqrt(365) * 100) >= 1.3, dvol / rv30),
+            ('ETF rút ròng từ 1 tỷ USD trong 5 phiên', e5 <= -1000, e5),
+            ('ETF rút ròng 3 phiên liên tiếp', e3 >= 3, e3),
+            ('Giá dưới MA50 và đã giảm từ 5% trong 3 ngày qua', (c < ma50) & (np.r_[np.full(3, np.nan), c[3:] / c[:-3] - 1] <= -0.05), ma50),
+        ]
+    hop_le = np.zeros(n, bool)
+    hop_le[200:n - 7] = True                          # bo doan chua du lich su va 7 ngay cuoi chua co ket qua
+    dot = [(a, z) for a, z in _cac_dot(y) if hop_le[a]]
+    kiem = nam >= NAM_KIEM
+
+    def do(bat, co, ky):
+        """ky: mang bool chon giai doan. -> [bat % thoi gian, trung khi bat, so voi nen, bat duoc dot (ngau nhien cung bat)]"""
+        m = hop_le & ky & np.isfinite(np.where(np.isfinite(co), 1.0, np.nan))
+        if m.sum() < 100:
+            return ['–', '–', '–', '–']
+        on = bat & m
+        nen = y[m].mean()
+        gan = S_(on.astype(float)).rolling(SG_TRUOC + 1, min_periods=1).max().values > 0          # da bat trong 3 ngay truoc (tinh ca hom do)
+        ds = [a for a, _ in dot if m[a]]
+        bat_duoc = '%d/%d' % (sum(bool(gan[a]) for a in ds), len(ds)) if ds else '0/0'
+        trung = y[on].mean() if on.sum() >= 10 else np.nan
+        return [T(on.sum() / m.sum()), '–' if trung != trung else P(trung, 1, False), '–' if trung != trung or not nen else ('%.1f lần' % (trung / nen)).replace('.', ','),
+                '%s (ngẫu nhiên: %s)' % (bat_duoc, T(gan[m].mean()))]
+    dong = [[ten] + do(bat, co, ~kiem) + do(bat, co, kiem) for ten, bat, co in DK]
+    nen_h, nen_k = y[hop_le & ~kiem].mean() if (hop_le & ~kiem).any() else np.nan, y[hop_le & kiem].mean() if (hop_le & kiem).any() else np.nan
+    b_dk = dict(tieu_de='Các điều kiện cảnh báo – trước %d và từ %d' % (NAM_KIEM, NAM_KIEM),
+                cot=['Điều kiện (xét lúc nến ngày đóng)', 'Trước %d: bật' % NAM_KIEM, 'trúng khi bật', 'so với nền', 'bắt được đợt', 'Từ %d: bật' % NAM_KIEM, 'trúng khi bật', 'so với nền', 'bắt được đợt'],
+                dong=dong,
+                ghi_chu='Sụt giảm lớn = giá đóng thấp nhất trong 3 ngày tới giảm từ 10%%, hoặc trong 7 ngày tới giảm từ 15%%. Tỷ lệ nền (ngày bất kỳ nằm ngay trước một đợt): trước %d là %s, từ %d là %s. '
+                        '"Trúng khi bật" = trong các ngày điều kiện bật, bao nhiêu ngày nằm ngay trước một đợt. "So với nền" bằng 1 lần nghĩa là điều kiện không có giá trị. '
+                        '"Bắt được đợt" = điều kiện đã bật trong 3 ngày trước ngày đầu của đợt; số trong ngoặc là tỷ lệ một ngày bất kỳ cũng thỏa điều đó, tức mức bắt được nhờ may. '
+                        'Dấu – là chưa có dữ liệu ở giai đoạn đó hoặc bật dưới 10 ngày.' % (NAM_KIEM, P(nen_h, 1, False), NAM_KIEM, P(nen_k, 1, False)))
+    d_nam = []
+    for nm in sorted(set(nam[hop_le])):
+        m = hop_le & (nam == nm)
+        d_nam.append([str(nm), S(m.sum()), S(sum(1 for a, _ in dot if nam[a] == nm)), S(y[m].sum()), P(y[m].mean(), 1, False)])
+    b_nam = dict(tieu_de='Số đợt sụt giảm lớn của BTC theo năm', cot=['Năm', 'Số ngày xét', 'Số đợt', 'Số ngày nằm ngay trước một đợt', 'Tỷ lệ nền'], dong=d_nam)
+    bang = [b_dk, b_nam]
+    d_dot = []
+    for a, z in dot:
+        if nam[a] < NAM_KIEM:
+            continue
+        day = c[a:min(n, z + 8)].min()
+        bat = [ten.split(' (')[0] for ten, bt, co in DK if bool(S_((bt & np.isfinite(np.where(np.isfinite(co), 1.0, np.nan))).astype(float)).iloc[max(0, a - SG_TRUOC):a + 1].max() > 0)]
+        d_dot.append([_ngay(d.luc.iloc[a]), S(c[a]), S(day), P(day / c[a] - 1), '%d/%d' % (len(bat), len(DK)), '; '.join(bat) or '(không điều kiện nào)'])
+    if d_dot:
+        bang.append(dict(tieu_de='Các đợt từ %d và những điều kiện đã bật trong 3 ngày trước đó' % NAM_KIEM,
+                         cot=['Ngày đầu đợt', 'Giá đóng', 'Đáy sau đó', 'Mức giảm', 'Số điều kiện bật', 'Điều kiện đã bật'], dong=d_dot))
+    dang = [ten.split(' (')[0] for ten, bt, co in DK if bool(bt[-1]) and np.isfinite(co[-1])]
+    return dict(bang=bang, hien_tai='Nến ngày đóng %s, giá %s: đang bật %d/%d điều kiện%s' % (_ngay(d.luc.iloc[-1]), S(c[-1]), len(dang), len(DK), (' – ' + '; '.join(dang)) if dang else ''))
+
+
+HAM = dict(xu_huong_adx=do_xu_huong_adx, sut_giam_lon=do_sut_giam_lon, adx_ghep=do_adx_ghep, adx_vung_gia=do_adx_vung_gia, rsi_btc_ngay=do_rsi_btc_ngay, rsi_su_kien=do_rsi_su_kien, rsi_qua_ban_ngay=do_rsi_qua_ban_ngay, dinh_day=do_dinh_day,
            ban_gan_dinh=do_ban_gan_dinh, ban_mua_lai=do_ban_mua_lai)
 
 

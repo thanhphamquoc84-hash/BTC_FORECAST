@@ -1,0 +1,340 @@
+{
+ "ma": "sut_giam_lon",
+ "do_luc": 1795414562966,
+ "giay": 1.5,
+ "du_lieu_den": 1795413600000,
+ "bang": [
+  {
+   "tieu_de": "Các điều kiện cảnh báo – trước 2024 và từ 2024",
+   "cot": [
+    "Điều kiện (xét lúc nến ngày đóng)",
+    "Trước 2024: bật",
+    "trúng khi bật",
+    "so với nền",
+    "bắt được đợt",
+    "Từ 2024: bật",
+    "trúng khi bật",
+    "so với nền",
+    "bắt được đợt"
+   ],
+   "dong": [
+    [
+     "Giá dưới MA50",
+     "46%",
+     "7,5%",
+     "1,1 lần",
+     "13/25 (ngẫu nhiên: 51%)",
+     "44%",
+     "4,3%",
+     "1,7 lần",
+     "5/8 (ngẫu nhiên: 52%)"
+    ],
+    [
+     "MA20 dưới MA50",
+     "46%",
+     "8,3%",
+     "1,2 lần",
+     "12/25 (ngẫu nhiên: 49%)",
+     "43%",
+     "2,4%",
+     "1,0 lần",
+     "4/8 (ngẫu nhiên: 46%)"
+    ],
+    [
+     "Giá cao hơn MA50 từ 10% (kéo căng)",
+     "34%",
+     "4,8%",
+     "0,7 lần",
+     "11/25 (ngẫu nhiên: 39%)",
+     "18%",
+     "0,5%",
+     "0,2 lần",
+     "1/8 (ngẫu nhiên: 23%)"
+    ],
+    [
+     "Đã giảm từ 5% trong 3 ngày qua",
+     "13%",
+     "12,1%",
+     "1,8 lần",
+     "1/25 (ngẫu nhiên: 28%)",
+     "9%",
+     "9,9%",
+     "4,0 lần",
+     "1/8 (ngẫu nhiên: 21%)"
+    ],
+    [
+     "RSI nến ngày dưới 30",
+     "3%",
+     "8,3%",
+     "1,2 lần",
+     "0/25 (ngẫu nhiên: 6%)",
+     "3%",
+     "17,6%",
+     "7,1 lần",
+     "0/8 (ngẫu nhiên: 6%)"
+    ],
+    [
+     "ADX nến ngày báo GIẢM",
+     "26%",
+     "9,4%",
+     "1,4 lần",
+     "9/25 (ngẫu nhiên: 32%)",
+     "25%",
+     "4,1%",
+     "1,7 lần",
+     "3/8 (ngẫu nhiên: 30%)"
+    ],
+    [
+     "Biến động 30 ngày trong 20% thấp nhất của 180 ngày (lặng sóng)",
+     "26%",
+     "8,5%",
+     "1,3 lần",
+     "10/24 (ngẫu nhiên: 31%)",
+     "29%",
+     "1,7%",
+     "0,7 lần",
+     "3/8 (ngẫu nhiên: 34%)"
+    ],
+    [
+     "Biến động 30 ngày trong 20% cao nhất của 180 ngày",
+     "23%",
+     "8,3%",
+     "1,2 lần",
+     "6/24 (ngẫu nhiên: 27%)",
+     "27%",
+     "1,8%",
+     "0,7 lần",
+     "2/8 (ngẫu nhiên: 31%)"
+    ],
+    [
+     "Funding nóng (trung bình 7 ngày trên 0,01% và trong 10% cao nhất của 90 ngày)",
+     "10%",
+     "5,6%",
+     "0,8 lần",
+     "5/25 (ngẫu nhiên: 14%)",
+     "5%",
+     "2,0%",
+     "0,8 lần",
+     "1/8 (ngẫu nhiên: 6%)"
+    ],
+    [
+     "Funding âm (trung bình 7 ngày dưới 0)",
+     "8%",
+     "0,0%",
+     "0,0 lần",
+     "3/25 (ngẫu nhiên: 13%)",
+     "11%",
+     "0,0%",
+     "0,0 lần",
+     "0/8 (ngẫu nhiên: 14%)"
+    ],
+    [
+     "Open Interest tăng từ 10% trong 7 ngày",
+     "14%",
+     "7,9%",
+     "1,1 lần",
+     "7/22 (ngẫu nhiên: 30%)",
+     "6%",
+     "0,0%",
+     "0,0 lần",
+     "1/8 (ngẫu nhiên: 14%)"
+    ],
+    [
+     "Long/Short trong 10% cao nhất của 90 ngày (Long đông)",
+     "15%",
+     "12,9%",
+     "1,7 lần",
+     "7/21 (ngẫu nhiên: 29%)",
+     "18%",
+     "3,2%",
+     "1,3 lần",
+     "3/8 (ngẫu nhiên: 31%)"
+    ],
+    [
+     "Biến động kỳ vọng (DVOL) cao hơn biến động thực 30 ngày từ 1,3 lần",
+     "39%",
+     "8,5%",
+     "1,2 lần",
+     "10/19 (ngẫu nhiên: 50%)",
+     "28%",
+     "2,4%",
+     "1,0 lần",
+     "5/8 (ngẫu nhiên: 36%)"
+    ],
+    [
+     "ETF rút ròng từ 1 tỷ USD trong 5 phiên",
+     "–",
+     "–",
+     "–",
+     "–",
+     "10%",
+     "12,9%",
+     "5,1 lần",
+     "4/8 (ngẫu nhiên: 15%)"
+    ],
+    [
+     "ETF rút ròng 3 phiên liên tiếp",
+     "–",
+     "–",
+     "–",
+     "–",
+     "15%",
+     "7,6%",
+     "3,0 lần",
+     "4/8 (ngẫu nhiên: 27%)"
+    ],
+    [
+     "Giá dưới MA50 và đã giảm từ 5% trong 3 ngày qua",
+     "9%",
+     "16,5%",
+     "2,4 lần",
+     "1/25 (ngẫu nhiên: 20%)",
+     "7%",
+     "10,5%",
+     "4,3 lần",
+     "1/8 (ngẫu nhiên: 17%)"
+    ]
+   ],
+   "ghi_chu": "Sụt giảm lớn = giá đóng thấp nhất trong 3 ngày tới giảm từ 10%, hoặc trong 7 ngày tới giảm từ 15%. Tỷ lệ nền (ngày bất kỳ nằm ngay trước một đợt): trước 2024 là 6,8%, từ 2024 là 2,5%. \"Trúng khi bật\" = trong các ngày điều kiện bật, bao nhiêu ngày nằm ngay trước một đợt. \"So với nền\" bằng 1 lần nghĩa là điều kiện không có giá trị. \"Bắt được đợt\" = điều kiện đã bật trong 3 ngày trước ngày đầu của đợt; số trong ngoặc là tỷ lệ một ngày bất kỳ cũng thỏa điều đó, tức mức bắt được nhờ may. Dấu – là chưa có dữ liệu ở giai đoạn đó hoặc bật dưới 10 ngày."
+  },
+  {
+   "tieu_de": "Số đợt sụt giảm lớn của BTC theo năm",
+   "cot": [
+    "Năm",
+    "Số ngày xét",
+    "Số đợt",
+    "Số ngày nằm ngay trước một đợt",
+    "Tỷ lệ nền"
+   ],
+   "dong": [
+    [
+     "2020",
+     "284",
+     "4",
+     "8",
+     "2,8%"
+    ],
+    [
+     "2021",
+     "363",
+     "9",
+     "44",
+     "12,1%"
+    ],
+    [
+     "2022",
+     "365",
+     "10",
+     "40",
+     "11,0%"
+    ],
+    [
+     "2023",
+     "365",
+     "2",
+     "2",
+     "0,5%"
+    ],
+    [
+     "2024",
+     "366",
+     "2",
+     "7",
+     "1,9%"
+    ],
+    [
+     "2025",
+     "365",
+     "3",
+     "3",
+     "0,8%"
+    ],
+    [
+     "2026",
+     "320",
+     "3",
+     "16",
+     "5,0%"
+    ]
+   ]
+  },
+  {
+   "tieu_de": "Các đợt từ 2024 và những điều kiện đã bật trong 3 ngày trước đó",
+   "cot": [
+    "Ngày đầu đợt",
+    "Giá đóng",
+    "Đáy sau đó",
+    "Mức giảm",
+    "Số điều kiện bật",
+    "Điều kiện đã bật"
+   ],
+   "dong": [
+    [
+     "14/03/2024",
+     "73.072",
+     "61.937",
+     "−15,2%",
+     "4/16",
+     "Giá cao hơn MA50 từ 10%; Biến động 30 ngày trong 20% cao nhất của 180 ngày; Funding nóng; Biến động kỳ vọng"
+    ],
+    [
+     "30/07/2024",
+     "66.785",
+     "54.019",
+     "−19,1%",
+     "1/16",
+     "MA20 dưới MA50"
+    ],
+    [
+     "24/02/2025",
+     "96.258",
+     "84.250",
+     "−12,5%",
+     "6/16",
+     "Giá dưới MA50; MA20 dưới MA50; ADX nến ngày báo GIẢM; Biến động 30 ngày trong 20% thấp nhất của 180 ngày; Biến động kỳ vọng; ETF rút ròng 3 phiên liên tiếp"
+    ],
+    [
+     "07/03/2025",
+     "89.932",
+     "78.596",
+     "−12,6%",
+     "7/16",
+     "Giá dưới MA50; MA20 dưới MA50; ADX nến ngày báo GIẢM; Biến động 30 ngày trong 20% cao nhất của 180 ngày; Long/Short trong 10% cao nhất của 90 ngày; ETF rút ròng từ 1 tỷ USD trong 5 phiên; ETF rút ròng 3 phiên liên tiếp"
+    ],
+    [
+     "09/10/2025",
+     "123.306",
+     "110.644",
+     "−10,3%",
+     "3/16",
+     "Biến động 30 ngày trong 20% thấp nhất của 180 ngày; Open Interest tăng từ 10% trong 7 ngày; Biến động kỳ vọng"
+    ],
+    [
+     "28/01/2026",
+     "89.250",
+     "62.910",
+     "−29,5%",
+     "6/16",
+     "Giá dưới MA50; ADX nến ngày báo GIẢM; Long/Short trong 10% cao nhất của 90 ngày; Biến động kỳ vọng; ETF rút ròng từ 1 tỷ USD trong 5 phiên; ETF rút ròng 3 phiên liên tiếp"
+    ],
+    [
+     "30/05/2026",
+     "73.461",
+     "60.885",
+     "−17,1%",
+     "5/16",
+     "Giá dưới MA50; Biến động 30 ngày trong 20% thấp nhất của 180 ngày; Biến động kỳ vọng; ETF rút ròng từ 1 tỷ USD trong 5 phiên; ETF rút ròng 3 phiên liên tiếp"
+    ],
+    [
+     "08/11/2026",
+     "75.868",
+     "61.987",
+     "−18,3%",
+     "6/16",
+     "Giá dưới MA50; MA20 dưới MA50; Đã giảm từ 5% trong 3 ngày qua; Long/Short trong 10% cao nhất của 90 ngày; ETF rút ròng từ 1 tỷ USD trong 5 phiên; Giá dưới MA50 và đã giảm từ 5% trong 3 ngày qua"
+    ]
+   ]
+  }
+ ],
+ "hien_tai": "Nến ngày đóng 23/11/2026, giá 61.271: đang bật 7/16 điều kiện – Giá dưới MA50; MA20 dưới MA50; RSI nến ngày dưới 30; ADX nến ngày báo GIẢM; Biến động 30 ngày trong 20% cao nhất của 180 ngày; ETF rút ròng từ 1 tỷ USD trong 5 phiên; ETF rút ròng 3 phiên liên tiếp"
+}

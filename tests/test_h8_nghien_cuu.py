@@ -122,6 +122,32 @@ class Do(unittest.TestCase):
         self.assertTrue(khop.all())
         self.assertAlmostEqual(loi[1], 100.5 / 100.0 - 1 - NC.PHI)
 
+    def test_h10_nhan_sut_giam_va_dot(self):
+        c = np.array([100.0, 100, 100, 89, 100, 100, 100, 100, 100, 100, 100, 84, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 95, 100])
+        y = NC._nhan_sut_giam(c)
+        self.assertEqual([i for i in range(len(c)) if y[i]], [0, 1, 2, 4, 5, 6, 7, 8, 9, 10])     # 3 ngay truoc cu -11%; 7 ngay truoc cu -16%; -5% thi khong
+        self.assertEqual(NC._cac_dot(y), [(0, 10)])                                              # cach nhau <= 7 ngay la 1 dot
+        y2 = np.zeros(40, bool)
+        y2[[3, 4, 20]] = True
+        self.assertEqual(NC._cac_dot(y2), [(3, 4), (20, 20)])
+
+    def test_h10_gia_tri_tai_luc_khong_nhin_truoc(self):
+        ts, v = np.array([10, 20, 30], dtype='int64'), np.array([1.0, 2.0, 3.0])
+        r = NC._tai_luc(ts, v, np.array([5, 10, 19, 20, 99], dtype='int64'))
+        self.assertTrue(np.isnan(r[0]))
+        self.assertEqual(list(r[1:]), [1.0, 1.0, 2.0, 3.0])
+        self.assertTrue(np.isnan(NC._tai_luc(np.array([], dtype='int64'), np.array([]), np.array([5], dtype='int64'))[0]))
+
+    def test_h10_sut_giam_lon_thieu_chuoi_ngoai_van_do_duoc(self):
+        o = self.kq['sut_giam_lon']                                       # CSDL gia lap khong co bang series
+        b = o['bang'][0]
+        self.assertEqual(len(b['dong']), 16)
+        self.assertEqual(b['dong'][0][0], 'Giá dưới MA50')
+        self.assertNotEqual(b['dong'][0][1], '–')                         # dieu kien theo gia: co so
+        etf = [r for r in b['dong'] if r[0].startswith('ETF rút ròng từ 1 tỷ')][0]
+        self.assertEqual(etf[1:], ['–'] * 8)                              # khong co du lieu ETF -> gach, khong bia so
+        self.assertIn('đang bật', o['hien_tai'])
+
     def test_loi_1_nghien_cuu_khong_lam_hong_cai_khac(self):
         cu = NC.HAM['dinh_day']
         NC.HAM['dinh_day'] = lambda *a: (_ for _ in ()).throw(RuntimeError('hong'))
