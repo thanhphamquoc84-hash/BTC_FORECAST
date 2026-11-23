@@ -131,7 +131,13 @@ def kiem_ngoai_vung(sym, gia_nay, luc_nen, du_bao_cu, do_dung=None):
                 tieu_de='%s ra %s vùng 90%% của dự báo 1 ngày' % (_ten(sym), phia),
                 noi_dung='Giá đóng nến 1 giờ %s; dự báo lập 24 giờ trước (lúc giá %s) cho vùng 90%% là %s – %s. Biến động 24 giờ: %s. %s Cảnh báo này nói về ĐỘ LỚN biến động, không nói giá sẽ đi tiếp hay quay lại.'
                 % (gia(gia_nay), gia(du_bao_cu.get('price_now')), gia(lo), gia(hi),
-                   pt(gia_nay / du_bao_cu['price_now'] - 1) if du_bao_cu.get('price_now') else '–', dd))
+                   pt(gia_nay / du_bao_cu['price_now'] - 1) if du_bao_cu.get('price_now') else '–', dd),
+                gon=dict(td='%s đi %s mạnh hơn dự báo' % (_ten(sym), 'LÊN' if gia_nay > hi else 'XUỐNG'),
+                         chuyen='giá hiện %s%s. Hôm qua phần mềm dự báo giá hôm nay gần như chắc nằm trong khoảng %s – %s; giá đã ra %s khoảng đó.' % (
+                             gia(gia_nay), (', %s trong 24 giờ' % _doi(gia_nay / du_bao_cu['price_now'] - 1)) if du_bao_cu.get('price_now') else '', gia(lo), gia(hi),
+                             'phía trên' if gia_nay > hi else 'phía dưới'),
+                         qua_khu=('việc giá ra ngoài khoảng dự báo như vậy xảy ra ở khoảng %s số ngày.' % pt(1 - do_dung['hit90'], False, 0)) if do_dung and do_dung.get('n') else '',
+                         nghia='giá vừa biến động mạnh hơn thường lệ. Tin này không báo giá sẽ đi tiếp hay quay lại.'))
 
 
 def kiem_gay_moc(sym, khung_ht):
@@ -147,7 +153,11 @@ def kiem_gay_moc(sym, khung_ht):
                         noi_dung='Nến %s vừa đóng ở %s, %s. Xu hướng khung này hiện: %s. Đây là thay đổi cấu trúc đỉnh – đáy (mô tả hiện trạng); '
                                  'giá trị dự báo của tín hiệu này: xem dòng "Kiểm chứng" của khung ở trang Xu hướng.'
                         % (TEN_KHUNG[k], gia(h.get('close')), 'trên đỉnh gần nhất (phá cấu trúc giảm)' if b == 1 else 'dưới đáy gần nhất (gãy cấu trúc tăng)',
-                           TT.get(h.get('state'), '–'))))
+                           TT.get(h.get('state'), '–')),
+                        gon=dict(td='%s vừa %s (khung %s)' % (_ten(sym), 'vượt đỉnh gần nhất' if b == 1 else 'thủng đáy gần nhất', TEN_KHUNG[k]),
+                                 chuyen='nến %s vừa đóng ở %s, %s. Xu hướng khung này đang: %s.' % (
+                                     TEN_KHUNG[k], gia(h.get('close')), 'cao hơn đỉnh gần nhất' if b == 1 else 'thấp hơn đáy gần nhất', str(TT.get(h.get('state'), '–')).lower()),
+                                 qua_khu='', nghia='tin này báo việc vừa xảy ra, không báo giá sẽ đi tiếp hay quay lại.')))
     return out
 
 
@@ -174,7 +184,11 @@ def cap_nhat_doi(sym, khung_ht, doi_cu, bay_gio):
                              tieu_de='%s: %d khung đổi xu hướng theo chiều %s' % (_ten(sym), len(ds), 'LÊN' if chieu == 1 else 'XUỐNG'),
                              noi_dung='Trong 24 giờ qua các khung %s cùng đổi trạng thái theo chiều %s (hiện: %s). Xu hướng là mô tả hiện trạng; '
                                       'chỉ khung nào ghi "đã kiểm chứng" ở trang Xu hướng mới có giá trị dự báo hướng.'
-                             % (ten, 'lên' if chieu == 1 else 'xuống', ', '.join('%s %s' % (TEN_KHUNG.get(k, k), TT[moi[k][0]]) for k in ds)))
+                             % (ten, 'lên' if chieu == 1 else 'xuống', ', '.join('%s %s' % (TEN_KHUNG.get(k, k), TT[moi[k][0]]) for k in ds)),
+                             gon=dict(td='%s: %d khung thời gian cùng đổi theo hướng %s' % (_ten(sym), len(ds), 'LÊN' if chieu == 1 else 'XUỐNG'),
+                                      chuyen='trong 24 giờ qua, xu hướng ở các khung %s cùng đổi theo hướng %s (hiện: %s).' % (
+                                          ten, 'lên' if chieu == 1 else 'xuống', ', '.join('%s %s' % (TEN_KHUNG.get(k, k), str(TT[moi[k][0]]).lower()) for k in ds)),
+                                      qua_khu='', nghia='nhiều khung cùng đổi cho thấy giá vừa đổi nhịp rõ. Đây là mô tả việc đã xảy ra, không phải dự báo.'))
     return moi, None
 
 
@@ -188,7 +202,11 @@ def kiem_vung_rong(sym, rong_nay, rong_30_ngay, he_so=1.5, lap=None):
     return dict(loai='vung_rong', coin=sym, khoa='%s|%s' % (sym, _dt.datetime.fromtimestamp((lap or 0) / 1000).strftime('%Y%m%d')),
                 tieu_de='%s: vùng dự báo 1 ngày rộng bất thường' % _ten(sym),
                 noi_dung='Vùng 70%% khung 1 ngày hiện ±%s, gấp %s lần mức giữa 30 ngày qua (±%s; %d lần dự báo). Mô hình đang ước tính biến động sắp tới lớn hơn thường lệ; '
-                         'không nói gì về chiều tăng hay giảm.' % (pt(rong_nay, False), ('%.1f' % (rong_nay / tv)).replace('.', ','), pt(tv, False), len(rong_30_ngay)))
+                         'không nói gì về chiều tăng hay giảm.' % (pt(rong_nay, False), ('%.1f' % (rong_nay / tv)).replace('.', ','), pt(tv, False), len(rong_30_ngay)),
+                gon=dict(td='%s: ngày tới có thể biến động MẠNH hơn thường lệ' % _ten(sym),
+                         chuyen='phần mềm dự báo trong 1 ngày tới giá dao động khoảng ±%s, gấp %s lần mức thường của 30 ngày qua (±%s).' % (
+                             pt(rong_nay, False), ('%.1f' % (rong_nay / tv)).replace('.', ','), pt(tv, False)),
+                         qua_khu='', nghia='giá có thể đi xa hơn mọi ngày, theo cả hai chiều. Tin này không nói tăng hay giảm.'))
 
 
 # ---------- gom du lieu that ----------
@@ -289,6 +307,18 @@ def them_kiem_chung(sk, kc):
     x = ((kc.get(sk['coin']) or {}).get('loai') or {}).get(loai)
     sk['kiem_chung'] = dict(n=x['n'], ket_luan=x['ket_luan'], khac_nen=x['khac_nen']) if x else None
     sk['noi_dung'] += (' Kiểm chứng quá khứ (%d lần tương tự): %s.' % (x['n'], x['ket_luan'])) if x and x.get('n') else ' Kiểm chứng quá khứ của loại cảnh báo này: chưa đo.'
+    if sk.get('gon') is not None:                        # K2: cau "truoc day" cho ban tin de hieu
+        if x and x.get('n') and x.get('khac_nen'):
+            kl = x['ket_luan']
+            if 'KHÁC bình thường rõ' in kl:                   # "... – KHÁC bình thường rõ: 24 giờ nghiêng giảm" -> chi giu phan ket luan
+                them = '%d lần giống vậy, sau đó giá có khác lúc thường: %s.' % (x['n'], kl.split('KHÁC bình thường rõ', 1)[1].strip(' :,').replace('nghiêng', 'hay') or 'xem /canhbao')
+            else:                                             # "24 giờ sau, giá dao động trung bình ±a, gấp b lần bình thường (±c) – ..."
+                them = '%d lần giống vậy: %s.' % (x['n'], kl.split(' – ', 1)[0])
+        elif x and x.get('n') and 'chưa đủ' not in x['ket_luan']:
+            them = '%d lần giống vậy, sau đó giá lên hay xuống cũng như mọi lúc khác.' % x['n']
+        else:
+            them = 'chưa đủ số lần giống vậy để nói gì.'
+        sk['gon']['qua_khu'] = (sk['gon'].get('qua_khu') + ' ' if sk['gon'].get('qua_khu') else '') + them
     return sk
 
 
@@ -303,12 +333,36 @@ def kiem_danh_muc(tt, nguong_pct=10, bay_gio=None):
                 noi_dung='Nếu mọi coin cùng rơi về mép dưới vùng 90%% của 1 ngày, danh mục (%s USDT) mất khoảng %s USDT (%s) – vượt ngưỡng %g%% anh đặt. '
                          'Nặng nhất: %s. Mỗi coin riêng lẻ chỉ xấu hơn mép đó khoảng 1/20 lần; đây là ước tính thống kê, không phải mức chặn lỗ.'
                 % (gia(tt['tong']), gia(-tt['rui_ro_1d']), pt(tt['rui_ro_1d_pct']), nguong_pct,
-                   ', '.join('%s %s' % (_ten(d['coin']), gia(d['mat_1d'])) for d in nang)))
+                   ', '.join('%s %s' % (_ten(d['coin']), gia(d['mat_1d'])) for d in nang)),
+                gon=dict(td='Danh mục của anh: mức rủi ro 1 ngày vượt %g%%' % nguong_pct,
+                         chuyen='nếu các coin cùng rơi mạnh trong 1 ngày (trường hợp xấu, khoảng 1 trong 20 ngày), danh mục %s USDT có thể mất khoảng %s USDT (%s). Nặng nhất: %s.' % (
+                             gia(tt['tong']), gia(-tt['rui_ro_1d']), pt(tt['rui_ro_1d_pct']), ', '.join('%s %s' % (_ten(d['coin']), gia(d['mat_1d'])) for d in nang)),
+                         qua_khu='', nghia='mức này vượt ngưỡng %g%% anh đã đặt. Đây là ước tính thống kê, không phải mức chặn lỗ.' % nguong_pct))
 
 
-def tin_nhan(sk):
+def _doi(v):
+    """+0,053 -> 'tăng 5,3%'"""
+    return '%s %s%%' % ('tăng' if v >= 0 else 'giảm', ('%.1f' % (abs(v) * 100)).replace('.', ','))
+
+
+def _hoa(s):
+    return s[:1].upper() + s[1:] if s else s
+
+
+def tin_nhan(sk, day_du=False):
+    """Tin gui Telegram. K2 (23/11/2026): mac dinh ban DE HIEU 3 dong (chuyen gi / truoc day / nghia la) tu sk['gon'];
+    su kien khong co 'gon' (hoac day_du=True) -> ban chi tiet nhu truoc. Ban chi tiet van luu trong nhat ky (/canhbao, trang Canh bao)."""
     ten, uu, _, _ = LOAI[sk['loai']]
-    return '%s %s\n%s\n(%s)' % ('🔴' if uu == 'cao' else '🟡', sk['tieu_de'], sk['noi_dung'], GHI_CHU)
+    icon = '🔴' if uu == 'cao' else '🟡'
+    g = sk.get('gon')
+    if day_du or not g or not g.get('td') or not g.get('chuyen'):
+        return '%s %s\n%s\n(%s)' % (icon, sk['tieu_de'], sk['noi_dung'], GHI_CHU)
+    ra = ['%s %s' % (icon, g['td']), '• Chuyện gì: ' + _hoa(g['chuyen'])]
+    if g.get('qua_khu'):
+        ra.append('• Trước đây: ' + _hoa(g['qua_khu']))
+    if g.get('nghia'):
+        ra.append('• Nghĩa là: ' + _hoa(g['nghia']))
+    return '\n'.join(ra + [GHI_CHU])
 
 
 def quet(goc=None, bay_gio=None, gui=None, coins=None):

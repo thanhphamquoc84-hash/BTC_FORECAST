@@ -540,7 +540,7 @@ def gon_dang_chu_y(c, goc, coins, bay_gio):
         import lavita_canh_bao_tm as CB
         nk = [x for x in CB.doc(goc)['nhat_ky'] if bay_gio - (x.get('luc') or 0) <= 24 * GIO]
         if nk:
-            ra.append('• 24 giờ qua có %d cảnh báo%s. Xem đủ: /canhbao' % (len(nk), ', mới nhất: ' + nk[-1]['tieu_de'] if nk else ''))
+            ra.append('• 24 giờ qua có %d cảnh báo%s. Xem đủ: /canhbao' % (len(nk), ', mới nhất: ' + ((nk[-1].get('gon') or {}).get('td') or nk[-1]['tieu_de']) if nk else ''))
     except Exception:
         pass
     return ['ĐIỀU ĐÁNG CHÚ Ý'] + ra if ra else []

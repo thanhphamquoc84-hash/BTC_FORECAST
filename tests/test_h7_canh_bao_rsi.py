@@ -114,7 +114,7 @@ class SuKien(unittest.TestCase):
         r1 = [x for x in CB.quet(g, luc, gui=lambda t: tin.append(t) or True, coins=['BTCUSDT']) if x['loai'] == 'rsi_btc']
         self.assertEqual(len(r1), 1)
         self.assertTrue(r1[0]['da_gui'])
-        self.assertTrue(any('nến ngày tăng từ 10%' in t for t in tin))
+        self.assertTrue(any('BTC tăng từ 10% trong một ngày' in t for t in tin))
         r2 = [x for x in CB.quet(g, luc + GIO, gui=lambda t: tin.append(t) or True, coins=['BTCUSDT']) if x['loai'] == 'rsi_btc']
         self.assertEqual(r2, [])
 

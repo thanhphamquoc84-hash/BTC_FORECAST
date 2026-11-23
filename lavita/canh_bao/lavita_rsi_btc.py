@@ -23,6 +23,8 @@ NGAY_LON = 0.10             # nen ngay tang / giam tu 10%
 MOI_TRONG_GIO = 30          # chi bao khi nen ngay vua dong trong vong 30 gio (lan cap nhat co the cham / bi bo)
 TEN_MOC = dict(xuong_30='RSI nến ngày xuống dưới 30', xuong_20='RSI nến ngày xuống dưới 20', len_30='RSI nến ngày trở lại trên 30', len_70='RSI nến ngày lên trên 70',
                tang_10='nến ngày tăng từ 10%', giam_10='nến ngày giảm từ 10%')
+TEN_GON = dict(xuong_30='BTC bắt đầu bị bán quá mức', xuong_20='BTC bị bán rất mạnh (hiếm gặp)', len_30='BTC hết bị bán quá mức', len_70='BTC đang được mua mạnh',
+               tang_10='BTC tăng từ 10% trong một ngày', giam_10='BTC giảm từ 10% trong một ngày')       # K2: tieu de de hieu
 # Da tung ra sao (do ngay 22/11/2026, BTC nen ngay tu 11/2019; rat it lan - chi de biet, khong phai du bao)
 DA_TUNG = dict(
     xuong_30='Trong 22 đợt RSI nến ngày của BTC xuống dưới 30, sau 7 ngày giá cao hơn ở 12 đợt; đáy thường sâu thêm khoảng 8% trước khi hồi; 4 đợt gần nhất (2025–2026) đều thấp hơn sau 30 ngày.',
@@ -127,7 +129,14 @@ def su_kien(goc=None, bay_gio=None, db_path=None):
     if tl:
         nd.append(tl)
     nd.append(GHI_CHU.replace(' Tham khảo, không phải khuyến nghị đầu tư.', ''))
-    return [dict(loai='rsi_btc', coin=COIN, khoa='%d|%s' % (x['luc'], '+'.join(moc)), tieu_de='BTC: ' + ' + '.join(TEN_MOC[m] for m in moc), noi_dung=' '.join(nd), moc=moc)]
+    thap = x['rsi'] < 50
+    gon = dict(td=' + '.join(TEN_GON[m] for m in moc),                                # K2: ban de hieu gui Telegram
+               chuyen='nến ngày của BTC vừa đóng ở %s (%s so với hôm trước). Chỉ số RSI ngày là %s, hôm trước %s (dưới 30 là bị bán quá mức, trên 70 là được mua quá mức)%s.' % (
+                   _gia(x['gia']), _pt(x['thay_doi']), _so(x['rsi']), _so(x['rsi_truoc']),
+                   '; đây là ngày thứ %d liên tiếp %s' % (x['duoi_30'] or x['tren_70'], 'dưới 30' if thap else 'trên 70') if (x['duoi_30'] or x['tren_70']) else ''),
+               qua_khu=' '.join(DA_TUNG[m] for m in moc),
+               nghia='số lần giống vậy rất ít, chỉ để biết đã từng ra sao, không phải dự báo. Phần mềm KHÔNG đặt lệnh.')
+    return [dict(loai='rsi_btc', coin=COIN, khoa='%d|%s' % (x['luc'], '+'.join(moc)), tieu_de='BTC: ' + ' + '.join(TEN_MOC[m] for m in moc), noi_dung=' '.join(nd), moc=moc, gon=gon)]
 
 
 if __name__ == '__main__':

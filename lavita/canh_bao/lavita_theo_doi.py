@@ -208,7 +208,12 @@ def su_kien_dat(goc=None, bay_gio=None):
                        noi_dung='Quy tắc "%s" của %s vừa thỏa điều kiện vào ở nến 1 giờ mới đóng. Kết quả kiểm thử ngoài mẫu trong quá khứ: %s lệnh, thắng %s, '
                                 'lãi trung bình mỗi lệnh %s (đã trừ phí). Phần mềm KHÔNG đặt lệnh; tín hiệu này được ghi sổ và tự chấm khi lệnh mô phỏng đóng '
                                 '(xem /theodoi). Quá khứ không bảo đảm tương lai.' % (
-                                    e.get('ten', ''), ten, q.get('so_lenh', '–'), CSO._pt(q.get('ty_le_thang'), so=0) + '%', CSO._pt(q.get('lai_tb'), True, 2) + '%')))
+                                    e.get('ten', ''), ten, q.get('so_lenh', '–'), CSO._pt(q.get('ty_le_thang'), so=0) + '%', CSO._pt(q.get('lai_tb'), True, 2) + '%'),
+                       gon=dict(td='%s: một quy tắc đã kiểm thử vừa thỏa điều kiện' % ten,
+                                chuyen='quy tắc "%s" vừa thỏa ở nến 1 giờ mới đóng của %s.' % (e.get('ten', ''), ten),
+                                qua_khu='khi kiểm thử có %s lần, có lời ở %s số lần, trung bình %s mỗi lần sau phí.' % (
+                                    q.get('so_lenh', '–'), CSO._pt(q.get('ty_le_thang'), so=0) + '%', CSO._pt(q.get('lai_tb'), True, 2) + '%'),
+                                nghia='phần mềm chỉ ghi sổ để chấm kết quả thật, KHÔNG đặt lệnh. Kết quả cũ không bảo đảm lần này. Xem /theodoi.')))
     return ra
 
 
@@ -312,7 +317,13 @@ def su_kien_tinh_huong(goc=None, bay_gio=None):
                                 'Chưa tính trượt giá; một lần sai có thể lỗ sâu. Phần mềm KHÔNG đặt lệnh; tình huống này được ghi sổ và tự chấm sau 24 giờ (xem /theodoi; bảng tra đầy đủ: /tinhhuong). '
                                 'Quá khứ không bảo đảm tương lai.' % (
                                     ten, ('%.1f' % e['rsi']).replace('.', ','), q['n'], CSO._pt(q['dung_giu'], so=0) + '%', CSO._pt(q['lai_giu'], True, 2) + '%',
-                                    CSO._pt(q['co_loi'], so=0) + '%', CSO._pt(q['lai_chot'], True, 2) + '%')))
+                                    CSO._pt(q['co_loi'], so=0) + '%', CSO._pt(q['lai_chot'], True, 2) + '%'),
+                       gon=dict(td='%s đang bị %s rất mạnh (nến 1 giờ)' % (ten, 'BÁN' if e['ma'] == 'rsi_20' else 'MUA'),
+                                chuyen='chỉ số RSI nến 1 giờ của %s là %s (%s).' % (
+                                    ten, ('%.1f' % e['rsi']).replace('.', ','), 'dưới 20 là bán rất mạnh' if e['ma'] == 'rsi_20' else 'trên 80 là mua rất mạnh'),
+                                qua_khu='%d lần giống vậy (nhiều coin, 2024–2026): giữ 24 giờ thì có lời ở %s số lần, trung bình %s mỗi lần sau phí.' % (
+                                    q['n'], CSO._pt(q['dung_giu'], so=0) + '%', CSO._pt(q['lai_giu'], True, 2) + '%'),
+                                nghia='đây là tình huống hiếm; một lần sai có thể lỗ sâu. Phần mềm chỉ ghi sổ và chấm sau 24 giờ, KHÔNG đặt lệnh. Xem /theodoi.')))
     return ra
 
 

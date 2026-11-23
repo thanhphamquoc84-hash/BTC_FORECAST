@@ -188,6 +188,15 @@ def _cau_qua_khu(tk, phia, muc):
                 _p(x['nen_tb'], 1, True), _p(x['tv'], 1, True), _p(x['xau_5'], 1, True), _p(x['tot_5'], 1, True), _p(x['tiep'], 0)))
 
 
+def _cau_gon(tk, phia, muc):
+    """K2: cau 'truoc day' ngan cho tin de hieu (so day du van o _cau_qua_khu / lenh /daydinh)."""
+    x = next((d for d in (tk or {}).get(phia, []) if d['muc'] == muc), None)
+    if not x or not x.get('n'):
+        return 'chưa có số liệu cũ cho mức này.'
+    return '%d lần giống vậy: sau %s giá cao hơn ở %s số lần (lúc thường %s)%s.' % (
+        x['n'], _tg(x['tam']), _p(x['tang'], 0), _p(x['nen_tang'], 0), ' – ít lần, chỉ để biết' if x['n'] < 30 else '')
+
+
 def su_kien(goc=None, bay_gio=None, db_path=None, muc_bao=None):
     """Su kien cho lavita_canh_bao_tm (chong trung o do). Chi bao khi nen 1 gio cuoi con moi (<= 2 gio) va muc >= MUC_BAO."""
     goc = goc or GOC
@@ -208,7 +217,14 @@ def su_kien(goc=None, bay_gio=None, db_path=None, muc_bao=None):
                            'thấp nhất' if day else 'cao nhất', _gia(s['gia']), 'thấp hơn' if day else 'cao hơn', 'thấp nhất' if day else 'cao nhất',
                            s['ten'], _gia(s['cu']), _gia(ht['gia']),
                            '' if ht['thay_doi_24'] is None else ', thay đổi 24 giờ %s' % _p(ht['thay_doi_24'], 1, True),
-                           _cau_qua_khu(tk, s['phia'], s['muc']), GHI_CHU)))
+                           _cau_qua_khu(tk, s['phia'], s['muc']), GHI_CHU),
+                       gon=dict(td='BTC vừa %s trong %s' % ('xuống mức THẤP NHẤT' if day else 'lên mức CAO NHẤT', s['ten']),
+                                chuyen='giá vừa chạm %s, %s mức %s cũ của %s (%s). Giá hiện %s%s.' % (
+                                    _gia(s['gia']), 'thấp hơn' if day else 'cao hơn', 'thấp nhất' if day else 'cao nhất', s['ten'], _gia(s['cu']), _gia(ht['gia']),
+                                    '' if ht['thay_doi_24'] is None else ', %s %s trong 24 giờ' % ('tăng' if ht['thay_doi_24'] >= 0 else 'giảm', _p(abs(ht['thay_doi_24']), 1))),
+                                qua_khu=_cau_gon(tk, s['phia'], s['muc']),
+                                nghia='mức %s tính đến giờ chưa chắc là %s thật. Tin này báo việc vừa xảy ra; phần mềm KHÔNG đặt lệnh. Xem /daydinh.' % (
+                                    'thấp nhất' if day else 'cao nhất', 'đáy' if day else 'đỉnh'))))
     return ra
 
 
