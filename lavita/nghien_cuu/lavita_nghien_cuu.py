@@ -28,6 +28,19 @@ DS = [
          nhan_dinh='Không cách nào trong 7 cách dự báo được giá. Cách 3 tiêu chí không kém các cách thông dụng. Giá trị của xu hướng là né đợt giảm (mức sụt giảm gần một nửa), '
                    'không phải kiếm thêm lời. ADX ít đổi trạng thái nhất. Đã chốt: ADX báo TĂNG là mô tả 14 nến vừa qua, không phải dự báo.',
          gioi_han='Chỉ một giai đoạn, phần lớn coin trong đó giảm giá. Số là coin ở giữa. "Chỉ giữ khi TĂNG" là phép đo để so các cách, không phải chiến lược đã kiểm chứng.'),
+    dict(ma='adx_ghep', ten='ADX báo TĂNG: ghép thêm 21 chỉ số khác', nhom='Xu hướng và ADX', nang=True, viet='23/11/2026',
+         cau_hoi='Khi ADX báo TĂNG, ghép thêm các chỉ số khác (RSI, MACD, Bollinger, khối lượng, ADX của BTC…) thì có đoán được nến kế tiếp tăng hay giảm không?',
+         nhan_dinh='Ghép thêm chỉ số chỉ nhích độ phân biệt lên khoảng 0,52 (0,50 là đoán mò). Nhóm được chấm cao nhất có nến kế tiếp tăng ở 51–57% số lần, so với 47–48% lúc thường. Ở khung 4 giờ mức lời đó không bù được phí. Ở khung ngày nhóm này có lời nhỏ sau phí (khoảng +0,4% một nến) '
+                   'nhưng chỉ hơn mức chung ở khoảng một nửa số tháng, tức là không đều. Luật ghép 2–3 điều kiện: 62–70% ở phần trước 2024, sang phần từ 2024 còn 51–55%, mất gần hết lợi thế.',
+         gioi_han='Chỉ nhìn một nến kế tiếp. Luật ghép được chọn từ hàng nghìn luật nên con số ở phần trước 2024 bị thổi lên; phần từ 2024 mới là số đáng tin. '
+                  'Danh sách coin là top 50 hiện tại.'),
+    dict(ma='adx_vung_gia', ten='ADX kết hợp vùng giá (khung ngày)', nhom='Xu hướng và ADX', nang=True, viet='23/11/2026',
+         cau_hoi='Biết ADX của coin, ADX của BTC và vùng giá thống kê của ngày tới thì cách vào / cách ra nào cho kết quả khác lúc thường?',
+         nhan_dinh='Lợi thế đến từ vùng giá (lệnh mua chờ đặt sâu dưới giá đóng), không phải từ ADX. Không lọc theo ADX, lệnh mua chờ ở cận dưới biên độ 70% đã cho trung bình khoảng +0,9% mỗi ngày có khớp (từ 2024), trong khi mua ngay ở giá đóng thì âm. '
+                   'Thêm điều kiện BTC báo TĂNG thì lên khoảng +1,2%; ADX của riêng coin gần như không đổi kết quả. Tổ hợp coin TĂNG + BTC TĂNG có lời ở mọi năm nhưng mỏng dần (2026: +0,25% mỗi lần khớp) và có lần lỗ tới −14,6%. '
+                   'Tổ hợp này đang được ghi trong sổ theo dõi.',
+         gioi_han='Mô phỏng bằng nến 1 giờ, khớp đúng giá đặt, chưa tính trượt giá và không có cắt lỗ. Lệnh chờ chỉ khớp ở một phần nhỏ số ngày và hay khớp đúng hôm cả thị trường cùng rơi. '
+                  'Danh sách coin là top 50 hiện tại.'),
     dict(ma='rsi_btc_ngay', ten='RSI nến ngày của BTC', nhom='RSI', nang=False, viet='22/11/2026',
          cau_hoi='Với BTC, RSI nến ngày ở từng mức thì sau đó giá ra sao? Các đợt quá bán đã diễn ra thế nào?',
          nhan_dinh='Vùng 30–40 là vùng yếu nhất. RSI cao là giá đang mạnh, không phải sắp giảm. RSI dưới 30 từng hay hồi nhưng 4 đợt gần nhất (2025–2026) đều giảm tiếp; '
@@ -480,7 +493,326 @@ def do_ban_mua_lai(goc, db, coins=None):
     return dict(bang=[b1, b2, b3], hien_tai='Tổ hợp đứng đầu hiện %s (giá %s, nến đóng %s)' % ('ĐANG GIỮ' if x['vt'][-1] else 'ĐANG ĐỨNG NGOÀI', S(c[-1]), _ngay(d.luc.iloc[-1])))
 
 
-HAM = dict(xu_huong_adx=do_xu_huong_adx, rsi_btc_ngay=do_rsi_btc_ngay, rsi_su_kien=do_rsi_su_kien, rsi_qua_ban_ngay=do_rsi_qua_ban_ngay, dinh_day=do_dinh_day,
+# ------------------------------------------------------------------ 8. ADX bao TANG: ghep them cac chi so khac (H9)
+def _adx_st(b):
+    """b: nen khung (open, high, low, close, volume) -> (st, adx, +DI, -DI); st = 1 TANG / -1 GIAM / 0 KHONG RO (42 nen dau = 0)."""
+    import numpy as np
+    from lavita.tin_hieu import lavita_adx as AD
+    a, p, m = (np.array(x, dtype=float) for x in AD.adx_day(list(b.high.values), list(b.low.values), list(b.close.values)))
+    with np.errstate(invalid='ignore'):
+        st = np.where((a > 25) & (p > m), 1, np.where((a > 25) & (m > p), -1, 0))
+    st[:42] = 0
+    return st, a, p, m
+
+
+TEN_CS = dict(adx='ADX', adx_doi='ADX đổi 5 nến', di_lech='+DI trừ −DI', tu='số nến đã ở TĂNG', rsi='RSI 14', nen_cuoi='nến vừa đóng', lien_tang='số nến tăng liên tiếp',
+              ma50='giá cách MA50', kl='khối lượng', rau_tren='râu trên', dao_dong='dao động', cach_dinh='cách đỉnh 20 nến', cach_day='cách đáy 20 nến', macd='MACD histogram',
+              macd_doi='MACD histogram đổi', bb='vị trí trong dải Bollinger', stoch='Stochastic %K', ma20_50='MA20 cách MA50', loi5='lợi 5 nến', btc_nen='nến BTC vừa đóng',
+              btc_rsi='RSI của BTC')
+
+
+def _dac_diem(b):
+    """21 chi so di kem tai moi nen (chi dung du lieu den nen do) + trang thai ADX + loi log cua tung nen."""
+    import numpy as np
+    import pandas as pd
+    o, h, l, c, v = (b[x].values.astype(float) for x in ('open', 'high', 'low', 'close', 'volume'))
+    st, a, p, m = _adx_st(b)
+    r = np.r_[0.0, np.diff(np.log(c))]
+    S_ = pd.Series
+    ema = lambda x, n: S_(x).ewm(span=n, adjust=False).mean().values      # noqa: E731
+    sig = S_(r).rolling(50, min_periods=30).std().values
+    tu, lt = np.zeros(len(c)), np.zeros(len(c))
+    for i in range(1, len(c)):
+        tu[i] = tu[i - 1] + 1 if st[i] == st[i - 1] else 0
+        lt[i] = lt[i - 1] + 1 if r[i] > 0 else 0
+    ma50, ma20, sd20 = S_(c).rolling(50).mean().values, S_(c).rolling(20).mean().values, S_(c).rolling(20).std().values
+    tr = np.r_[h[0] - l[0], np.maximum(h[1:] - l[1:], np.maximum(abs(h[1:] - c[:-1]), abs(l[1:] - c[:-1])))] / c
+    mh = ema(c, 12) - ema(c, 26)
+    mh = (mh - ema(mh, 9)) / c
+    hh, ll = S_(h).rolling(14).max().values, S_(l).rolling(14).min().values
+    rsi = _rsi(c)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        f = dict(adx=a, adx_doi=a - np.r_[np.full(5, np.nan), a[:-5]], di_lech=p - m, tu=tu, rsi=rsi, nen_cuoi=r / sig, lien_tang=lt, ma50=np.log(c / ma50) / sig,
+                 kl=v / S_(v).rolling(20).mean().values, rau_tren=(h - np.maximum(o, c)) / (h - l),
+                 dao_dong=S_(tr).rolling(14).mean().values / S_(tr).rolling(100).mean().values,
+                 cach_dinh=np.log(S_(h).rolling(20).max().values / c) / sig, cach_day=np.log(c / S_(l).rolling(20).min().values) / sig,
+                 macd=mh / sig, macd_doi=(mh - np.r_[np.nan, mh[:-1]]) / sig, bb=(c - ma20) / (2 * sd20), stoch=100 * (c - ll) / (hh - ll),
+                 ma20_50=np.log(ma20 / ma50) / sig, loi5=np.log(c / np.r_[np.full(5, np.nan), c[:-5]]) / sig)
+    return st, f, r
+
+
+def do_adx_ghep(goc, db, coins=None):
+    import itertools
+    import warnings
+    import numpy as np
+    import pandas as pd
+    from btcf import trend
+    from lavita.nghien_cuu import lavita_so_xu_huong as SX
+    try:
+        from sklearn.ensemble import HistGradientBoostingClassifier
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.metrics import roc_auc_score
+    except ImportError:
+        LogisticRegression = None
+    ds_coin = coins or _coins(goc)
+    ds_coin = ['BTCUSDT'] + [s for s in ds_coin if s != 'BTCUSDT']                # BTC truoc: cac coin khac can ADX / RSI cua BTC
+    KH = (('1d', '1 ngày'), ('4h', '4 giờ'))
+    gom, btc = {k: [] for k, _ in KH}, {}
+    for s in ds_coin:
+        kl = SX.doc_nen(db, s)
+        if len(kl) < 24 * 400:
+            continue
+        for key, _ in KH:
+            tf = trend.FRAME_BY_KEY[key]
+            b = trend.bars(kl, tf)
+            if len(b) < 300:
+                continue
+            st, f, r = _dac_diem(b)
+            ket = trend.bar_end(b.index, tf)
+            if s == 'BTCUSDT':
+                btc[key] = pd.DataFrame(dict(btc=st.astype(float), btc_nen=f['nen_cuoi'], btc_rsi=f['rsi']), index=ket)
+            if key not in btc:
+                continue
+            for k in ('btc', 'btc_nen', 'btc_rsi'):
+                f[k] = btc[key][k].reindex(ket).values
+            i = np.where(st[:-1] == 1)[0]
+            i = i[i >= 120]
+            if not len(i):
+                continue
+            d = pd.DataFrame({k: f[k][i] for k in f})
+            d['sau'] = r[i + 1]
+            d['thang'] = np.asarray(ket.year * 12 + ket.month)[i]
+            d['kiem'] = np.asarray(ket.year >= NAM_KIEM)[i]
+            d['luc'] = np.asarray(ket.as_unit('ms').astype('int64'))[i]
+            gom[key].append(d.replace([np.inf, -np.inf], np.nan))
+    bang = []
+    for key, ten_k in KH:
+        if not gom[key]:
+            continue
+        d = pd.concat(gom[key], ignore_index=True)
+        cot = [c for c in d.columns if c not in ('sau', 'thang', 'kiem', 'luc')]
+        hoc, kiem = d[~d.kiem].reset_index(drop=True), d[d.kiem].reset_index(drop=True)
+        if len(hoc) < 200 or len(kiem) < 100:
+            continue
+        co_so = float((kiem.sau > 0).mean())
+
+        def dong(ten, chon, auc=''):
+            x = kiem.sau.values[chon]
+            if len(x) < 30:
+                return [ten, S(len(x)), '–', '–', '–', auc]
+            th = kiem.thang.values[chon]
+            hon = [(x[th == t] > 0).mean() > co_so for t in np.unique(th) if (th == t).sum() >= 10]
+            return [ten, S(len(x)), T((x > 0).mean()), P(float(np.exp(x).mean() - 1 - PHI), 2), T(np.mean(hon)) if hon else '–', auc]
+        dg = [dong('Mọi lần ADX báo TĂNG (để so)', np.ones(len(kiem), bool))]
+        if LogisticRegression is not None:
+            tv = hoc[cot].median().fillna(0.0)
+            lo, hi = hoc[cot].quantile(0.01), hoc[cot].quantile(0.99)
+            xh = hoc[cot].fillna(tv).clip(lo, hi, axis=1)
+            tb, dl = xh.mean(), xh.std().replace(0, 1.0).fillna(1.0)
+            chuan = lambda p_: ((p_[cot].fillna(tv).clip(lo, hi, axis=1) - tb) / dl).values      # noqa: E731
+            Xh, Xk, yh, yk = chuan(hoc), chuan(kiem), (hoc.sau > 0).values.astype(int), (kiem.sau > 0).values.astype(int)
+            for ten_mh, mh in (('Ghép tuyến tính', LogisticRegression(C=0.1, max_iter=300)),
+                               ('Ghép phi tuyến', HistGradientBoostingClassifier(max_depth=4, max_iter=150, learning_rate=0.05, min_samples_leaf=max(20, min(200, len(hoc) // 20), len(hoc) // 400), random_state=1))):
+                try:
+                    with warnings.catch_warnings():
+                        warnings.simplefilter('ignore')
+                        mh.fit(Xh, yh)
+                        pk, ph = mh.predict_proba(Xk)[:, 1], mh.predict_proba(Xh)[:, 1]
+                        auc = ('%.3f' % roc_auc_score(yk, pk)).replace('.', ',')
+                except Exception:
+                    continue
+                dg.append(dong('%s: 10%% lần được chấm cao nhất' % ten_mh, pk >= np.quantile(ph, 0.9), auc))
+                dg.append(dong('%s: 5%% lần được chấm cao nhất' % ten_mh, pk >= np.quantile(ph, 0.95)))
+                dg.append(dong('%s: 10%% lần được chấm thấp nhất' % ten_mh, pk <= np.quantile(ph, 0.1)))
+        # ---- luat ghep 2-3 dieu kien: chon o phan hoc, xem lai o phan kiem
+        dk = {}
+        for c in cot:
+            if c == 'btc':
+                for v_, t in ((1, 'BTC cũng báo TĂNG'), (-1, 'BTC báo GIẢM'), (0, 'BTC không rõ')):
+                    dk[t] = (hoc[c].values == v_, kiem[c].values == v_)
+                continue
+            q1, q4 = hoc[c].quantile(0.2), hoc[c].quantile(0.8)
+            if not (q1 < q4):
+                continue
+            dk['%s THẤP' % TEN_CS.get(c, c)] = (hoc[c].values <= q1, kiem[c].values <= q1)
+            dk['%s CAO' % TEN_CS.get(c, c)] = (hoc[c].values >= q4, kiem[c].values >= q4)
+        ten_dk = list(dk)
+        nhom = [t.rsplit(' ', 1)[0] if not t.startswith('BTC ') else 'BTC ADX' for t in ten_dk]
+        toi_thieu = max(300, len(hoc) // 150) if len(hoc) >= 6000 else max(30, len(hoc) // 20)
+        yhb = hoc.sau.values > 0
+        ds = []
+        for k in (2, 3):
+            for to in itertools.combinations(range(len(ten_dk)), k):
+                if len({nhom[i] for i in to}) < k:
+                    continue
+                m = dk[ten_dk[to[0]]][0]
+                for i in to[1:]:
+                    m = m & dk[ten_dk[i]][0]
+                    if m.sum() < toi_thieu:
+                        break
+                n = int(m.sum())
+                if n >= toi_thieu:
+                    ds.append((float(yhb[m].mean()), n, to))
+        ds.sort(reverse=True)
+
+        def mat_na(to):
+            mk = dk[ten_dk[to[0]]][1]
+            for i in to[1:]:
+                mk = mk & dk[ten_dk[i]][1]
+            return mk
+        tot = [(ty, mat_na(to)) for ty, n, to in ds[:50]]
+        tot = [(ty, mk) for ty, mk in tot if mk.sum() >= 30]
+        if tot:
+            sk = kiem.sau.values
+            dg.append(['50 luật ghép 2–3 điều kiện tốt nhất ở phần trước %d (trung bình %d luật)' % (NAM_KIEM, len(tot)), S(np.mean([mk.sum() for _, mk in tot])),
+                       T(np.mean([(sk[mk] > 0).mean() for _, mk in tot])), P(float(np.mean([np.exp(sk[mk]).mean() - 1 - PHI for _, mk in tot])), 2), '–',
+                       'trước %d: %s' % (NAM_KIEM, T(np.mean([ty for ty, _ in tot])))])
+        bang.append(dict(tieu_de='Khung %s – nến kế tiếp sau khi ADX báo TĂNG, phần từ %d (%s lần; học trên %s lần trước %d)' % (ten_k, NAM_KIEM, S(len(kiem)), S(len(hoc)), NAM_KIEM),
+                         cot=['Cách chọn', 'Số lần', 'Nến kế tiếp tăng', 'Lợi trung bình sau phí', 'Số tháng hơn mức chung', 'Độ phân biệt (0,50 = đoán mò)'], dong=dg,
+                         ghi_chu='Mô hình và luật đều chọn trên phần trước %d rồi mới xem phần từ %d. Lợi là của một nến kế tiếp, đã trừ phí 0,2%%. Đã thử %s luật có ít nhất %s lần ở phần học.' % (
+                             NAM_KIEM, NAM_KIEM, S(len(ds)), S(toi_thieu))))
+        d5 = []
+        for ty, n, to in ds[:5]:
+            mk = mat_na(to)
+            z = kiem[mk]
+            g = z.groupby('luc').sau.mean()
+            d5.append([' + '.join(ten_dk[i] for i in to), S(n), T(ty), S(len(z)), T((z.sau > 0).mean()) if len(z) >= 30 else '–', T((g > 0).mean()) if len(g) >= 20 else '–',
+                       P(float(np.exp(z.sau.values).mean() - 1 - PHI), 2) if len(z) >= 30 else '–'])
+        if d5:
+            bang.append(dict(tieu_de='Khung %s – 5 luật ghép tốt nhất ở phần trước %d, và kết quả từ %d' % (ten_k, NAM_KIEM, NAM_KIEM),
+                             cot=['Luật (THẤP / CAO = nhóm 20%% thấp nhất / cao nhất)'.replace('%%', '%'), 'Trước %d: số lần' % NAM_KIEM, 'nến kế tiếp tăng', 'Từ %d: số lần' % NAM_KIEM, 'nến kế tiếp tăng',
+                                  'tăng (đếm theo thời điểm)', 'lợi trung bình sau phí'], dong=d5))
+    return dict(bang=bang)
+
+
+# ------------------------------------------------------------------ 9. ADX x vung gia, khung ngay (H9)
+VG_VAO = [('ngay', 'mua ngay ở giá đóng'), ('d70', 'mua chờ ở cận dưới vùng giá đóng 70%'), ('b50', 'mua chờ ở cận dưới biên độ 50%'), ('b70', 'mua chờ ở cận dưới biên độ 70%')]
+VG_RA = [('cuoi', 'bán cuối ngày'), ('giua', 'đặt bán ở giá đóng cũ'), ('t70', 'đặt bán ở cận trên vùng giá đóng 70%'), ('bt70', 'đặt bán ở cận trên biên độ 70%')]
+VG_ST = {1: 'TĂNG', -1: 'GIẢM', 0: 'KHÔNG RÕ', 9: 'bất kỳ'}
+
+
+def _vg_mo_phong(hi, lo, cl, c0, gia_vao, gia_ra):
+    """hi / lo / cl: [n, H] nen 1 gio cua khung toi. gia_vao None = mua ngay o c0; gia_ra None = ban cuoi khung. -> (khop, loi sau phi)."""
+    import numpy as np
+    n, H = hi.shape
+    gio = np.arange(H)[None, :]
+    if gia_vao is None:
+        khop, k, vao = np.ones(n, bool), np.full(n, -1), c0
+    else:
+        m = lo <= gia_vao[:, None]
+        khop, k, vao = m.any(1), m.argmax(1), gia_vao
+    ban = cl[:, -1].copy()
+    if gia_ra is not None:
+        t = (hi >= gia_ra[:, None]) & (gio > k[:, None])           # chi tinh chot loi tu nen SAU nen khop (than trong)
+        ban = np.where(t.any(1), gia_ra, ban)
+    return khop, ban / vao - 1 - PHI
+
+
+def do_adx_vung_gia(goc, db, coins=None):
+    import numpy as np
+    import pandas as pd
+    from btcf import trend
+    from lavita.nghien_cuu import lavita_so_xu_huong as SX
+    from lavita.tin_hieu import lavita_bien_do as BD
+    tk = None
+    for g_ in (goc, GOC):
+        p = os.path.join(g_, 'thong_ke', 'bien_do.json')
+        if os.path.isfile(p):
+            with open(p, encoding='utf-8') as f:
+                tk = json.load(f)
+            break
+    if tk is None:
+        raise RuntimeError('thiếu thong_ke\\bien_do.json')
+    key, GIO = '1d', 3600 * 1000
+    tf = trend.FRAME_BY_KEY[key]
+    H = tf.bar_h
+    hs70, hs50, g = tk['he_so'][key]['70'], tk['he_so'][key]['50'], BD.g_cua(tk, key)
+    CL = [(v, r) for v, _ in VG_VAO for r, _ in VG_RA if not (v == 'ngay' and r == 'giua')]
+    ds_coin = coins or _coins(goc)
+    dong, btc = [], None
+    for s in ['BTCUSDT'] + [x for x in ds_coin if x != 'BTCUSDT']:
+        kl = SX.doc_nen(db, s)
+        if len(kl) < 24 * 400:
+            continue
+        b = trend.bars(kl, tf)
+        if len(b) < 300:
+            continue
+        st = _adx_st(b)[0]
+        ket = trend.bar_end(b.index, tf).as_unit('ms').astype('int64')
+        st = pd.Series(st[60:], index=ket[60:])
+        if s == 'BTCUSDT':
+            btc = st
+            continue
+        if btc is None:
+            continue
+        t = kl.index.as_unit('ms').astype('int64').values
+        h, l, c = kl.high.values.astype(float), kl.low.values.astype(float), kl.close.values.astype(float)
+        sg = BD.sigma_hc_np(c, g) * np.sqrt(H)
+        vt = pd.Series(np.arange(len(t)), index=t + GIO)                        # gio DONG nen 1 gio -> vi tri
+        i = vt.reindex(st.index).values
+        ok = np.isfinite(i)
+        i, stc, luc = i[ok].astype(int), st.values[ok], st.index.values[ok]
+        ok = (i >= BD.CUA_SO_TV) & (i + H < len(t))
+        i, stc, luc = i[ok], stc[ok], luc[ok]
+        ok = (t[i + H] - t[i] == H * GIO) & np.isfinite(sg[i]) & (sg[i] > 0)   # khung toi khong thieu nen
+        i, stc, luc = i[ok], stc[ok], luc[ok]
+        if not len(i):
+            continue
+        w = i[:, None] + 1 + np.arange(H)[None, :]
+        hi, lo, cl, c0, s0 = h[w], l[w], c[w], c[i], sg[i]
+        muc = dict(d70=c0 * (1 + hs70['Zd'] * s0), b50=c0 * (1 - hs50['B'] * s0), b70=c0 * (1 - hs70['B'] * s0),
+                   giua=c0, t70=c0 * (1 + hs70['Zt'] * s0), bt70=c0 * (1 + hs70['A'] * s0))
+        sb = btc.reindex(luc).values
+        for j, (v, r) in enumerate(CL):
+            khop, loi = _vg_mo_phong(hi, lo, cl, c0, None if v == 'ngay' else muc[v], None if r == 'cuoi' else muc[r])
+            dong.append(pd.DataFrame(dict(cl=j, st=stc, btc=sb, luc=luc, khop=khop, loi=np.where(khop, loi, np.nan))))
+    if not dong:
+        return dict(bang=[])
+    d = pd.concat(dong, ignore_index=True).dropna(subset=['btc'])
+    d['nam'] = pd.to_datetime(d.luc, unit='ms').dt.year
+    d['kiem'] = d.nam >= NAM_KIEM
+
+    def loc(j, sc, sb_):
+        x = d[d.cl == j]
+        return x[((x.st == sc) | (sc == 9)) & ((x.btc == sb_) | (sb_ == 9))]
+
+    def o4(x):
+        """-> [so thoi diem co lenh khop, ty le khop, ty le thoi diem co loi, loi tb theo thoi diem]"""
+        k = x[x.khop]
+        if len(k) < 30:
+            return ['–', '–', '–', '–']
+        gm = k.groupby('luc').loi.mean()
+        return [S(len(gm)), T(x.khop.mean()), T((gm > 0).mean()), P(float(gm.mean()), 2)]
+    cot = ['Trước %d: thời điểm' % NAM_KIEM, 'khớp', 'có lời', 'trung bình sau phí', 'Từ %d: thời điểm' % NAM_KIEM, 'khớp', 'có lời', 'trung bình sau phí']
+    ten = lambda j: '%s → %s' % (dict(VG_VAO)[CL[j][0]], dict(VG_RA)[CL[j][1]])      # noqa: E731
+    so_coin = int(d[d.cl == 0].groupby('luc').size().max()) if len(d) else 0
+    b1 = dict(tieu_de='Khung ngày, không lọc theo ADX – các cách vào và ra (tối đa %d coin một ngày, không tính BTC)' % so_coin, cot=['Cách vào → cách ra'] + cot,
+              dong=[[ten(j)] + o4(loc(j, 9, 9)[lambda x: ~x.kiem]) + o4(loc(j, 9, 9)[lambda x: x.kiem]) for j in range(len(CL))],
+              ghi_chu='Vùng giá tính như trang Vùng giá & mốc (cận dưới biên độ 70%% = giá đóng trừ %s lần mức dao động một ngày). Mô phỏng bằng nến 1 giờ, phí 0,2%% mỗi vòng. '
+                      'Thời điểm = số ngày có ít nhất một lệnh khớp; "có lời" và "trung bình" đếm theo ngày (nhiều coin cùng ngày là một phiếu).' % ('%.2f' % hs70['B']).replace('.', ','))
+    j0 = CL.index(('b70', 'giua'))
+    d2 = []
+    for sc in (9, 1, 0, -1):
+        for sb_ in (9, 1, 0, -1):
+            x = loc(j0, sc, sb_)
+            a, b_ = o4(x[~x.kiem]), o4(x[x.kiem])
+            if a[0] != '–' or b_[0] != '–':
+                d2.append(['Coin %s, BTC %s' % (VG_ST[sc], VG_ST[sb_])] + a + b_)
+    bang = [b1]
+    if d2:
+        bang.append(dict(tieu_de='Mua chờ ở cận dưới biên độ 70%, đặt bán ở giá đóng cũ – theo ADX của coin và của BTC', cot=['ADX lúc nến ngày đóng'] + cot, dong=d2,
+                         ghi_chu='Dòng "Coin TĂNG, BTC TĂNG" là tổ hợp đang được ghi trong sổ theo dõi.'))
+    y = loc(j0, 1, 1)
+    y = y[y.khop]
+    d3 = [[str(n), S(len(z)), S(z.luc.nunique()), T((z.loi > 0).mean()), P(float(z.loi.mean()), 2), P(float(z.loi.median()), 2), P(float(z.loi.min()), 1)] for n, z in y.groupby('nam') if len(z) >= 10]
+    if d3:
+        bang.append(dict(tieu_de='Tổ hợp coin TĂNG + BTC TĂNG (mua chờ ở cận dưới biên độ 70%, đặt bán ở giá đóng cũ) – theo năm, tính theo lần khớp',
+                         cot=['Năm', 'Số lần khớp', 'Số ngày', 'Có lời', 'Trung bình sau phí', 'Lần ở giữa', 'Lần xấu nhất'], dong=d3,
+                         ghi_chu='Không có cắt lỗ: lệnh không chạm giá bán thì bán ở giá đóng cuối ngày.'))
+    return dict(bang=bang)
+
+
+HAM = dict(xu_huong_adx=do_xu_huong_adx, adx_ghep=do_adx_ghep, adx_vung_gia=do_adx_vung_gia, rsi_btc_ngay=do_rsi_btc_ngay, rsi_su_kien=do_rsi_su_kien, rsi_qua_ban_ngay=do_rsi_qua_ban_ngay, dinh_day=do_dinh_day,
            ban_gan_dinh=do_ban_gan_dinh, ban_mua_lai=do_ban_mua_lai)
 
 

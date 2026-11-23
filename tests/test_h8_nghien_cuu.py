@@ -94,13 +94,41 @@ class Do(unittest.TestCase):
         self.assertEqual(len(b[0]['dong']), 3)
         self.assertEqual([r[0] for r in b[1]['dong']], ['Các coin (không tính BTC)', 'BTC'])
 
+    def test_h9_adx_ghep(self):
+        b = self.kq['adx_ghep']['bang']
+        self.assertEqual(b[0]['dong'][0][0], 'Mọi lần ADX báo TĂNG (để so)')
+        self.assertTrue(any('Ghép phi tuyến' in r[0] for r in b[0]['dong']))          # co sklearn trong moi truong do
+        self.assertEqual(len(NC.TEN_CS), 21)                                          # dung "21 chi so" nhu ten nghien cuu
+
+    def test_h9_adx_vung_gia(self):
+        b = self.kq['adx_vung_gia']['bang']
+        self.assertEqual(len(b[0]['dong']), 15)                                       # 4 cach vao x 4 cach ra, bo "mua ngay -> ban o gia dong cu"
+        self.assertEqual(b[0]['dong'][0][0], 'mua ngay ở giá đóng → bán cuối ngày')
+        self.assertEqual(b[0]['dong'][0][2], '100%')                                  # mua ngay thi luon khop
+        self.assertEqual(b[1]['dong'][0][0], 'Coin bất kỳ, BTC bất kỳ')
+
+    def test_h9_mo_phong_lenh_cho(self):
+        hi = np.array([[101.0, 103.0, 104.0], [101.0, 101.0, 101.0], [100.5, 106.0, 100.0]])
+        lo = np.array([[97.0, 99.0, 100.0], [99.0, 99.0, 99.0], [94.0, 99.0, 98.0]])
+        cl = np.array([[100.0, 102.0, 103.0], [100.0, 100.0, 100.5], [99.0, 100.0, 99.0]])
+        c0 = np.array([100.0, 100.0, 100.0])
+        khop, loi = NC._vg_mo_phong(hi, lo, cl, c0, np.array([98.0, 98.0, 95.0]), np.array([100.0, 100.0, 100.0]))
+        self.assertEqual(list(khop), [True, False, True])
+        self.assertAlmostEqual(loi[0], 100.0 / 98.0 - 1 - NC.PHI)                     # khop nen 0, cham gia ban o nen SAU
+        self.assertAlmostEqual(loi[2], 100.0 / 95.0 - 1 - NC.PHI)
+        khop, loi = NC._vg_mo_phong(hi, lo, cl, c0, np.array([98.0, 98.0, 95.0]), None)
+        self.assertAlmostEqual(loi[2], 99.0 / 95.0 - 1 - NC.PHI)                      # khong dat ban: ban o gia dong cuoi khung
+        khop, loi = NC._vg_mo_phong(hi, lo, cl, c0, None, np.array([200.0, 200.0, 200.0]))
+        self.assertTrue(khop.all())
+        self.assertAlmostEqual(loi[1], 100.5 / 100.0 - 1 - NC.PHI)
+
     def test_loi_1_nghien_cuu_khong_lam_hong_cai_khac(self):
         cu = NC.HAM['dinh_day']
         NC.HAM['dinh_day'] = lambda *a: (_ for _ in ()).throw(RuntimeError('hong'))
         try:
             kq = {}
             for x in NC.DS:
-                if x['ma'] in ('xu_huong_adx', 'rsi_su_kien', 'rsi_qua_ban_ngay'):
+                if x['ma'] in ('xu_huong_adx', 'rsi_su_kien', 'rsi_qua_ban_ngay', 'adx_ghep', 'adx_vung_gia'):
                     continue
                 try:
                     kq[x['ma']] = NC.chay(x['ma'], self.g, self.db)['giay']
