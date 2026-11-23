@@ -44,7 +44,7 @@ BTC_FORECAST\
 │  ├─ van_hanh\               chạy theo lịch và giám sát
 │  │    lavita_cap_nhat        1 lần cập nhật mỗi giờ (lịch Windows LAVITA_DU_BAO_COIN gọi)
 │  │    lavita_van_hanh        kiểm mạng, thử lại, nhật ký, sao lưu, báo lỗi Telegram
-│  │    lavita_do_tai          thời gian từng bước + tải máy của mỗi lần cập nhật (dòng thoi_gian trong logsan_hanh.jsonl)
+│  │    lavita_do_tai          thời gian từng bước + tải máy của mỗi lần cập nhật (dòng thoi_gian trong logs\van_hanh.jsonl)
 │  │    lavita_tu_bat          tự bật lại giao diện + bot (lịch LAVITA_COIN_TU_BAT, 10 phút)
 │  │    lavita_kiem_du_lieu    kiểm nến thiếu / cũ / bất thường
 │  ├─ tin_hieu\               đo và đọc tín hiệu
