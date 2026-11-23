@@ -35,6 +35,10 @@ def _buoc(log, loi, ten, fn, *a):
         loi.append('%s: %s' % (ten, type(e).__name__))
 
 
+# I1: cac ham cua btcf.pipeline duoc bam gio trong hourly_job (2 dong dau '-' la phan nam TRONG buoc du bao)
+BUOC_PIPELINE = {'update_data': 'tai gia', 'score_forecasts': 'cham diem', 'forecast_all': 'du bao (tong)',
+                 'run_forecast': '- du bao: mo hinh', 'add_liq_features': '- du bao: ban do thanh ly'}
+
 GIOI_HAN_PHUT = 170        # < 3 gio (han cua khoa lich.khoa): lan chay qua lau tu dung truoc khi lan khac duoc phep chay chong
 
 
@@ -71,6 +75,8 @@ def main():
     khoa.parent.mkdir(exist_ok=True)
     khoa.write_text(str(os.getpid()))
     t0, loi, kiem, sl = time.time(), [], None, None
+    import lavita_do_tai as DO                 # I1: thoi gian tung buoc + tai may -> logs\\van_hanh.jsonl (chi doc so do cua Windows)
+    dh, dau = DO.DongHo(), DO.chup()
     canh = threading.Timer(GIOI_HAN_PHUT * 60, _het_gio, (khoa, log, VH, t0))     # R4: qua gio -> tu dung, khong treo nhieu gio / chay chong
     canh.daemon = True
     canh.start()
@@ -88,15 +94,20 @@ def main():
             log.error(loi_mang)
         else:
             id_tu = VH.id_du_bao_cuoi(str(cfg.db_path))
-            VH.thu_lai(lambda: pipeline.hourly_job(cfg, db), ten='hourly_job')
+            with dh.boc(pipeline, BUOC_PIPELINE), dh.buoc('hourly_job (tong)'):
+                VH.thu_lai(lambda: pipeline.hourly_job(cfg, db), ten='hourly_job')
+            dh.moc()
             _buoc(log, loi, 'Phien ban mo hinh', VH.ghi_phien_ban, str(cfg.db_path), id_tu, str(cfg.model_dir))
             __import__('lavita_xu_huong').moi_gio(cfg.db_path)   # P1: xu huong 6 khung (tu bat loi; kiem chung lai moi 7 ngay)
+            dh.moc('phien ban + xu huong')
             __import__('lavita_chi_so').moi_gio(str(GOC), str(cfg.db_path), log.info)   # D0: chi so dang bao gi (tu bat loi)
             __import__('lavita_bien_do').moi_gio(str(GOC), str(cfg.db_path), log.info)  # F1: bien do dao dong hien tai (tu bat loi, chi doc)
             __import__('lavita_moc_gia').moi_gio(str(GOC), str(cfg.db_path), log.info)  # F3: moc ho tro / khang cu + xac suat cham (tu bat loi, chi doc)
             __import__('lavita_adx').moi_gio(str(GOC), str(cfg.db_path), log.info)      # H2: ADX + DI 5 khung (tu bat loi, chi doc)
+            dh.moc('chi so, bien do, moc gia, ADX')
             if not _dang_test():
                 __import__('lavita_theo_doi').moi_gio(str(GOC), str(cfg.db_path), log.info)   # D1: ghi tin hieu moi + cham tin den han (tu bat loi)
+            dh.moc('so theo doi')
             try:                                    # canh bao do anh tu dat tren trang (Telegram neu chon) - loi khong lam hong lan cap nhat
                 import lavita_canh_bao_rieng
                 for nd in lavita_canh_bao_rieng.kiem_tra_lich(str(cfg.db_path)):
@@ -108,6 +119,7 @@ def main():
                     log.info('Canh bao tu dong: %s (gui: %s %s)', sk['tieu_de'], sk['da_gui'], sk['ly_do'])
             except Exception:
                 log.exception('Canh bao tu dong loi')
+            dh.moc('canh bao')
             if not _dang_test():       # R3: 2 chi so boi canh ngoai (toi da 6 gio 1 lan); khong goi mang khi dang chay test
                 try:
                     kq = __import__('lavita_boi_canh').tai(str(GOC))
@@ -116,6 +128,7 @@ def main():
                 except Exception:
                     log.exception('Boi canh loi')
                 __import__('lavita_ban_tin').moi_gio(str(GOC), log=log.info)   # D4: ban tin sang / tuan qua Telegram (moi ngay 1 lan, tu bat loi)
+        dh.moc('boi canh, ban tin')
         import lavita_kiem_du_lieu as KD
         kiem = _buoc(log, loi, 'Kiem du lieu', KD.kiem, str(cfg.db_path))
         if kiem:
@@ -124,6 +137,7 @@ def main():
             log.info('Kiem du lieu: %s - %s', kiem['muc'], kiem['tom_tat'])
             if kiem['muc'] == 'loi':
                 loi.append('Dữ liệu lỗi/cũ: ' + kiem['tom_tat'])
+        dh.moc('kiem du lieu')
         if mang:
             if now.hour == int(cfg.daily_report_time.split(':')[0]):
                 VH.thu_lai(lambda: pipeline.daily_job(cfg, db), ten='daily_job')
@@ -143,7 +157,9 @@ def main():
                     __import__('lavita_nghien_cuu').chay_tat_ca(str(GOC), str(cfg.db_path), log=log.info)
                 except Exception:
                     log.exception('Nghien cuu loi')
+        dh.moc('viec hang ngay / hang tuan')
         sl = VH.sao_luu(str(cfg.db_path))
+        dh.moc('sao luu')
         if sl.get('loi'):
             loi.append('Sao lưu: ' + sl['loi'])
         log.info('=== Xong (%.0f giay)%s', time.time() - t0, (' - LOI: ' + '; '.join(loi)) if loi else '')
@@ -156,6 +172,7 @@ def main():
             khoa.unlink()
         except OSError:
             pass
+        DO.ket_thuc(dh, dau, VH, log)
         VH.ket_thuc_lan(not loi, loi, round(time.time() - t0), kiem_muc=kiem['muc'] if kiem else None,
                         sao_luu=sl['ten'] if sl and sl.get('lam') and not sl.get('loi') else None)
     return 1 if loi else 0
