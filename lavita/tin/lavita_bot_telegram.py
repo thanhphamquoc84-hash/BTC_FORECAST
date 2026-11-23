@@ -26,7 +26,7 @@ MUI = {1: '▲', 0: '▬', -1: '▼'}
 TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             '\n'
             'XEM NHANH\n'
-            '/bantin – bản tin gọn lúc này (thêm "tuan": kèm tuần qua; thêm "daydu": bản đầy đủ số liệu)\n'
+            '/bantin – bản tin gọn lúc này (thêm "tuan" hoặc "daydu")\n'
             '/btc – đọc kết quả BTC (thay bằng mã coin khác: /eth, /sol…)\n'
             '/btc 4h – chi tiết 1 khung (1h, 4h, 8h, 1d, 1w, 1m)\n'
             '/hinh – 3 hình: toàn cảnh, vùng giá BTC, BTC giữa đáy và đỉnh\n'
