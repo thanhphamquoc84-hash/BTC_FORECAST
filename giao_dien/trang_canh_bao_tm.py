@@ -47,7 +47,7 @@ def luu(d):
 # ---------- D4: ban tin sang / tuan ----------
 def ban_tin(q=None):
     import lavita_ban_tin as BT
-    return dict(cau_hinh=BT.doc(_goc()), gio_muon_nhat=BT.GIO_MUON_NHAT, xem_thu=BT.noi_dung(_goc(), tuan=(q or {}).get('tuan') == '1', coins=CB._watchlist(_goc())))
+    return dict(cau_hinh=BT.doc(_goc()), gio_muon_nhat=BT.GIO_MUON_NHAT, xem_thu=BT.noi_dung_gon(_goc(), tuan=(q or {}).get('tuan') == '1', coins=CB._watchlist(_goc())))
 
 
 def ban_tin_luu(d):

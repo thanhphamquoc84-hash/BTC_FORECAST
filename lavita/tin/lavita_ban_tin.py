@@ -381,6 +381,219 @@ def noi_dung(goc=None, bay_gio=None, tuan=False, coins=None):
                            'Chưa rõ một con số? Gõ /giaithich <tên>, ví dụ /giaithich biên độ.', GHI_CHU])
 
 
+# ---------- K1 (23/11/2026): BAN TIN GON, DE HIEU - ban gui hang ngay. Ban day du (noi_dung) van con: /bantin daydu ----------
+TEN_XH = {1: 'tăng', 0: 'đi ngang', -1: 'giảm'}
+TEN_KHUNG = {'1h': '1 giờ', '4h': '4 giờ', '8h': '8 giờ', '1d': '1 ngày', '1w': '1 tuần', '1m': '1 tháng'}
+
+
+def _doc_xu_huong(goc):
+    with open(os.path.join(goc, 'reports', 'xu_huong_hien_tai.json'), encoding='utf-8') as f:
+        return json.load(f).get('coin') or {}
+
+
+def _gia_coin(c, coins, bay_gio):
+    """-> [(coin, gia, doi 24 gio, doi 7 ngay, so cu?)] theo thu tu `coins` (coin khong co gia thi bo)."""
+    ra = []
+    for s in coins:
+        r = c.execute("SELECT open_time, close FROM klines WHERE symbol=? AND interval='1h' ORDER BY open_time DESC LIMIT 1", (s,)).fetchone()
+        if not r:
+            continue
+        doi = []
+        for gio in (24, 168):
+            x = c.execute("SELECT close FROM klines WHERE symbol=? AND interval='1h' AND open_time=?", (s, r[0] - gio * GIO)).fetchone()
+            doi.append((r[1] / x[0] - 1) if x and x[0] else None)
+        ra.append((s, r[1], doi[0], doi[1], bay_gio - r[0] > 4 * GIO))
+    return ra
+
+
+def _doi_chu(v, ky):
+    """+0,047 -> 'tăng 4,7% trong 24 giờ'"""
+    if v is None:
+        return ''
+    return '%s %s%% trong %s' % ('tăng' if v >= 0 else 'giảm', ('%.1f' % (abs(v) * 100)).replace('.', ','), ky)
+
+
+def gon_tom_tat(c, goc, coins, bay_gio):
+    ra = []
+    gia = _gia_coin(c, coins, bay_gio) if c else []
+    btc = next((x for x in gia if x[0] == 'BTCUSDT'), None)
+    if btc:
+        ra.append('• BTC đang ở %s USDT: %s%s' % (_gia(btc[1]), ', '.join(x for x in (_doi_chu(btc[2], '24 giờ'), _doi_chu(btc[3], '7 ngày')) if x) or 'chưa đủ số để so',
+                                               ' (SỐ CŨ – máy chưa cập nhật)' if btc[4] else '.'))
+    co = [x for x in gia if x[2] is not None]
+    if len(co) >= 3:
+        len_ = sum(1 for x in co if x[2] > 0)
+        ra.append('• Trong %d coin anh theo dõi: %d coin tăng, %d coin giảm trong 24 giờ qua.' % (len(co), len_, len(co) - len_))
+    try:
+        xh = _doc_xu_huong(goc).get('BTCUSDT') or {}
+        nhom = []
+        for ten, ks in (('ngắn hạn', ('1h', '4h')), ('trong ngày', ('8h', '1d')), ('dài hạn', ('1w', '1m'))):
+            tt = [(k, (xh.get(k) or {}).get('state')) for k in ks]
+            tt = [(k, t) for k, t in tt if t in TEN_XH]
+            if not tt:
+                continue
+            if len({t for _, t in tt}) == 1:
+                nhom.append('%s %s' % (ten, TEN_XH[tt[0][1]]))
+            else:
+                nhom.append('%s chưa rõ (%s)' % (ten, ', '.join('%s %s' % (TEN_KHUNG[k], TEN_XH[t]) for k, t in tt)))
+        if nhom:
+            ra.append('• Xu hướng BTC: ' + '; '.join(nhom) + '.')
+    except Exception:
+        pass
+    try:
+        import lavita_boi_canh as BC
+        the = BC.tong_hop(goc, 'BTCUSDT', bay_gio, coins)['the']
+        x = next((t for t in the if 'Tham lam' in t['ten'] or 'tham lam' in t['ten']), None)
+        if x and not x.get('cu'):
+            so, _, chu = str(x['gia_tri']).partition('–')
+            ra.append('• Tâm lý thị trường: %s (điểm %s; 0 là rất sợ, 100 là rất tham).' % (chu.strip() or so.strip(), so.strip().replace(' / 100', '/100')))
+    except Exception:
+        pass
+    return ['TÓM TẮT'] + ra if ra else []
+
+
+def gon_vung_gia(goc):
+    import lavita_moc_gia as MG
+    x = ((MG.doc_hien_tai(goc) or {}).get('coin') or {}).get('BTCUSDT')
+    b = ((x or {}).get('bien_do', {}).get('1d') or {}).get('70')
+    if not b:
+        return []
+    ra = ['HÔM NAY BTC CÓ THỂ ĐI TRONG KHOẢNG NÀO',
+          '• Thấp nhất khoảng %s, cao nhất khoảng %s (đúng ở 7 trong 10 ngày; 3 ngày còn lại giá ra ngoài khoảng này).' % (_gia(b['duoi']), _gia(b['tren']))]
+    cd = x['sigma'] / x['sigma_thuong'] if x.get('sigma_thuong') else None
+    if cd is not None and (cd >= 1.3 or cd < 0.7):
+        ra.append('• Giá đang dao động %s hơn bình thường (gấp %s lần mức 30 ngày qua).' % ('MẠNH' if cd >= 1.3 else 'ÍT', ('%.1f' % cd).replace('.', ',')))
+    tren = [m for m in x.get('moc') or [] if m['cach'] > 0]
+    duoi = [m for m in x.get('moc') or [] if m['cach'] < 0]
+    gan = []
+    if tren:
+        m = min(tren, key=lambda m: m['cach'])
+        gan.append('phía trên %s (cách %s)' % (_gia(m['gia']), _pt(m['cach'])))
+    if duoi:
+        m = max(duoi, key=lambda m: m['cach'])
+        gan.append('phía dưới %s (cách %s)' % (_gia(m['gia']), _pt(m['cach'])))
+    if gan:
+        ra.append('• Mức giá đáng để ý gần nhất: ' + '; '.join(gan) + '.')
+    return ra + ['  Khoảng này chỉ nói giá dao động rộng hay hẹp, không nói giá sẽ lên hay xuống.']
+
+
+def gon_day_dinh(goc):
+    import lavita_btc_day_dinh as DD
+    p = os.path.join(goc, 'data', 'btc.sqlite')
+    if not os.path.isfile(p):
+        return []
+    ht = DD.hien_tai(DD._doc_dong(p, DD.MUC[-1][0] + 50))
+    ms = {m['ten']: m for m in (ht or {}).get('muc', [])}
+    ra = []
+    for ten, chu in (('30 ngày', '30 ngày qua'), ('1 năm', '1 năm qua')):
+        m = ms.get(ten)
+        if m:
+            ra.append('• So với %s: cao hơn mức thấp nhất %s, thấp hơn mức cao nhất %s.' % (chu, _pt(m['cach_day']).lstrip('+'), _pt(-m['cach_dinh']).lstrip('+')))
+    ra += ['• Nến vừa đóng CHẠM mức %s của %s.' % ('thấp nhất' if s['phia'] == 'day' else 'cao nhất', s['ten']) for s in (ht or {}).get('su_kien', [])]
+    return ['BTC ĐANG Ở ĐÂU SO VỚI ĐÁY VÀ ĐỈNH'] + ra if ra else []
+
+
+def gon_dang_chu_y(c, goc, coins, bay_gio):
+    """Chi nhung dieu KHAC THUONG hom nay; binh thuong thi khong noi."""
+    ra = []
+    try:
+        x = rsi_ngay_btc(c, bay_gio) if c else None
+        if x and (x['rsi'] < 30 or x['rsi'] > 70):
+            thap = x['rsi'] < 30
+            so_ngay = x['duoi_30'] if thap else x['tren_70']
+            d = '• BTC đang bị %s nhiều%s (chỉ số RSI ngày %s; %s).' % (
+                'BÁN' if thap else 'MUA', ' suốt %d ngày liền' % so_ngay if so_ngay and so_ngay > 1 else '', ('%.1f' % x['rsi']).replace('.', ','),
+                'dưới 30 là bán quá mức' if thap else 'trên 70 là mua quá mức')
+            ra.append(d)
+            t = x.get('tien_le')
+            if t and t.get('n7'):
+                ra.append('  Trước đây có %d lần kéo dài tới %d ngày như vậy: 7 ngày sau đó giá cao hơn ở %d lần, thấp hơn ở %d lần. Ít lần nên chỉ để biết, không phải dự báo.' % (
+                    t['n7'], t['moc'], t['len7'], t['n7'] - t['len7']))
+    except Exception:
+        pass
+    try:
+        import lavita_adx as AD
+        tat = (AD.doc_hien_tai(goc) or {}).get('coin') or {}
+        dem = {1: 0, -1: 0, 0: 0}
+        for v in tat.values():
+            if '1d' in v:
+                dem[v['1d']['tt']] += 1
+        tong = sum(dem.values())
+        if tong >= 10:
+            ra.append('• Cả thị trường (%d coin lớn, đo trên 14 ngày qua): %d coin đang tăng rõ, %d coin đang giảm rõ, %d coin không rõ hướng.' % (tong, dem[1], dem[-1], dem[0]))
+    except Exception:
+        pass
+    try:
+        import lavita_theo_doi as TD
+        a, g = TD.tom_tat_adx(goc), TD.tom_tat_vg(goc)
+        if a['cho']:
+            ra.append('• Luật "coin đang tăng vừa lùi mạnh" hôm nay có %d coin thỏa: %s. Phần mềm chỉ ghi sổ để chấm, không đặt lệnh.' % (
+                len(a['cho']), ', '.join(x['coin'][:-4] for x in a['cho'][:8])))
+        if g['cho']:
+            ra.append('• Luật "mua chờ ở vùng giá thấp" hôm nay ghi %d lệnh mô phỏng: %s. Không phải lệnh thật.' % (
+                len(g['cho']), ', '.join(x['coin'][:-4] for x in g['cho'][:8])))
+        if not a['cho'] and not g['cho']:
+            ra.append('• Hai luật đang theo dõi thử: hôm nay không có trường hợp nào (cả hai cần BTC đang tăng).')
+    except Exception:
+        pass
+    try:
+        import lavita_canh_bao_tm as CB
+        nk = [x for x in CB.doc(goc)['nhat_ky'] if bay_gio - (x.get('luc') or 0) <= 24 * GIO]
+        if nk:
+            ra.append('• 24 giờ qua có %d cảnh báo%s. Xem đủ: /canhbao' % (len(nk), ', mới nhất: ' + nk[-1]['tieu_de'] if nk else ''))
+    except Exception:
+        pass
+    return ['ĐIỀU ĐÁNG CHÚ Ý'] + ra if ra else []
+
+
+def gon_bang_coin(c, goc, coins, bay_gio):
+    gia = _gia_coin(c, coins, bay_gio) if c else []
+    gia = [x for x in gia if x[0] != 'BTCUSDT']
+    if not gia:
+        return []
+    try:
+        xh = _doc_xu_huong(goc)
+    except Exception:
+        xh = {}
+    ra = []
+    for s, g, d24, d7, cu in sorted(gia, key=lambda x: -(x[2] if x[2] is not None else -9)):
+        tt = ((xh.get(s) or {}).get('1d') or {}).get('state')
+        ra.append('• %s %s · 24 giờ %s%s%s' % (s[:-4], _gia(g), _pt(d24), ' · xu hướng ngày %s' % TEN_XH[tt] if tt in TEN_XH else '', ' · SỐ CŨ' if cu else ''))
+    return ['CÁC COIN KHÁC (xếp từ tăng nhiều nhất)'] + ra
+
+
+def noi_dung_gon(goc=None, bay_gio=None, tuan=False, coins=None):
+    """Ban tin GON gui hang ngay: cau ngan, it thuat ngu, chi noi dieu khac thuong. Moi muc loi thi bo qua muc do."""
+    goc = goc or GOC
+    bay_gio = bay_gio or int(time.time() * 1000)
+    coins = coins or _watchlist(goc)
+    lt = time.localtime(bay_gio / 1000)
+    ra = ['BẢN TIN %s – %s %s' % ('TUẦN' if tuan else 'SÁNG', THU[lt.tm_wday], time.strftime('%d/%m/%Y', lt))]
+    p = os.path.join(goc, 'data', 'btc.sqlite')
+    c = sqlite3.connect('file:%s?mode=ro' % p.replace('\\', '/'), uri=True, timeout=30) if os.path.isfile(p) else None
+    try:
+        for ham in (lambda: gon_tom_tat(c, goc, coins, bay_gio), lambda: gon_vung_gia(goc), lambda: gon_day_dinh(goc), lambda: gon_dang_chu_y(c, goc, coins, bay_gio),
+                    lambda: gon_bang_coin(c, goc, coins, bay_gio), lambda: muc_danh_muc(goc)):
+            try:
+                x = ham()
+            except Exception:
+                x = []
+            if x:
+                ra += [''] + x
+        if tuan and c:
+            ra += muc_tuan(c, goc, coins, bay_gio)
+        try:
+            sk = muc_suc_khoe(goc, bay_gio)
+            if sk and '⚠' in sk[0]:                 # he thong binh thuong thi khong can noi
+                ra += [''] + sk
+        except Exception:
+            pass
+    finally:
+        if c:
+            c.close()
+    return '\n'.join(ra + ['', 'Xem thêm: /hinh (hình vẽ) · /bantin daydu (bản đầy đủ số liệu) · /giaithich <từ chưa rõ>', GHI_CHU])
+
+
 # ---------- gui theo lich ----------
 def _gui_mac_dinh(text):
     import lavita_van_hanh as VH
@@ -418,7 +631,7 @@ def gui(goc=None, bay_gio=None, tuan=False, gui_ham=None, coins=None, gui_anh=No
     if doc(goc).get('hinh', True) and (gui_ham is None or gui_anh is not None):      # test truyen gui_ham ma khong truyen gui_anh -> khong ve hinh
         gui_hinh(goc, coins, gui_anh, bo_anh)
     ok = True
-    for phan in BOT.cat(noi_dung(goc, bay_gio, tuan, coins)):
+    for phan in BOT.cat(noi_dung_gon(goc, bay_gio, tuan, coins)):      # K1: gui ban gon; ban day du: /bantin daydu
         ok = bool((gui_ham or _gui_mac_dinh)(phan)) and ok
     return ok
 
@@ -456,4 +669,4 @@ if __name__ == '__main__':
         sys.stdout.reconfigure(encoding='utf-8')
     except (AttributeError, ValueError):
         pass
-    print(noi_dung(tuan='--tuan' in sys.argv))
+    print((noi_dung if '--day-du' in sys.argv else noi_dung_gon)(tuan='--tuan' in sys.argv))

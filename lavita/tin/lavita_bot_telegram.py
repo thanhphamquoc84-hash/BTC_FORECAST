@@ -26,7 +26,7 @@ MUI = {1: '▲', 0: '▬', -1: '▼'}
 TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             '\n'
             'XEM NHANH\n'
-            '/bantin – bản tin gọn lúc này (thêm "tuan": kèm tuần qua)\n'
+            '/bantin – bản tin gọn lúc này (thêm "tuan": kèm tuần qua; thêm "daydu": bản đầy đủ số liệu)\n'
             '/btc – đọc kết quả BTC (thay bằng mã coin khác: /eth, /sol…)\n'
             '/btc 4h – chi tiết 1 khung (1h, 4h, 8h, 1d, 1w, 1m)\n'
             '/hinh – 3 hình: toàn cảnh, vùng giá BTC, BTC giữa đáy và đỉnh\n'
@@ -198,8 +198,10 @@ def tra_loi(text, goc=None, bay_gio=None):
     if lenh == 'chienluoc':
         return _chien_luoc(goc)
     if lenh == 'bantin':                     # D4: ban tin gon (chi doc)
-        return __import__('lavita_ban_tin').noi_dung(goc, bay_gio, tuan=len(tu) > 1 and tu[1].lower() in ('tuan', 'tuần'),
-                                                     coins=XH._G['watchlist']() if XH._G['watchlist'] else None)
+        ts = [t.lower() for t in tu[1:]]            # K1: mac dinh ban GON de hieu; "daydu" = ban day du so lieu nhu truoc
+        BT = __import__('lavita_ban_tin')
+        ham = BT.noi_dung if any(t in ('daydu', 'đầyđủ', 'day', 'full') for t in ts) else BT.noi_dung_gon
+        return ham(goc, bay_gio, tuan=any(t in ('tuan', 'tuần') for t in ts), coins=XH._G['watchlist']() if XH._G['watchlist'] else None)
     if lenh == 'moc':                      # F3: moc ho tro / khang cu + xac suat cham (chi doc reports\\moc_gia\\hien_tai.json)
         ts = [t.lower() for t in tu[1:]]
         kh = next((t for t in ts if t in ('1h', '4h', '8h', '1d', '1w')), '1d')
