@@ -1,7 +1,7 @@
 # Cấu hình Crypto Forecast v1.5 — sửa xong khởi động lại daemon.
 
 # Coin theo dõi chi tiết: báo cáo đủ 4 khung + cảnh báo phá vùng. BTC luôn được thêm tự động.
-watchlist: [BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT]
+watchlist: [BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, XRPUSDT, ZECUSDT, LINKUSDT, STXUSDT, DOGEUSDT, TRXUSDT, AVAXUSDT, AAVEUSDT, NEARUSDT]
 
 # Dự báo thêm N coin vốn hóa lớn nhất (CoinGecko, có cặp USDT trên Binance, bỏ stablecoin/token bọc).
 # Hiện trong một bảng gọn. 0 = chỉ watchlist. Danh sách làm mới mỗi Chủ nhật.
