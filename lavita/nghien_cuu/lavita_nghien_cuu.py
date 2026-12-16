@@ -77,6 +77,17 @@ DS = [
                    'nhưng ETF mới có từ 2024 nên chưa có giai đoạn khác để kiểm lại.',
          gioi_han='Một coin; từ 2024 chỉ có 8 đợt, nên số của từng điều kiện có thể đổi nhiều khi thêm vài đợt. Mười sáu điều kiện cùng được thử, cái đứng đầu có phần may. Điều kiện ETF không có phần "trước 2024" để chọn trước rồi kiểm sau. '
                   'Các điều kiện cho biết mức rủi ro đang cao hay thấp, không cho biết thời điểm. Open Interest, Long/Short có từ 09/2020, DVOL từ 03/2021.'),
+    dict(ma='trong_ngay', ten='5 mô hình giao dịch trong ngày (BTC, nến 5 và 15 phút)', nhom='Giao dịch trong ngày', nang=True, viet='16/12/2026',
+         cau_hoi='Các mô hình giao dịch trong ngày hay gặp (phá biên đầu phiên, hồi quy về VWAP, quét thanh khoản, nén biến động, bộ 5 lớp, tự chuyển theo ADX) '
+                 'chạy trên nến thật của BTC từ 2019 có lời sau phí không, và có hơn vào lệnh ngẫu nhiên cùng cách đặt cắt lỗ / chốt lời không?',
+         nhan_dinh='Không mô hình nào có lời sau phí, ở cả nến 5 và 15 phút, cả trước và từ 2024: mỗi lệnh mất trung bình 0,07–0,16% sau phí, cộng dồn từ 2024 là âm vài trăm đến hơn chục nghìn R. '
+                   'Phí là lý do chính: cắt lỗ đặt rất gần (thường 0,25–0,55% giá) nên phí 0,12% mỗi lệnh đã bằng 0,2–0,5R. Trước phí, các mô hình hồi quy về VWAP, quét thanh khoản, nén biến động và bộ 5 lớp '
+                   'không hơn vào lệnh ngẫu nhiên cùng cách đặt. Riêng phá biên đầu phiên (ORB) có lời trước phí ở cả 8 năm (nến 15 phút, +0,01% đến +0,09% mỗi lệnh) và hơn ngẫu nhiên ở giai đoạn từ 2024, '
+                   'nhưng mức đó chỉ bằng khoảng một nửa phí: phải có phí khứ hồi dưới khoảng 0,04% mới hòa vốn. Bộ tự chuyển theo ADX không tốt hơn ORB đứng riêng.',
+         gioi_han='Một coin (BTC), nến giao ngay của Binance. Giữ nguyên tham số mặc định của trang gốc, không chỉnh trên dữ liệu này, nên cả hai giai đoạn đều là kiểm trên dữ liệu chưa thấy; '
+                  'nhưng chính các tham số đó có thể đã được người viết trang gốc chọn sau khi nhìn thị trường. Giữ tối đa 1 ngày; không tính funding. '
+                  'Không đo 3 mô hình cần OI / funding / basis / lịch tin và mô hình dòng lệnh (CVD) vì trang gốc dùng số tự sinh và CSDL nến chưa có khối lượng mua chủ động. '
+                  'Nến 5 / 15 phút tải theo tháng, nên số chỉ đổi khi tải thêm tháng mới.'),
 ]
 THEO_MA = {x['ma']: x for x in DS}
 
@@ -979,7 +990,76 @@ def do_sut_giam_lon(goc, db, coins=None):
     return dict(bang=bang, hien_tai='Nến ngày đóng %s, giá %s: đang bật %d/%d điều kiện%s' % (_ngay(d.luc.iloc[-1]), S(c[-1]), len(dang), len(DK), (' – ' + '; '.join(dang)) if dang else ''))
 
 
-HAM = dict(xu_huong_adx=do_xu_huong_adx, sut_giam_lon=do_sut_giam_lon, adx_ghep=do_adx_ghep, adx_vung_gia=do_adx_vung_gia, rsi_btc_ngay=do_rsi_btc_ngay, rsi_su_kien=do_rsi_su_kien, rsi_qua_ban_ngay=do_rsi_qua_ban_ngay, dinh_day=do_dinh_day,
+# ------------------------------------------------------------------ 11. mo hinh giao dich trong ngay (L1, tham khao trang "BTC Intraday Quant Arena")
+def _P3(v):
+    return P(v, 3)
+
+
+def do_trong_ngay(goc, db, coins=None, so_lap=None):
+    import numpy as np
+    import pandas as pd
+    from lavita.nghien_cuu import lavita_trong_ngay as TN
+    p = os.path.join(os.path.dirname(os.path.abspath(db)), 'nen_ngan.sqlite')
+    if not os.path.isfile(p):
+        raise RuntimeError('chưa có data\\nen_ngan.sqlite (chạy lavita_tai_nen_ngan.py để tải nến 5 / 15 phút)')
+    kq = TN.do_tat_ca(p, so_lap=so_lap or TN.SO_LAP)
+    if not kq:
+        raise RuntimeError('nen_ngan.sqlite chưa có nến 5 / 15 phút của BTC')
+    GD = (('truoc', 'Trước %d' % NAM_KIEM), ('tu', 'Từ %d' % NAM_KIEM))
+
+    def tach(L):
+        ny = pd.to_datetime(L.t_vao.values, unit='ms').year.values if len(L) else np.array([])
+        return {'truoc': L[ny < NAM_KIEM] if len(L) else L, 'tu': L[ny >= NAM_KIEM] if len(L) else L}
+
+    bang, co_loi = [], []
+    for k, v in kq.items():
+        dong = []
+        for ma, ten in TN.MO_HINH:
+            r = [ten]
+            for gd, _ in GD:
+                s = TN.thong_ke(tach(v['lenh'][ma])[gd])
+                nn = v['nn'][(ma, gd)]
+                if not s:
+                    r += ['0', '–', '–', '–', '–']
+                    continue
+                hon = len(nn) and s['truoc'] > nn.max()
+                r += [S(s['so']), T(s['thang']), _P3(s['truoc']), '%s · %s' % (_P3(nn.mean()) if len(nn) else '–', 'mô hình hơn' if hon else 'không hơn'), _P3(s['sau'])]
+                if gd == 'tu' and s['sau'] > 0:
+                    co_loi.append('%s (%s)' % (ten, k))
+            dong.append(r)
+        cot = ['Mô hình (nến %s)' % k]
+        for _, t in GD:
+            cot += ['%s: số lệnh' % t, 'thắng', 'lời TB/lệnh trước phí', 'ngẫu nhiên cùng cách đặt', 'lời TB/lệnh sau phí']
+        bang.append(dict(tieu_de='Nến %s của BTC – trước %d và từ %d' % (k, NAM_KIEM, NAM_KIEM), cot=cot, dong=dong,
+                         ghi_chu='"Lời TB/lệnh" tính theo %% giá. Phí + trượt giá %s mỗi lệnh (khứ hồi, 0,06%% mỗi chiều). "Ngẫu nhiên cùng cách đặt" = vào ở nến ngẫu nhiên cùng giai đoạn, cùng chiều, '
+                                 'cùng khoảng cắt lỗ / chốt lời, lặp %d lần; "mô hình hơn" nghĩa là lời trước phí của mô hình cao hơn cả %d lần ngẫu nhiên.' % (P(TN.PHI, 2, False), TN.SO_LAP if not so_lap else so_lap, TN.SO_LAP if not so_lap else so_lap)))
+    d_r = []
+    for k, v in kq.items():
+        for ma, ten in TN.MO_HINH:
+            s = TN.thong_ke(tach(v['lenh'][ma])['tu'])
+            if s:
+                d_r.append([ten, k, S(s['so']), S(s['tong_R'], 0).replace('-', '−'), S(s['sut_R'], 0), ('%.2f' % s['pf']).replace('.', ','), T(s['thang_loi'])])
+    bang.append(dict(tieu_de='Cộng dồn từ %d, mỗi lệnh rủi ro 1R (sau phí)' % NAM_KIEM, cot=['Mô hình', 'Nến', 'Số lệnh', 'Tổng (R)', 'Sụt sâu nhất (R)', 'Profit factor', 'Tháng có lời'],
+                     dong=d_r, ghi_chu='1R = số tiền chấp nhận mất nếu chạm cắt lỗ (ví dụ 1% vốn). Phí tính theo R nặng hơn khi cắt lỗ gần: cắt lỗ cách 0,4% thì phí 0,12% đã bằng 0,3R. Profit factor dưới 1 là lỗ.'))
+    k0 = '15m' if '15m' in kq else next(iter(kq))
+    v = kq[k0]
+    nam_l = {ma: pd.to_datetime(v['lenh'][ma].t_vao.values, unit='ms').year.values for ma, _ in TN.MO_HINH}
+    d_nam = []
+    for nm in sorted(set(np.concatenate([x for x in nam_l.values() if len(x)]).tolist())):
+        r = [str(nm)]
+        for ma, _ in TN.MO_HINH:
+            L = v['lenh'][ma][nam_l[ma] == nm]
+            r.append('%s (%s)' % (_P3(L.loi.mean()), S(len(L))) if len(L) else '–')
+        d_nam.append(r)
+    bang.append(dict(tieu_de='Lời TB/lệnh TRƯỚC phí theo năm (nến %s), trong ngoặc là số lệnh' % k0, cot=['Năm'] + [t for _, t in TN.MO_HINH], dong=d_nam,
+                     ghi_chu='Trước phí để thấy mô hình có bắt được gì không; trừ thêm %s mỗi lệnh là số thực nhận.' % P(TN.PHI, 2, False)))
+    den = max(x['den'] for x in kq.values())
+    ht = 'Nến 5 / 15 phút có đến %s. Từ %d, %s' % (time.strftime('%d/%m/%Y', time.gmtime(den / 1000)), NAM_KIEM,
+                                                 ('có lời sau phí: ' + '; '.join(co_loi)) if co_loi else 'không mô hình nào có lời sau phí')
+    return dict(bang=bang, hien_tai=ht)
+
+
+HAM = dict(xu_huong_adx=do_xu_huong_adx, sut_giam_lon=do_sut_giam_lon, trong_ngay=do_trong_ngay, adx_ghep=do_adx_ghep, adx_vung_gia=do_adx_vung_gia, rsi_btc_ngay=do_rsi_btc_ngay, rsi_su_kien=do_rsi_su_kien, rsi_qua_ban_ngay=do_rsi_qua_ban_ngay, dinh_day=do_dinh_day,
            ban_gan_dinh=do_ban_gan_dinh, ban_mua_lai=do_ban_mua_lai)
 
 

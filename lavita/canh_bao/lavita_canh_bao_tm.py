@@ -249,7 +249,7 @@ def tim_su_kien(goc=None, bay_gio=None, coins=None, doi_cu=None, he_so=1.5, nguo
     """-> (ds su kien, doi_moi). Chi doc."""
     goc = goc or GOC
     bay_gio = bay_gio or int(time.time() * 1000)
-    coins = coins or _watchlist(goc)
+    coins = _watchlist(goc) if coins is None else coins                      # [] = khong xet coin nao (khong lay watchlist that)
     ht = (_json(goc, 'xu_huong_hien_tai.json') or {}).get('coin') or {}
     kd = (_json(goc, 'kiem_dinh_lui.json') or {}).get('ket_qua') or {}
     p = os.path.join(goc, 'data', 'btc.sqlite')
