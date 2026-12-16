@@ -42,7 +42,7 @@ class Do(unittest.TestCase):
         cls.db = os.path.join(cls.g, 'data', 'btc.sqlite')
         cls.kq = {}
         for ma in NC.HAM:
-            if ma in ('xu_huong_adx', 'trong_ngay'):
+            if ma in ('xu_huong_adx', 'trong_ngay', 'orb'):
                 continue                                   # xu_huong_adx: test_h1, chay lau ; trong_ngay: can nen_ngan.sqlite, test rieng test_l1
             cls.kq[ma] = NC.chay(ma, cls.g, cls.db)
 
@@ -154,7 +154,7 @@ class Do(unittest.TestCase):
         try:
             kq = {}
             for x in NC.DS:
-                if x['ma'] in ('xu_huong_adx', 'rsi_su_kien', 'rsi_qua_ban_ngay', 'adx_ghep', 'adx_vung_gia', 'trong_ngay'):
+                if x['ma'] in ('xu_huong_adx', 'rsi_su_kien', 'rsi_qua_ban_ngay', 'adx_ghep', 'adx_vung_gia', 'trong_ngay', 'orb'):
                     continue
                 try:
                     kq[x['ma']] = NC.chay(x['ma'], self.g, self.db)['giay']

@@ -88,6 +88,16 @@ DS = [
                   'nhưng chính các tham số đó có thể đã được người viết trang gốc chọn sau khi nhìn thị trường. Giữ tối đa 1 ngày; không tính funding. '
                   'Không đo 3 mô hình cần OI / funding / basis / lịch tin và mô hình dòng lệnh (CVD) vì trang gốc dùng số tự sinh và CSDL nến chưa có khối lượng mua chủ động. '
                   'Nến 5 / 15 phút tải theo tháng, nên số chỉ đổi khi tải thêm tháng mới.'),
+    dict(ma='orb', ten='Xem kỹ phá biên đầu phiên (ORB)', nhom='Giao dịch trong ngày', nang=True, viet='16/12/2026',
+         cau_hoi='ORB là mô hình theo xu hướng: lấy biên độ 30 phút đầu phiên làm mốc, giá đóng ra ngoài phía nào thì vào lệnh theo phía đó. Lợi thế trước phí của nó nằm ở phiên nào, có thật không (so với đánh ngược chiều và vào ngẫu nhiên), '
+                 'có giữ được qua các biến thể, các năm, các coin khác không, và phí phải thấp đến đâu mới có lời?',
+         nhan_dinh='ORB là mô hình theo xu hướng (đánh theo đà phá vỡ), không phải đánh trong biên độ: biên độ 30 phút đầu phiên chỉ là mốc để biết giá thoát ra phía nào. Số liệu khớp với điều đó: đánh ngược chiều cùng lúc thì lỗ, '
+                   'cắt lỗ xa (biên đối diện) và để lệnh chạy lâu thì lời trước phí cao hơn. Lợi thế có thật nhưng chỉ ở phiên New York: khoảng +0,08% mỗi lệnh trước phí ở cả hai giai đoạn, có lời ở cả 8 năm và cả lệnh mua lẫn lệnh bán, '
+                   'hơn mọi lần vào ngẫu nhiên. Phiên London gần bằng 0. Gần 9/10 biến thể có lời trước phí, nên không phải nhờ một bộ tham số may mắn; nhưng lợi thế đang mỏng đi (trung bình mọi biến thể +0,10% trước 2024, +0,05% từ 2024), '
+                   'nhất là kiểu "để lệnh chạy cả ngày" (+0,17% còn +0,05%). Các biến thể đứng đầu trước 2024 phần lớn rơi xuống giữa hoặc cuối bảng từ 2024. ETH giống BTC; các coin khác yếu hơn nhiều. '
+                   'Với phí 0,12%, chỉ khoảng 7/100 biến thể còn lời từ 2024. Ở mức phí thường của Binance Futures (khoảng 0,10%), biến thể cắt lỗ biên đối diện chỉ quanh hòa vốn (BTC từ 2024: +3R, có lúc sụt 28R).',
+         gioi_han='Lời tính theo từng lệnh, giữ tới 24 giờ có thể đè lên phiên hôm sau. Bảng biến thể thử hơn một nghìn tổ hợp nên biến thể đứng đầu có phần may; biến thể "cắt lỗ biên đối diện" được chọn sau khi xem bảng đó. '
+                  'Mức phí maker / taker theo bậc thường của Binance Futures, chưa tính funding (dưới 1 ngày) và trượt giá lúc thị trường mạnh. Nến giao ngay, không phải nến hợp đồng.'),
 ]
 THEO_MA = {x['ma']: x for x in DS}
 
@@ -1059,7 +1069,125 @@ def do_trong_ngay(goc, db, coins=None, so_lap=None):
     return dict(bang=bang, hien_tai=ht)
 
 
-HAM = dict(xu_huong_adx=do_xu_huong_adx, sut_giam_lon=do_sut_giam_lon, trong_ngay=do_trong_ngay, adx_ghep=do_adx_ghep, adx_vung_gia=do_adx_vung_gia, rsi_btc_ngay=do_rsi_btc_ngay, rsi_su_kien=do_rsi_su_kien, rsi_qua_ban_ngay=do_rsi_qua_ban_ngay, dinh_day=do_dinh_day,
+# ------------------------------------------------------------------ 12. xem ky ORB (L3)
+def _mo_ta_orb(p):
+    return 'khung %d phút, chờ %s phút, %s, cắt lỗ %s, %s, giữ %d giờ, %s' % (
+        p['cua_so'], p['cho'], 'lọc khối lượng' if p['vol'] else 'không lọc khối lượng',
+        {'mid': 'giữa biên', 'opp': 'biên đối diện', 'atr': '1,5 ATR'}[p['sl']],
+        ('chốt %sR' % ('%g' % p['rr']).replace('.', ',')) if p['rr'] == p['rr'] and p['rr'] else 'không chốt lời', p['giu_h'],
+        'vào giá mở nến sau' if p['vao'] == 'mo' else 'lệnh dừng ở biên')
+
+
+def do_orb(goc, db, coins=None, lap=40, chi_coin=None):
+    import numpy as np
+    import pandas as pd
+    from lavita.nghien_cuu import lavita_orb as OR
+    from lavita.nghien_cuu import lavita_trong_ngay as TN
+    p_ngan = os.path.join(os.path.dirname(os.path.abspath(db)), 'nen_ngan.sqlite')
+    d = TN.doc_nen(p_ngan, 'BTCUSDT', '15m')
+    if d is None:
+        raise RuntimeError('chưa có nến 15 phút của BTC trong data\\nen_ngan.sqlite (chạy lavita_tai_nen_ngan.py)')
+    cb = TN.chi_bao(d)
+    nam_nen = pd.to_datetime(d.t.values, unit='ms').year.values
+    GD = (('truoc', 'Trước %d' % NAM_KIEM, lambda x: x < NAM_KIEM), ('tu', 'Từ %d' % NAM_KIEM, lambda x: x >= NAM_KIEM))
+    md = OR.MAC_DINH
+    # --- 1. theo phien
+    d1 = []
+    tat = OR.orb(d, cb, ('L', 'N'), **md)
+    for ten, X0 in (('London (08:00 giờ Anh)', tat[tat.phien == 'L']), ('New York (09:30 giờ Mỹ)', tat[tat.phien == 'N']), ('Cả hai phiên', tat)):
+        r = [ten]
+        for _, _, f in GD:
+            X = X0[f(X0.nam.values)]
+            nn = OR.ngau_nhien(d, X, md['rr'], md['giu_h'], f(nam_nen), lap)
+            r += [S(len(X)), _P3(X.loi.mean()) if len(X) else '–', '%s / %s' % (_P3(X[X.ch > 0].loi.mean()), _P3(X[X.ch < 0].loi.mean())),
+                  _P3(OR.nguoc_chieu(d, X, md['rr'], md['giu_h'])), ('%s · cao nhất %s' % (_P3(nn.mean()), _P3(nn.max()))) if len(nn) else '–']
+        d1.append(r)
+    cot = ['Phiên']
+    for _, t, _ in GD:
+        cot += ['%s: số lệnh' % t, 'lời TB/lệnh trước phí', 'lệnh mua / lệnh bán', 'đánh ngược chiều', 'vào ngẫu nhiên (%d lần)' % lap]
+    b1 = dict(tieu_de='BTC nến 15 phút, tham số của trang gốc: tách theo phiên', cot=cot, dong=d1,
+              ghi_chu='Tham số trang gốc: khung 30 phút đầu phiên, chờ phá biên tối đa 2 giờ, khối lượng nến phá > 1,2 lần trung bình 20 nến, cắt lỗ 0,55 lần biên độ, chốt 2R, vào ở giá mở nến sau. '
+                      '"Đánh ngược chiều" = cùng lúc vào, chiều ngược lại, cùng khoảng cắt lỗ / chốt: âm nghĩa là mô hình đoán đúng chiều. "Vào ngẫu nhiên" = cùng chiều, cùng khoảng cắt lỗ / chốt, nến ngẫu nhiên cùng giai đoạn. '
+                      'Phí + trượt %s mỗi lệnh chưa trừ.' % P(OR.PHI, 2, False))
+    # --- 2. theo nam
+    N = tat[tat.phien == 'N']
+    d2 = []
+    for nm in sorted(set(tat.nam.tolist())):
+        x, y = tat[(tat.nam == nm) & (tat.phien == 'L')], N[N.nam == nm]
+        d2.append([str(nm), _P3(x.loi.mean()) if len(x) else '–', _P3(y.loi.mean()) if len(y) else '–', _P3(y[y.ch > 0].loi.mean()) if (y.ch > 0).any() else '–',
+                   _P3(y[y.ch < 0].loi.mean()) if (y.ch < 0).any() else '–', S(len(y))])
+    b2 = dict(tieu_de='Theo năm: lời TB/lệnh trước phí', cot=['Năm', 'London', 'New York', 'New York: lệnh mua', 'New York: lệnh bán', 'Số lệnh New York'], dong=d2)
+    # --- 3, 4. luoi bien the phien NY
+    R = OR.luoi(d, cb)
+    ten_ts = dict(cua_so='Khung đầu phiên', cho='Chờ phá biên tối đa', vol='Lọc khối lượng', sl='Cắt lỗ', rr='Chốt lời', giu_h='Giữ tối đa', vao='Cách vào')
+    gt = dict(cua_so=lambda v: '%d phút' % v, cho=lambda v: '%d phút' % v, vol=lambda v: 'có (> 1,2 lần TB20)' if v else 'không',
+              sl=lambda v: {'mid': 'giữa biên', 'opp': 'biên đối diện', 'atr': '1,5 ATR'}[v], rr=lambda v: ('%gR' % v).replace('.', ',') if v == v and v else 'không đặt',
+              giu_h=lambda v: '%d giờ' % v, vao=lambda v: 'giá mở nến sau' if v == 'mo' else 'lệnh dừng ở biên')
+    d3 = [['Số biến thể đo được', S(len(R)), S(len(R))],
+          ['Biến thể có lời trước phí', T((R.g1 > 0).mean()), T((R.g2 > 0).mean())],
+          ['Biến thể có lời sau phí %s' % P(OR.PHI, 2, False), T((R.g1 > OR.PHI).mean()), T((R.g2 > OR.PHI).mean())],
+          ['Lời TB/lệnh trước phí, trung bình mọi biến thể', _P3(R.g1.mean()), _P3(R.g2.mean())]]
+    for k in OR.LUOI:
+        for v_, g in R.groupby(R[k].fillna(0) if k == 'rr' else R[k]):
+            d3.append(['%s: %s' % (ten_ts[k], gt[k](v_ if not (k == 'rr' and v_ == 0) else None)), _P3(g.g1.mean()), _P3(g.g2.mean())])
+    b3 = dict(tieu_de='%s biến thể ORB phiên New York (BTC, nến 15 phút)' % S(len(R)), cot=['Mục', 'Trước %d' % NAM_KIEM, 'Từ %d' % NAM_KIEM], dong=d3,
+              ghi_chu='Mỗi dòng tham số là lời TB/lệnh trước phí, lấy trung bình qua mọi biến thể có giá trị đó. "Lệnh dừng ở biên" chỉ dùng khối lượng / ATR của nến trước nến phá biên (nến phá chưa đóng thì chưa biết).')
+    R['h2'] = R.g2.rank(ascending=False, method='min')
+    top = R.sort_values('g1', ascending=False).head(8)
+    d4 = [[_mo_ta_orb(r._asdict()), _P3(r.g1), _P3(r.g2), '%d / %d' % (r.h2, len(R))] for r in top.itertuples()]
+    b4 = dict(tieu_de='8 biến thể tốt nhất trước %d và kết quả của chúng từ %d' % (NAM_KIEM, NAM_KIEM), cot=['Biến thể', 'Trước %d: lời TB/lệnh trước phí' % NAM_KIEM, 'Từ %d' % NAM_KIEM, 'Hạng từ %d' % NAM_KIEM],
+              dong=d4, ghi_chu='Chọn trên giai đoạn trước rồi xem giai đoạn sau: nếu biến thể tốt thật thì hạng từ %d phải vẫn cao.' % NAM_KIEM)
+    # --- 5. coin khac
+    ds_coin = chi_coin or OR.coin_co_lich_su(p_ngan)
+    d5, mang = [], {k: [] for k in ('a', 'b', 'c', 'e')}
+    for s in ['BTCUSDT'] + sorted(x for x in ds_coin if x != 'BTCUSDT'):
+        dd = d if s == 'BTCUSDT' else TN.doc_nen(p_ngan, s, '15m')
+        if dd is None:
+            continue
+        cc = cb if s == 'BTCUSDT' else TN.chi_bao(dd)
+        X, Y, Z = OR.orb(dd, cc, ('N',), **md), OR.orb(dd, cc, ('N',), **OR.V2), OR.orb(dd, cc, ('L',), **md)
+        val = []
+        for k, L, f in (('a', X, GD[0][2]), ('b', X, GD[1][2]), ('c', Y, GD[1][2]), ('e', Z, GD[1][2])):
+            m = f(L.nam.values) if len(L) else np.array([], bool)
+            g = L[m].loi.mean() if m.sum() >= 50 else np.nan
+            val.append(g)
+            if s != 'BTCUSDT':
+                mang[k].append(g)
+        d5.append([s.replace('USDT', '')] + [_P3(x) for x in val])
+    if len(d5) > 1:
+        tb = [np.nanmean(mang[k]) if np.isfinite(mang[k]).any() else np.nan for k in ('a', 'b', 'c', 'e')]
+        d5.append(['Trung bình các coin khác (%d)' % (len(d5) - 1)] + [_P3(x) for x in tb])
+        d5.append(['Số coin khác có lời trước phí'] + ['%d / %d' % (np.sum(np.array(mang[k]) > 0), np.isfinite(mang[k]).sum()) for k in ('a', 'b', 'c', 'e')])
+        d5.append(['Số coin khác có lời sau phí %s' % P(OR.PHI, 2, False)] + ['%d / %d' % (np.sum(np.array(mang[k]) > OR.PHI), np.isfinite(mang[k]).sum()) for k in ('a', 'b', 'c', 'e')])
+    b5 = dict(tieu_de='Các coin khác (nến 15 phút): lời TB/lệnh trước phí', cot=['Coin', 'New York, tham số gốc, trước %d' % NAM_KIEM, 'New York, tham số gốc, từ %d' % NAM_KIEM,
+                                                                            'New York, cắt lỗ biên đối diện + chốt 3R, từ %d' % NAM_KIEM, 'London, tham số gốc, từ %d' % NAM_KIEM],
+              dong=d5, ghi_chu='Chỉ các coin có nến 15 phút từ trước 2022. Ô có dưới 50 lệnh để trống.')
+    # --- 6. muc phi
+    d6 = []
+    for s in ('BTCUSDT', 'ETHUSDT'):
+        dd = d if s == 'BTCUSDT' else TN.doc_nen(p_ngan, s, '15m')
+        if dd is None:
+            continue
+        cc = cb if s == 'BTCUSDT' else TN.chi_bao(dd)
+        for ten_v, p in (('tham số gốc', md), ('cắt lỗ biên đối diện, chốt 3R, giữ 4 giờ', OR.V2)):
+            L = OR.orb(dd, cc, ('N',), **p)
+            for _, tgd, f in GD:
+                X = L[f(L.nam.values)]
+                if not len(X):
+                    continue
+                for cach, ten_p in (('0,12', '0,12% mỗi lệnh'), ('0,10', '0,10% (taker 0,045% hai chiều + trượt)'), ('maker', 'vào taker, chốt lời bằng lệnh giới hạn')):
+                    sau, tong, sut, q, nq = OR.theo_R(X, OR.phi_thuc(X, cach))
+                    d6.append([s.replace('USDT', ''), ten_v, tgd, ten_p, _P3(X.loi.mean()), _P3(sau), S(tong, 0).replace('-', '−'), S(sut, 0), '%d / %d' % (q, nq)])
+    b6 = dict(tieu_de='Mức phí: phiên New York, BTC và ETH', cot=['Coin', 'Biến thể', 'Giai đoạn', 'Phí', 'Trước phí', 'Sau phí', 'Tổng (R)', 'Sụt sâu nhất (R)', 'Quý có lời'], dong=d6,
+              ghi_chu='1R = số tiền chấp nhận mất khi chạm cắt lỗ. Biên mở phiên hẹp thì cắt lỗ gần, phí chiếm phần lớn của 1R: vì vậy lời theo % có thể dương mà tổng R vẫn âm. '
+                      'Biến thể "cắt lỗ biên đối diện" được chọn sau khi xem bảng biến thể, nên số của nó có phần may.')
+    Nt = N[N.nam >= NAM_KIEM]
+    ht = 'ORB phiên New York (BTC, nến 15 phút, tham số gốc) từ %d: %s lệnh, lời TB %s/lệnh trước phí, %s sau phí %s' % (
+        NAM_KIEM, S(len(Nt)), _P3(Nt.loi.mean()) if len(Nt) else '–', _P3(Nt.loi.mean() - OR.PHI) if len(Nt) else '–', P(OR.PHI, 2, False))
+    return dict(bang=[b1, b2, b3, b4, b5, b6], hien_tai=ht)
+
+
+HAM = dict(xu_huong_adx=do_xu_huong_adx, sut_giam_lon=do_sut_giam_lon, trong_ngay=do_trong_ngay, orb=do_orb, adx_ghep=do_adx_ghep, adx_vung_gia=do_adx_vung_gia, rsi_btc_ngay=do_rsi_btc_ngay, rsi_su_kien=do_rsi_su_kien, rsi_qua_ban_ngay=do_rsi_qua_ban_ngay, dinh_day=do_dinh_day,
            ban_gan_dinh=do_ban_gan_dinh, ban_mua_lai=do_ban_mua_lai)
 
 
