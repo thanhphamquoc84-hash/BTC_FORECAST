@@ -10,6 +10,7 @@ Anh nhan lenh cho bot tren dien thoai, bot tra so lieu da co tren may (khong cha
   /trogiup                  danh sach lenh
 An toan: chi tra loi DUNG chat id da luu (Credential Manager); tin tu nguoi khac bi bo qua, khong tra loi. Khong mo cong mang
 (bot tu hoi may chu Telegram - long polling). Token khong bao gio duoc in / ghi nhat ky.
+Ban tin gon 30 phut (M1, lavita_ban_tin_30.py): bot tu gui luc :00 / :30, tru gio yen lang.
 Giam sat (10 phut 1 lan, doc lap voi lich cap nhat): lan cap nhat chay qua 30 phut, so lieu cu qua 3 gio -> bao Telegram (nhac lai sau 6 gio).
 Chay: CHAY_BOT_TELEGRAM.bat (dong cua so = tat). Thu khong can mang:  python lavita_bot_telegram.py --hoi "/btc"
 """
@@ -27,6 +28,7 @@ TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             '\n'
             'XEM NHANH\n'
             '/bantin – bản tin gọn lúc này (thêm "tuan" hoặc "daydu")\n'
+            '/bantin30 – giá, khoảng ngày, xu hướng từng coin (tự gửi :00, :30)\n'
             '/btc – đọc kết quả BTC (thay bằng mã coin khác: /eth, /sol…)\n'
             '/btc 4h – chi tiết 1 khung (1h, 4h, 8h, 1d, 1w, 1m)\n'
             '/hinh – 3 hình: toàn cảnh, vùng giá BTC, BTC giữa đáy và đỉnh\n'
@@ -197,6 +199,14 @@ def tra_loi(text, goc=None, bay_gio=None):
         return BC.van_ban(BC.tong_hop(goc, 'BTCUSDT', bay_gio, sorted(XH._universe())))
     if lenh == 'chienluoc':
         return _chien_luoc(goc)
+    if lenh == 'bantin30':                   # M1: xem ngay ban tin 30 phut (chi doc: so voi ban tin da gui gan nhat, khong ghi trang thai)
+        from lavita.tin import lavita_ban_tin_30 as B30
+        cs = XH._G['watchlist']() if XH._G['watchlist'] else ['BTCUSDT']
+        gia, cu = B30.gia_truc_tiep(cs), None
+        if not gia:
+            tm = B30.gia_trong_may(goc, cs)
+            gia, cu = {k: v[:2] for k, v in tm.items()}, max((v[2] for v in tm.values()), default=None)
+        return B30.noi_dung(bay_gio, cs, gia, B30._khoang_ngay(goc), B30._xu_huong(goc), B30.doc(goc).get('coin') or {}, cu)[0] if gia else 'Chưa lấy được giá (mất mạng và máy chưa có số liệu).'
     if lenh == 'bantin':                     # D4: ban tin gon (chi doc)
         ts = [t.lower() for t in tu[1:]]            # K1: mac dinh ban GON de hieu; "daydu" = ban day du so lieu nhu truoc
         BT = __import__('lavita_ban_tin')
@@ -369,7 +379,7 @@ def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None, ban_ph
 
 
 # ---------- D5: nut bam thay cho go lenh (ban phim tra loi cua Telegram; bam nut = gui dung dong lenh do) ----------
-LENH_CHUNG = ('start', 'trogiup', 'help', 'suckhoe', 'xuhuong', 'canhbao', 'boicanh', 'chienluoc', 'chiso', 'theodoi', 'tinhhuong', 'adx', 'daydinh', 'biendo', 'moc', 'hinh', 'vunggia', 'giaithich', 'bantin', 'danhmuc', 'bieudo')
+LENH_CHUNG = ('start', 'trogiup', 'help', 'suckhoe', 'xuhuong', 'canhbao', 'boicanh', 'chienluoc', 'chiso', 'theodoi', 'tinhhuong', 'adx', 'daydinh', 'biendo', 'moc', 'hinh', 'vunggia', 'giaithich', 'bantin', 'bantin30', 'danhmuc', 'bieudo')
 
 
 def ban_phim(text='', coins=None):
@@ -437,6 +447,13 @@ def vong_lap(goc=None):
                 _ghi_tt(goc, tt)
             except Exception as e:
                 print(time.strftime('%H:%M'), 'giam sat loi:', type(e).__name__)
+        try:                                           # M1: ban tin gon 30 phut (:00 / :30; tu bo qua gio yen lang, luot da gui, luot qua tre)
+            from lavita.tin import lavita_ban_tin_30 as B30
+            kq = B30.moi_vong(goc, lambda t: [gui(x) for x in cat(t)])
+            if kq == 'da_gui':
+                print(time.strftime('%H:%M'), 'da gui ban tin 30 phut')
+        except Exception as e:
+            print(time.strftime('%H:%M'), 'ban tin 30 phut loi:', type(e).__name__)
 
 
 def kiem_ket_noi():
