@@ -154,5 +154,50 @@ class NghienCuu(unittest.TestCase):
         self.assertIs(NC.HAM['trong_ngay'], NC.do_trong_ngay)
 
 
+class TaiNenNgan(unittest.TestCase):
+    """L2: tai nen ngan hang tuan - thang vua xong ma kho chua dang file (404) thi khong danh dau, tuan sau thu lai; thang cu 404 (chua niem yet) thi danh dau."""
+
+    def test_thang_moi_404_tuan_sau_thu_lai(self):
+        import time
+        from lavita.nghien_cuu import lavita_tai_nen_ngan as TNN
+        g = tempfile.mkdtemp()
+        cu = TNN._tai
+        try:
+            os.makedirs(os.path.join(g, 'data'))
+            c = sqlite3.connect(os.path.join(g, 'data', 'btc.sqlite'))
+            c.execute('CREATE TABLE klines (symbol TEXT, interval TEXT, open_time INTEGER, open REAL, high REAL, low REAL, close REAL, volume REAL)')
+            c.execute("INSERT INTO klines VALUES ('BTCUSDT', '1h', ?, 1, 1, 1, 1, 1)", (int(time.time() * 1000) - 150 * 86400000,))
+            c.commit()
+            c.close()
+            thang = TNN.cac_thang(int(time.time() * 1000) - 150 * 86400000, int(time.time() * 1000))
+            cuoi, dau = thang[-1], thang[0]
+            goi = []
+
+            def gia(v, thu=3):
+                goi.append(v[2:])
+                if v[2:] in (cuoi, dau):
+                    return v, [], None                                                # 404
+                return v, [(1000 * len(goi), 1.0, 1.0, 1.0, 1.0, 1.0)], None
+            TNN._tai = gia
+            TNN.chay(g, ['BTCUSDT'], ('15m',), in_ra=lambda s: None, luong=1)
+            c = sqlite3.connect(os.path.join(g, 'data', 'nen_ngan.sqlite'))
+            da = set((y, m) for y, m in c.execute('SELECT nam, thang FROM da_tai'))
+            c.close()
+            self.assertNotIn(cuoi, da)                                                 # thang moi chua co file -> chua danh dau
+            self.assertIn(dau, da)                                                     # thang cu 404 (chua niem yet) -> danh dau, khong tai lai
+            goi.clear()
+            TNN.chay(g, ['BTCUSDT'], ('15m',), in_ra=lambda s: None, luong=1)
+            self.assertEqual(goi, [cuoi])                                              # lan sau chi thu lai thang moi
+        finally:
+            TNN._tai = cu
+            shutil.rmtree(g, ignore_errors=True)
+
+    def test_cap_nhat_chu_nhat_tai_nen_truoc_khi_do_nghien_cuu(self):
+        with open(os.path.join(GOC, 'lavita', 'van_hanh', 'lavita_cap_nhat.py'), encoding='utf-8') as f:
+            s = f.read()
+        a, b = s.find("__import__('lavita_tai_nen_ngan').chay(str(GOC)"), s.find("__import__('lavita_nghien_cuu').chay_tat_ca(")
+        self.assertTrue(0 < a < b)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -2,6 +2,7 @@
 """LAVITA D7 (21/11/2026) - tai nen 15 phut / 5 phut tu kho CONG KHAI data.binance.vision (file thang, giao ngay) vao FILE RIENG
 data\\nen_ngan.sqlite (khong dung CSDL dang chay). Chi doc du lieu thi truong, khong tai khoan, khong dat lenh.
 Chay lai duoc: file da tai xong ghi vao bang `da_tai` nen lan sau bo qua. Thang dang chay chua co file thang -> du lieu den het thang truoc.
+L2: tu chay moi Chu nhat 05 gio (lavita_cap_nhat, truoc khi do lai kho nghien cuu); thang vua xong ma kho chua dang file -> khong danh dau, tuan sau thu lai.
 Dung: python lavita_tai_nen_ngan.py --goc E:\\THANH\\BTC_FORECAST [--khung 15m 5m] [--coin BTCUSDT ...]
 """
 import io
@@ -11,6 +12,7 @@ import sqlite3
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -48,7 +50,7 @@ def doc_zip(raw):
 
 def _tai(viec, thu=3):
     s, k, y, m = viec
-    url = URL.format(s=s, k=k, y=y, m=m)
+    url = URL.format(s=urllib.parse.quote(s), k=k, y=y, m=m)                         # ten coin co ky tu ngoai ASCII (vd 币安人生USDT)
     for lan in range(thu):
         try:
             rq = urllib.request.Request(url, headers={'User-Agent': 'python-urllib'})
@@ -85,6 +87,7 @@ def chay(goc, coins=None, khung=KHUNG, in_ra=print, luong=4):
     xong = set(c.execute('SELECT symbol, interval, nam, thang FROM da_tai'))
     bay_gio = int(time.time() * 1000)
     viec = [(s, k, y, m) for k in khung for s in coins if s in dau for (y, m) in cac_thang(dau[s], bay_gio) if (s, k, y, m) not in xong]
+    moi = set(cac_thang(bay_gio - 62 * 86400000, bay_gio))                         # 1-2 thang gan nhat: kho co the chua dang file thang
     in_ra('Can tai %d file (da co %d)' % (len(viec), len(xong)))
     loi = dong = 0
     with ThreadPoolExecutor(luong) as ex:
@@ -95,6 +98,8 @@ def chay(goc, coins=None, khung=KHUNG, in_ra=print, luong=4):
                 continue
             if ds:
                 c.executemany('INSERT OR REPLACE INTO klines VALUES (?,?,?,?,?,?,?,?)', [(v[0], v[1]) + d for d in ds])
+            elif (v[2], v[3]) in moi:
+                continue                                       # thang moi chua co file (404) -> KHONG danh dau da tai, lan sau thu lai
             c.execute('INSERT OR REPLACE INTO da_tai VALUES (?,?,?,?,?)', v + (len(ds),))
             dong += len(ds)
             if i % 20 == 0:

@@ -153,6 +153,10 @@ def main():
                     __import__('lavita_canh_bao_kc').chay(coins, str(GOC))          # R2: do lai "sau canh bao gia di the nao"
                     log.info('Chi so: %s', __import__('lavita_chi_so').chay(coins, str(GOC), str(cfg.db_path), in_ra=lambda *a: None)['dem'])   # D0
                 _buoc(log, loi, 'Kiem thu chien luoc', _chien_luoc)
+                try:                                # L2: tai nen 5 / 15 phut thang moi (data\\nen_ngan.sqlite) cho nghien cuu "trong ngay" - loi mang khong tinh la loi
+                    __import__('lavita_tai_nen_ngan').chay(str(GOC), in_ra=log.info)
+                except Exception:
+                    log.exception('Tai nen ngan loi')
                 try:                                # H8: do lai kho nghien cuu moi tuan (loi rieng khong tinh la loi cua lan cap nhat)
                     __import__('lavita_nghien_cuu').chay_tat_ca(str(GOC), str(cfg.db_path), log=log.info)
                 except Exception:
