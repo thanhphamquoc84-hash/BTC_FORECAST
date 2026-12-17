@@ -46,7 +46,9 @@ TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             '\n'
             'ĐỘ TIN CẬY\n'
             '/chiso – chỉ số nào đoán đúng xu hướng (1 coin: /chiso eth 4h)\n'
-            '/chienluoc – kết quả kiểm thử chiến lược theo coin\n'
+            '/chienluoc – các chiến lược BTC đã kiểm định\n'
+            '/chienluoc 7 – chiến lược số 7 thắng / thua lúc nào\n'
+            '/chienluoc coin – kiểm thử chiến lược theo coin\n'
             '/theodoi – tín hiệu đã ghi và tự chấm từ khi theo dõi\n'
             '/giaithich rsi – từ điển: chỉ số đo gì, đọc thế nào\n'
             '\n'
@@ -197,8 +199,15 @@ def tra_loi(text, goc=None, bay_gio=None):
     if lenh == 'boicanh':
         import lavita_boi_canh as BC
         return BC.van_ban(BC.tong_hop(goc, 'BTCUSDT', bay_gio, sorted(XH._universe())))
-    if lenh == 'chienluoc':
-        return _chien_luoc(goc)
+    if lenh == 'chienluoc':                  # N4: danh sach chien luoc BTC / chi tiet thang - thua theo giai doan; "coin" = bang kiem thu theo coin nhu truoc
+        ts = [t.lower() for t in tu[1:]]
+        if ts and ts[0] in ('coin', 'tomtat'):
+            return _chien_luoc(goc)
+        from lavita.nghien_cuu import lavita_chien_luoc_giai_doan as GD
+        kq = GD.doc(goc)
+        if ts and ts[0].isdigit():
+            return GD.van_ban_chi_tiet(kq, int(ts[0]))
+        return GD.van_ban_danh_sach(kq)
     if lenh == 'bantin30':                   # M1: xem ngay ban tin 30 phut (chi doc: so voi ban tin da gui gan nhat, khong ghi trang thai)
         from lavita.tin import lavita_ban_tin_30 as B30
         cs = XH._G['watchlist']() if XH._G['watchlist'] else ['BTCUSDT']

@@ -141,7 +141,7 @@ class TrangVaBot(unittest.TestCase):
             tot = dict(coin='TOTUSDT', co=True, ngoai_mau=dict(so_lenh=60, ty_le_thang=0.6, lai_tb=0.01, lai=0.8), nua=[0.3, 0.3], p_ngau_nhien=0.001,
                        mua_giu=0.1, hien_tai=dict(ten='Quy tắc X', dieu_kien_vao=True))
             CL.luu([x, tot], g, so_lan=5)
-            t = BOT.tra_loi('/chienluoc', g)
+            t = BOT.tra_loi('/chienluoc coin', g)      # N4: bang theo coin chuyen sang /chienluoc coin
             self.assertIn('ĐẠT 1', t)
             self.assertIn('TOT: 60 lệnh, thắng 60%', t)
             self.assertIn('ĐIỀU KIỆN VÀO ĐANG THỎA: Quy tắc X', t)

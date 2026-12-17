@@ -162,6 +162,11 @@ def main():
                     __import__('lavita_nghien_cuu').chay_tat_ca(str(GOC), str(cfg.db_path), log=log.info)
                 except Exception:
                     log.exception('Nghien cuu loi')
+                try:                                # N4: chien luoc BTC thang / thua theo giai doan (cho bot /chienluoc <so>)
+                    from lavita.nghien_cuu import lavita_chien_luoc_giai_doan as GD
+                    log.info('Chien luoc theo giai doan: %d chien luoc', len(GD.chay(str(GOC), str(cfg.db_path))['ds']))
+                except Exception:
+                    log.exception('Chien luoc theo giai doan loi')
         dh.moc('viec hang ngay / hang tuan')
         sl = VH.sao_luu(str(cfg.db_path))
         dh.moc('sao luu')
