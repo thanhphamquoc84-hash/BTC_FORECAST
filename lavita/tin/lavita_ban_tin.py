@@ -14,7 +14,8 @@ sys.path.insert(0, GOC)
 sys.path.insert(0, os.path.join(GOC, 'giao_dien'))
 
 GIO = 3600000
-MAC_DINH = dict(bat=True, gio=7, tuan=True, hinh=True, da_gui_ngay='', da_gui_tuan='')
+MAC_DINH = dict(bat=True, gio=7, tuan=True, hinh=True, kieu='gop', da_gui_ngay='', da_gui_tuan='')
+KIEU = ('gop', 'gon')     # N2: 'gop' = 1 ban tin thay ca bao cao du bao chi tiet 07:00 (lavita_ban_tin_gop); 'gon' = nhu K1
 GIO_MUON_NHAT = 21
 THU = ['thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy', 'Chủ nhật']
 MUI = {1: '▲', 0: '▬', -1: '▼'}
@@ -51,6 +52,10 @@ def luu_cau_hinh(q, goc=None):
         d['bat'] = bool(q['bat'])
     if 'tuan' in q:
         d['tuan'] = bool(q['tuan'])
+    if 'kieu' in q:
+        if q['kieu'] not in KIEU:
+            raise ValueError('Kiểu bản tin: ' + ' / '.join(KIEU))
+        d['kieu'] = q['kieu']
     if 'gio' in q:
         g = int(q['gio'])
         if not 0 <= g <= GIO_MUON_NHAT:
@@ -631,7 +636,10 @@ def gui(goc=None, bay_gio=None, tuan=False, gui_ham=None, coins=None, gui_anh=No
     if doc(goc).get('hinh', True) and (gui_ham is None or gui_anh is not None):      # test truyen gui_ham ma khong truyen gui_anh -> khong ve hinh
         gui_hinh(goc, coins, gui_anh, bo_anh)
     ok = True
-    for phan in BOT.cat(noi_dung_gon(goc, bay_gio, tuan, coins)):      # K1: gui ban gon; ban day du: /bantin daydu
+    ham = noi_dung_gon
+    if doc(goc).get('kieu') == 'gop':                                  # N2: ban gop co giai thich (mac dinh)
+        from lavita.tin.lavita_ban_tin_gop import noi_dung_gop as ham
+    for phan in BOT.cat(ham(goc, bay_gio, tuan, coins)):
         ok = bool((gui_ham or _gui_mac_dinh)(phan)) and ok
     return ok
 

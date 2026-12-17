@@ -78,7 +78,7 @@ class Gon(unittest.TestCase):
         with tempfile.TemporaryDirectory() as g:
             b = ms(2026, 11, 23, 12)
             tao(g, b)
-            gon, day = BOT.tra_loi('/bantin', g, b), BOT.tra_loi('/bantin daydu', g, b)
+            gon, day = BOT.tra_loi('/bantin gon', g, b), BOT.tra_loi('/bantin daydu', g, b)      # N2: /bantin mac dinh la ban gop
             self.assertIn('TÓM TẮT', gon)
             self.assertNotIn('TÓM TẮT', day)
             self.assertIn('XU HƯỚNG (1h 4h', day)                                     # ban day du giu nguyen nhu truoc

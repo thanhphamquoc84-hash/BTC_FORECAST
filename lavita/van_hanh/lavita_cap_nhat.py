@@ -140,7 +140,8 @@ def main():
         dh.moc('kiem du lieu')
         if mang:
             if now.hour == int(cfg.daily_report_time.split(':')[0]):
-                VH.thu_lai(lambda: pipeline.daily_job(cfg, db), ten='daily_job')
+                gui_bc = __import__('lavita_ban_tin').doc(str(GOC)).get('kieu') != 'gop'     # N2: ban gop da thay bao cao chi tiet
+                VH.thu_lai(lambda: pipeline.daily_job(cfg, db, gui=gui_bc), ten='daily_job')
             if now.weekday() == 6 and now.hour == 3:
                 pipeline.weekly_job(cfg, db)
             if now.weekday() == 6 and now.hour == 5 and not _dang_test():      # R1: kiem thu lai chien luoc moi tuan (CN 05 gio)

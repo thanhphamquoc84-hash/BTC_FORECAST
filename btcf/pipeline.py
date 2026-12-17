@@ -138,9 +138,12 @@ def watch_job(cfg: Config, db: DB) -> None:
     check_alerts(cfg, db, prices)
 
 
-def daily_job(cfg: Config, db: DB) -> None:
+def daily_job(cfg: Config, db: DB, gui: bool = True) -> None:
+    """Cập nhật dữ liệu đầy đủ mỗi ngày; gui=False -> không gửi báo cáo dự báo chi tiết (đã gộp vào bản tin sáng, N2)."""
     uni = symbols(cfg)
     _safe(update_data, cfg, db, uni, True)
+    if not gui:
+        return
     for m in daily_report(cfg, db, uni):
         send_telegram(cfg, m)
 
