@@ -28,6 +28,17 @@ from .features import HOURS_PER_YEAR, feature_columns
 log = logging.getLogger("btcf.models")
 QS = [0.05, 0.15, 0.5, 0.85, 0.95]
 STRIDE = {"1h": 1, "4h": 1, "8h": 1, "1d": 2, "1w": 6, "1m": 24}
+# Khung chỉ dùng vùng NỀN, không dùng vùng học máy (17/12/2026). Giai đoạn hiệu chỉnh 1 năm chỉ có ~52 tuần độc lập nên
+# phép chọn "học máy tốt hơn 1%" dễ do may; vùng học máy 1 tuần lệch tâm lên ~+0,25 sigma, trúng kém vùng nền
+# (kiểm định lùi 1 năm: 66/86 so với 68/86; dự báo thật 27/11–17/12/2026: 44/70 so với ~62/78).
+KHUNG_CHI_NEN = ("1w",)
+
+
+def chon_vung_hoc_may(horizon: str, s_ml: float, s_base: float) -> bool:
+    """Dùng vùng học máy khi interval score tốt hơn vùng nền ít nhất 1% và khung không nằm trong KHUNG_CHI_NEN."""
+    return horizon not in KHUNG_CHI_NEN and s_ml < s_base * 0.99
+
+
 GB_PARAMS = dict(max_iter=300, learning_rate=0.05, max_leaf_nodes=15, min_samples_leaf=200,
                  l2_regularization=1.0, random_state=42)
 
@@ -235,7 +246,7 @@ def train_horizon(feat: pd.DataFrame, horizon: str, cfg: Config) -> HorizonModel
                 + interval_score(q[:, 1] - a["70"], q[:, 3] + a["70"], zca, 0.30))
 
     s_ml, s_base = score(mq, adj_ml), score(bq, adj_base)
-    use_ml = s_ml < s_base * 0.99           # phải tốt hơn ít nhất 1%
+    use_ml = chon_vung_hoc_may(horizon, s_ml, s_base)
 
     # --- xác suất tăng
     ytr = (ztr > 0).astype(int)
@@ -308,7 +319,10 @@ def load_model(cfg: Config, symbol: str, horizon: str) -> HorizonModel | None:
     if not p.exists():
         return None
     try:
-        return joblib.load(p)
+        m = joblib.load(p)
     except Exception as e:                              # 1 file hỏng không làm mất dự báo các khung khác của coin
         log.error("%s khung %s: file mô hình hỏng (%s) – bỏ qua khung này, cần huấn luyện lại", symbol, horizon, type(e).__name__)
         return None
+    if horizon in KHUNG_CHI_NEN:                       # mô hình huấn luyện trước 17/12/2026 có thể còn chọn vùng học máy
+        m.use_ml_bands = False
+    return m

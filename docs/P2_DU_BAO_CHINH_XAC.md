@@ -87,6 +87,27 @@ Brier tốt nhất 0,2491 vs tỷ lệ gốc 0,2500 (logistic 4h/8h, 4 năm) –
   Chỉ đề xuất thay khi thắng ở cả BTC và ETH trong ≥ 4 lần ghi hằng tuần liên tiếp VÀ đã có ≥ 8 tuần dự báo đến hạn. Chạy tay mỗi tuần 1 lần (CHƯA gắn lịch Windows).
   Lần đầu 21/11/2026: 10 dự báo thật mỗi coin (từ 19/11), chưa cái nào đến hạn → kết quả đầu tiên sau 26/11; cần ≥ 100 mốc đến hạn mới chấm.
 
+## N1 – Khung 1 tuần chỉ dùng vùng nền (17/12/2026) – ĐÃ ÁP DỤNG
+
+Dự báo thật 1 tuần (27/11–17/12/2026, 50 coin, 21.406 dự báo) trúng 62,2% / 80,2%, thấp hơn cam kết 70 / 90. Chẩn đoán:
+- **Phần lớn là do đợt giảm chung** từ 30/11 (BTC −10–13%/tuần): gần như mọi lần trượt ở phía DƯỚI. Dự báo các coin đi cùng nhau
+  nên chỉ tương đương 3–4 tuần thị trường. Trên kiểm định lùi 1 năm (R5b, 8 coin, trúng chung 71,2 / 90,2), 22% số cửa sổ 21 ngày
+  cũng trúng ≤ 62%, thấp nhất 30% (đầu 02/2026) → không phải dấu hiệu mô hình hỏng. Không nới vùng theo đợt này.
+- Đã thử "sàn biến động" (sigma 1 tuần ≥ f × biến động thực 180/365 ngày, f = 0,6–0,9): trên dự báo thật gần như không đổi (62,2 → 63%),
+  vì sigma lúc đó không thấp bất thường → không áp dụng.
+- **Lỗi thật – vùng học máy ở 1 tuần**: 6/54 coin (có BTC) chọn vùng học máy cho 1 tuần. Vùng này lệch tâm lên ~+0,25 sigma
+  (vùng nền −0,05), trúng 44 / 70 trên dự báo thật so với ~62 / 78 nếu dùng vùng nền (tính lại bằng mô hình hiện tại, xấp xỉ);
+  kiểm định lùi 1 năm 66 / 86 so với 68 / 86. Phép chọn "học máy tốt hơn 1%" dựa trên ~52 tuần độc lập nên dễ do may.
+
+Thay đổi: `btcf/models.py` – `KHUNG_CHI_NEN = ("1w",)`; `chon_vung_hoc_may` không bao giờ chọn học máy cho khung này, và
+`load_model` ép `use_ml_bands = False` cho mô hình 1 tuần đã huấn luyện trước đó (có hiệu lực ngay, không cần huấn luyện lại).
+Nhãn dự báo 1 tuần từ nay là `base` / `base+p`. `metrics.json` của 6 coin đó vẫn ghi `ml` đến lần huấn luyện lại Chủ nhật.
+Test: `tests/test_n1_vung_1w_nen.py`.
+
+Không làm – cảnh báo "3 tuần gần nhất vùng 1 tuần trúng thấp": trên cả kiểm định lùi và dự báo thật, sau 21 ngày trúng thấp thì
+dự báo MỚI lại trúng cao hơn bình thường (lùi 75 / 94, thật 76 / 98), vì lúc dự báo đến hạn thì đợt sập đã qua và GARCH đã nới vùng.
+Cảnh báo kiểu đó sẽ bảo "đừng tin" đúng lúc vùng đã ổn.
+
 ## Lệnh
 ```
 .venv\Scripts\python.exe lavita_p2_thu_nghiem.py --bien_the arc --coin BTCUSDT,ETHUSDT --khung 1h,1d
