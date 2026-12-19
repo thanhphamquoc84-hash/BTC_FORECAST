@@ -237,19 +237,31 @@ def phan_tich_nen(nen, khung):
 
 
 def _goi_gemini(api_key, prompt):
-    url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + urllib.parse.quote(api_key, safe='')
     body = json.dumps({
         'contents': [{'parts': [{'text': prompt}]}],
-        'generationConfig': {'temperature': 0.35, 'maxOutputTokens': 700},
+        'generationConfig': {'temperature': 0.35, 'maxOutputTokens': 1500, 'thinkingConfig': {'thinkingBudget': 0}},
     }).encode('utf-8')
-    req = urllib.request.Request(url, data=body, headers={'Content-Type': 'application/json'}, method='POST')
-    with urllib.request.urlopen(req, timeout=25) as r:
-        j = json.loads(r.read().decode('utf-8'))
-    cands = j.get('candidates') or []
-    if not cands:
-        raise RuntimeError('Gemini không trả về nội dung')
-    parts = (cands[0].get('content') or {}).get('parts') or []
-    return ''.join(p.get('text', '') for p in parts).strip()
+    loi = ''
+    for model in ('gemini-2.5-flash', 'gemini-flash-latest'):
+        url = 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent' % model
+        req = urllib.request.Request(
+            url, data=body,
+            headers={'Content-Type': 'application/json', 'x-goog-api-key': api_key},
+            method='POST',
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=25) as r:
+                j = json.loads(r.read().decode('utf-8'))
+            cands = j.get('candidates') or []
+            if not cands:
+                raise RuntimeError('Gemini không trả về nội dung')
+            parts = (cands[0].get('content') or {}).get('parts') or []
+            return ''.join(p.get('text', '') for p in parts).strip()
+        except urllib.error.HTTPError as e:
+            loi = 'HTTP %d' % e.code
+            if e.code != 404:
+                raise RuntimeError('Lỗi Google Gemini (%s)' % loi)
+    raise RuntimeError('Không gọi được model Google Gemini (%s)' % loi)
 
 
 def _goi_claude(api_key, prompt):
