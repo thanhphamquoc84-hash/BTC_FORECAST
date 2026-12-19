@@ -25,6 +25,7 @@ from urllib.parse import urlparse, parse_qs
 THU_MUC = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, THU_MUC)
 import mang_noi_bo as MNB  # noqa: E402
+import xac_thuc_google as XG  # noqa: E402
 
 CONG = 8766
 DS_MODULE = ['trang_coin', 'xu_huong', 'quyet_dinh', 'van_hanh']        # nap truoc theo thu tu nay; sau do moi trang_*.py con lai
@@ -43,7 +44,7 @@ NHOM_MENU = [   # E2: menu xep theo NHOM viec (thu tu trong nhom = thu tu liet k
     ('Tín hiệu', ['xu-huong', 'adx', 'boi-canh', 'chi-so', 'tinh-huong', 'vung-gia', 'chien-luoc']),
     ('Cảnh báo', ['canh-bao-tm', 'canh-bao']),
     ('Quyết định', ['quyet-dinh', 'cong-cu']),
-    ('Hệ thống', ['suc-khoe', 'van-hanh', 'cai-dat']),
+    ('Hệ thống', ['suc-khoe', 'van-hanh', 'nguoi-dung', 'cai-dat']),
     ('Giải thích', ['nghien-cuu', 'tu-dien', 'y-nghia', 'hoi-dap']),
 ]
 TEN_MENU = {'canh-bao': 'Cảnh báo tự đặt', 'y-nghia': 'Đọc bảng dự báo'}     # ten tren menu ro nghia hon ten goc cua trang
@@ -137,6 +138,21 @@ ICON_MENU = SVG % '<path d="M3 6h18M3 12h18M3 18h18"/>'
 ICON_GON = SVG % '<path d="M15 18l-6-6 6-6"/>'
 ICON_NEN = SVG % '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
 ICON_LOGO = SVG % '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>'
+MANIFEST_JSON = json.dumps({
+    'name': 'Dự báo coin – LAVITA',
+    'short_name': 'Dự báo coin',
+    'start_url': '/',
+    'display': 'standalone',
+    'background_color': '#0f172a',
+    'theme_color': '#0f172a',
+    'icons': [{'src': '/icon.svg', 'sizes': 'any', 'type': 'image/svg+xml'}],
+}, ensure_ascii=False).encode('utf-8')
+ICON_PWA_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    '<rect width="64" height="64" rx="14" fill="#0f172a"/>'
+    '<path d="M12 44l14-14 9 9 17-17" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'
+    '<path d="M38 22h14v14" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+).encode('utf-8')
 
 
 def _trang_tam(ma, ten, noi_dung):
@@ -203,7 +219,11 @@ def trang_html():
     scripts += ('<script>' + js_mo + JS_DIEU_HUONG + kd +
                 'di(location.hash.slice(1));\n</script>')
     return ('<!doctype html><html lang="vi"><head><meta charset="utf-8">\n'
-            '<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="color-scheme" content="light dark">\n'
+            '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
+            '<meta name="apple-mobile-web-app-capable" content="yes">\n'
+            '<meta name="theme-color" content="#0f172a">\n'
+            '<link rel="manifest" href="/manifest.json">\n'
+            '<meta name="color-scheme" content="light dark">\n'
             '<title>Dự báo coin</title>\n' + NEN_SOM + '\n<style>\n' + css + '\n</style></head><body>\n'
             '<aside id="side"><div class="brand"><div class="logo">' + ICON_LOGO + '</div><div><b>Dự báo coin</b><span>tham khảo, không phải khuyến nghị đầu tư</span></div>'
             '<button class="side-tg" id="nutGon" title="Thu gọn / mở rộng menu">' + ICON_GON + '</button></div>\n'
@@ -226,7 +246,12 @@ class May(ThreadingHTTPServer):
 
 class H(BaseHTTPRequestHandler):
     mang_noi_bo = False            # True chi khi chay --mang_noi_bo (anh dong y); test dat rieng
+    che_do_public = False          # True chi khi chay --public (dang nhap Google + Admin duyet)
     ten_may = {'127.0.0.1', 'localhost'}
+    ds_domain = []
+    google_cfg = None
+    google_tep = None
+    google_verifier = None
 
     def log_message(self, *a):
         pass
@@ -240,7 +265,9 @@ class H(BaseHTTPRequestHandler):
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('X-Frame-Options', 'DENY')
-            self.send_header('Referrer-Policy', 'no-referrer')
+            self.send_header('Referrer-Policy', 'strict-origin-when-cross-origin' if self.che_do_public else 'no-referrer')
+            if self.che_do_public:
+                self.send_header('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
             for k, v in (them or {}).items():
                 self.send_header(k, v)
             self.send_header('Content-Length', str(len(body)))
@@ -252,18 +279,50 @@ class H(BaseHTTPRequestHandler):
     def _ip(self):
         return self.client_address[0]
 
+    def _host(self):
+        return (self.headers.get('Host') or '').rsplit(':', 1)[0].strip('[]').lower()
+
+    def _co_proxy(self):
+        return bool(self.headers.get('CF-Connecting-IP') or self.headers.get('X-Forwarded-For') or self.headers.get('X-Forwarded-Host'))
+
     def _tu_may_nay(self):
-        return MNB.la_may_nay(self._ip())
+        return MNB.la_may_nay(self._ip()) and not self._co_proxy() and self._host() in ('127.0.0.1', 'localhost')
 
     def _hop_le(self):
-        """Host hop le + nguon hop le. May nay: Host 127.0.0.1/localhost. Mang noi bo (neu bat): IP rieng + Host la ten may nay."""
-        host = (self.headers.get('Host') or '').rsplit(':', 1)[0].strip('[]').lower()
-        if self._tu_may_nay():
+        """Host hop le + nguon hop le. May nay: Host 127.0.0.1/localhost. Public: kiem ten mien. Mang noi bo: IP rieng + ten may."""
+        host = self._host()
+        if MNB.la_may_nay(self._ip()) and not self._co_proxy():
             return host in ('127.0.0.1', 'localhost')
+        if self.che_do_public:
+            return XG.host_public_hop_le(host, self.ds_domain)
         return self.mang_noi_bo and MNB.la_mang_rieng(self._ip()) and host in self.ten_may
 
+    def _google_cfg(self):
+        return self.google_cfg if self.google_cfg is not None else XG.doc_cau_hinh()
+
+    def _user_google(self):
+        if not self.che_do_public:
+            return None
+        return XG.nguoi_dung_hien_tai(self.headers.get('Cookie'), tep=self.google_tep, cfg=self._google_cfg())
+
+    def _la_admin(self):
+        if self._tu_may_nay():
+            return True
+        if self.che_do_public:
+            u = self._user_google()
+            return bool(u and u.get('vai_tro') == 'admin')
+        return False
+
     def _da_dang_nhap(self):
-        return self._tu_may_nay() or MNB.phien_hop_le(self.headers.get('Cookie'))
+        if self._tu_may_nay():
+            return True
+        if self.che_do_public:
+            return self._user_google() is not None
+        return MNB.phien_hop_le(self.headers.get('Cookie'))
+
+    def _la_https(self):
+        proto = (self.headers.get('X-Forwarded-Proto') or '').split(',')[0].strip().lower()
+        return proto == 'https' or bool(self.headers.get('CF-Visitor') and 'https' in self.headers.get('CF-Visitor'))
 
     def _ma_api(self, p):
         if not (self._hop_le() and self.headers.get('X-Lavita') == '1' and p.startswith('/api/mr/')):
@@ -284,7 +343,18 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if not self._hop_le():
             return self._gui(403, {'loi': 'forbidden'})
+        if u.path == '/manifest.json':
+            return self._gui(200, MANIFEST_JSON, 'application/manifest+json; charset=utf-8')
+        if u.path == '/icon.svg':
+            return self._gui(200, ICON_PWA_SVG, 'image/svg+xml')
+        if u.path == '/dang-xuat' and self.che_do_public:
+            XG.dang_xuat(self.headers.get('Cookie'))
+            sec = '; Secure' if self._la_https() else ''
+            return self._gui(303, b'', 'text/plain', {'Location': '/dang-nhap', 'Set-Cookie': '%s=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0%s' % (XG.COOKIE, sec)})
         if u.path == '/dang-nhap' and not self._tu_may_nay():
+            if self.che_do_public:
+                cid = self._google_cfg().get('client_id', '')
+                return self._gui(200, XG.trang_dang_nhap_html(cid).encode('utf-8'), 'text/html; charset=utf-8')
             return self._gui(200, MNB.TRANG_DANG_NHAP.replace('{LOI}', '').encode('utf-8'), 'text/html; charset=utf-8')
         if not self._da_dang_nhap():
             if u.path == '/':
@@ -295,6 +365,8 @@ class H(BaseHTTPRequestHandler):
         tr = self._ma_api(u.path)
         if not tr:
             return self._gui(404, {'loi': 'Không có'})
+        if tr.get('chi_admin') and not self._la_admin():
+            return self._gui(403, {'loi': 'Chỉ quản trị viên mới có quyền truy cập mục này'})
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         h = (tr.get('get') or {}).get(q.get('lenh', ''))
         if not h:
@@ -307,21 +379,40 @@ class H(BaseHTTPRequestHandler):
             return self._gui(403, {'loi': 'forbidden'})
         n = min(int(self.headers.get('Content-Length') or 0), 1 << 20)
         raw = self.rfile.read(n)
-        if p == '/dang-nhap' and not self._tu_may_nay():
+        if p == '/dang-nhap-google' and self.che_do_public:
+            try:
+                d = json.loads(raw or b'{}')
+            except ValueError:
+                d = {}
+            try:
+                kq = XG.dang_nhap_bang_google(d.get('credential', ''), tep=self.google_tep, cfg=self._google_cfg(), verifier=self.google_verifier)
+            except ValueError as e:
+                return self._gui(401, {'ok': False, 'loi': str(e)})
+            if not kq.get('ok'):
+                return self._gui(403, {'ok': False, 'trang_thai': kq.get('trang_thai'), 'thong_bao': kq.get('thong_bao')})
+            sec = '; Secure' if self._la_https() else ''
+            ck = '%s=%s; HttpOnly; SameSite=Lax; Path=/; Max-Age=%d%s' % (XG.COOKIE, kq['token'], XG.PHIEN_GIAY, sec)
+            return self._gui(200, {'ok': True, 'user': {'email': kq['user']['email'], 'ten': kq['user']['ten'], 'vai_tro': kq['user'].get('vai_tro', 'xem')}}, them={'Set-Cookie': ck})
+        if p == '/dang-nhap' and not self._tu_may_nay() and not self.che_do_public:
             mk = parse_qs(raw.decode('utf-8', 'replace')).get('mat_khau', [''])[0]
             tk, loi = MNB.kiem_mat_khau(self._ip(), mk)
             if not tk:
                 return self._gui(401, MNB.TRANG_DANG_NHAP.replace('{LOI}', '<div class="l">%s</div>' % html.escape(loi)).encode('utf-8'), 'text/html; charset=utf-8')
             return self._gui(303, b'', 'text/plain', {'Location': '/', 'Set-Cookie': '%s=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=%d' % (MNB.COOKIE, tk, MNB.PHIEN_GIAY)})
-        if not self._tu_may_nay():                      # tu may khac: chi xem
-            return self._gui(403, {'loi': 'Từ mạng nội bộ chỉ được xem – thao tác trên máy chạy phần mềm.'})
         tr = self._ma_api(p)
+        if not self._tu_may_nay():
+            if not (self.che_do_public and tr and tr.get('chi_admin') and self._la_admin()):
+                return self._gui(403, {'loi': 'Từ xa chỉ được xem – thao tác hệ thống trên máy chủ.'})
         if not tr:
             return self._gui(404, {'loi': 'Không có'})
         try:
             d = json.loads(raw or b'{}')
         except ValueError:
             d = {}
+        if self.che_do_public and self._la_admin() and not self._tu_may_nay():
+            u = self._user_google()
+            if u:
+                d['_nguoi_thuc_hien'] = u['email']
         h = (tr.get('post') or {}).get(d.get('lenh', ''))
         if not h:
             return self._gui(404, {'loi': 'Không có lệnh này'})
@@ -354,9 +445,20 @@ def main(argv=None):
                 print(e)
         print('Đã lưu (chỉ bản băm) vào', MNB.TEP)
         return
-    cong = int(argv[argv.index('--cong') + 1]) if '--cong' in argv else CONG
+    cong = int(argv[argv.index('--cong') + 1]) if '--cong' in argv else int(os.environ.get('PORT') or CONG)
     dia_chi = '127.0.0.1'
-    if '--mang_noi_bo' in argv:                        # TAT mac dinh - chi khi anh dong y (XEM_TREN_DIEN_THOAI.bat)
+    if '--public' in argv:                             # che do Web App Public: dang nhap Google + Admin duyet
+        cfg_g = XG.doc_cau_hinh()
+        H.che_do_public = True
+        ds_d = list(cfg_g.get('public_hosts', []))
+        if '--domain' in argv:
+            raw_d = argv[argv.index('--domain') + 1]
+            ds_d.extend(x.strip().lower() for x in raw_d.split(',') if x.strip())
+        H.ds_domain = sorted(set(ds_d))
+        dia_chi = '0.0.0.0'
+        MANG_TT = ('<div class="mang-tt" title="Web App Public – đăng nhập Google & Admin duyệt"><span class="dot"></span>'
+                   '<span>Web Public · <a href="/dang-xuat" style="color:inherit;text-decoration:underline">Đăng xuất</a></span></div>')
+    elif '--mang_noi_bo' in argv:                      # TAT mac dinh - chi khi anh dong y (XEM_TREN_DIEN_THOAI.bat)
         if not MNB.co_mat_khau():
             print('Chưa đặt mật khẩu: chạy  khung.py --dat_mat_khau  trước.')
             return
@@ -373,6 +475,12 @@ def main(argv=None):
             webbrowser.open(url)
         return
     print('Du bao coin tai %s (dong cua so nay de tat)' % url)
+    if H.che_do_public:
+        cfg_g = XG.doc_cau_hinh()
+        print('WEB PUBLIC DANG BAT - dang nhap Google + Admin duyet. Cong: %d' % cong)
+        if not cfg_g.get('client_id'):
+            print('  [CANH BAO] Chua dat GOOGLE_CLIENT_ID trong .env hoac data\\google_auth.json!')
+        print('  Admin: %s' % (', '.join(cfg_g.get('admin_emails', [])) or '(chua dat ADMIN_EMAILS)'))
     if H.mang_noi_bo:
         print('MANG NOI BO DANG BAT - chi xem, can mat khau. Tren dien thoai (cung Wi-Fi nha) mo:')
         for ip in MNB.ip_lan():
