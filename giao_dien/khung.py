@@ -40,7 +40,7 @@ KHE = {   # cho cam co dinh tren menu: neu module chua co -> trang "chua cai"
 }
 
 NHOM_MENU = [   # Phan lai chuc nang gon gang: nhom 'Chinh' mo san, cac nhom nang cao dong gon (bam ten nhom de mo)
-    ('Chính', ['nhanh', 'tu-van-tn', 'coin', 'xu-huong', 'tai-pdf']),
+    ('Chính', ['nhanh', 'nen-truc-tiep', 'tu-van-tn', 'coin', 'xu-huong', 'tai-pdf']),
     ('Phân tích sâu', ['chien-luoc', 'chi-tiet', 'vung-gia', 'boi-canh', 'adx', 'chi-so', 'tinh-huong', 'bao-cao-tuan']),
     ('Cảnh báo – Quyết định', ['canh-bao-tm', 'canh-bao', 'quyet-dinh', 'cong-cu']),
     ('Hệ thống', ['nguoi-dung', 'suc-khoe', 'van-hanh', 'cai-dat']),
@@ -221,8 +221,8 @@ def trang_html():
     tabbar = (
         '<div id="tabbar">'
         '<button data-p="nhanh">' + (SVG % '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>') + '<span>Trang chủ</span></button>'
+        '<button data-p="nen-truc-tiep">' + (SVG % '<path d="M7 4v16"/><rect x="5" y="8" width="4" height="6" rx="1"/><path d="M17 4v16"/><rect x="15" y="10" width="4" height="7" rx="1"/>') + '<span>Nến &amp; AI</span></button>'
         '<button data-p="tu-van-tn">' + (SVG % '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>') + '<span>Tư vấn 15m</span></button>'
-        '<button data-p="xu-huong">' + (SVG % '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>') + '<span>Xu hướng</span></button>'
         '<button data-p="tai-pdf">' + (SVG % '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/>') + '<span>Báo cáo PDF</span></button>'
         '<button id="tbThem">' + ICON_MENU + '<span>Thêm</span></button>'
         '</div>'
