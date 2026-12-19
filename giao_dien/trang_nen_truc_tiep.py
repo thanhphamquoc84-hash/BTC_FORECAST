@@ -7,7 +7,7 @@ Cau hinh AI (tuy chon, ngoai Git - trong .env hoac data\ai_config.json):
   GEMINI_API_KEY    : Google Gemini API Key (https://aistudio.google.com/apikey)
   ANTHROPIC_API_KEY : Claude API Key (https://console.anthropic.com)
 """
-import json, math, os, threading, time, urllib.error, urllib.parse, urllib.request
+import json, math, os, re, threading, time, urllib.error, urllib.parse, urllib.request
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">%s</svg>'
@@ -15,7 +15,60 @@ ICON = SVG % '<path d="M7 4v16"/><rect x="5" y="8" width="4" height="6" rx="1"/>
 
 KHUNG_HOP_LE = ('5m', '15m', '1h', '4h', '1d')
 KHUNG_MS = {'5m': 300000, '15m': 900000, '1h': 3600000, '4h': 14400000, '1d': 86400000}
-COINS_MAC_DINH = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'LINKUSDT', 'DOGEUSDT', 'AVAXUSDT', 'AAVEUSDT', 'NEARUSDT']
+COINS_MAC_DINH = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'ZECUSDT', 'XRPUSDT', 'LINKUSDT', 'DOGEUSDT', 'AVAXUSDT', 'AAVEUSDT', 'NEARUSDT']
+
+
+def _doc_watchlist():
+    p = os.path.join(GOC, 'config.yaml')
+    try:
+        with open(p, encoding='utf-8') as f:
+            for line in f:
+                s = line.strip()
+                if s.startswith('watchlist:'):
+                    m = re.findall(r'[A-Z0-9]+USDT', s)
+                    if m:
+                        return m
+    except OSError:
+        pass
+    return list(COINS_MAC_DINH)
+
+
+def api_ds_coin(q):
+    wl = _doc_watchlist()
+    if 'ZECUSDT' not in wl:
+        wl.append('ZECUSDT')
+    uni_map = {}
+    uni_list = []
+    p = os.path.join(GOC, 'data', 'universe.json')
+    try:
+        with open(p, encoding='utf-8') as f:
+            u = json.load(f) or {}
+        for x in (u.get('coins') or []):
+            sym = str(x.get('symbol') or '').strip().upper()
+            if sym:
+                uni_map[sym] = x
+                uni_list.append(sym)
+    except (OSError, ValueError):
+        pass
+
+    seen = set()
+    ra = []
+    for sym in wl + uni_list:
+        if sym in seen:
+            continue
+        seen.add(sym)
+        info = uni_map.get(sym) or {}
+        rk = info.get('rank')
+        ma = sym.replace('USDT', '')
+        nhan = '%s / USDT' % ma
+        if sym in wl and rk:
+            nhan += ' · ★ #%s' % rk
+        elif sym in wl:
+            nhan += ' · ★ Watchlist'
+        elif rk:
+            nhan += ' · Top #%s' % rk
+        ra.append({'symbol': sym, 'ma': ma, 'nhan': nhan})
+    return {'coins': ra}
 
 _AI_LOCK = threading.Lock()
 _AI_LAST = {}   # (sym, khung) -> (ts, result_dict)
@@ -396,9 +449,12 @@ HTML = r'''
   </div>
   <div class="wrap nh-wrap">
     <div class="card tv-loc">
+      <div class="row" style="gap:8px;margin-bottom:8px">
+        <input id="ntTim" type="search" placeholder="Tìm nhanh coin (vd: ZEC, SOL, SUI…)" style="flex:1;min-width:140px" oninput="ntLocCoin()">
+        <select id="ntCoin" style="flex:1.4;min-width:160px" onchange="ntTai()"></select>
+      </div>
       <div class="row" style="gap:8px;justify-content:space-between">
-        <select id="ntCoin" style="flex:1;min-width:130px" onchange="ntTai()"></select>
-        <div class="seg" id="ntKhung">
+        <div class="seg" id="ntKhung" style="width:100%;justify-content:space-between">
           <button data-k="5m" onclick="ntChonKhung('5m')">5m</button>
           <button data-k="15m" class="on" onclick="ntChonKhung('15m')">15m</button>
           <button data-k="1h" onclick="ntChonKhung('1h')">1h</button>
@@ -452,20 +508,37 @@ let ntKhungChon = '15m';
 let ntHangChon = 'gemini';
 let ntTimer = null;
 let ntLastData = null;
+let ntAllCoins = [];
 
 function ntChonHang(h){
   ntHangChon=h;
   $$('#ntHang button').forEach(b=>b.classList.toggle('on',b.dataset.h===h));
 }
-
-function ntInitCoins(){
+function ntVeDsCoin(ds, giu){
   const sel=$('#ntCoin');
-  if(sel.options.length)return;
-  const ds=['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','LINKUSDT','DOGEUSDT','AVAXUSDT','AAVEUSDT','NEARUSDT'];
-  sel.innerHTML=ds.map(s=>`<option value="${s}">${s.replace('USDT','')} / USDT</option>`).join('');
+  const cur=giu||sel.value||'BTCUSDT';
+  sel.innerHTML=ds.map(x=>`<option value="${esc(x.symbol)}">${esc(x.nhan)}</option>`).join('');
+  if(ds.some(x=>x.symbol===cur))sel.value=cur;
 }
-function ntMo(){
-  ntInitCoins();
+function ntLocCoin(){
+  const q=($('#ntTim').value||'').trim().toUpperCase();
+  if(!q){ntVeDsCoin(ntAllCoins);return}
+  const f=ntAllCoins.filter(x=>x.ma.includes(q)||x.symbol.includes(q));
+  ntVeDsCoin(f.length?f:[{symbol:q.endsWith('USDT')?q:q+'USDT',ma:q.replace('USDT',''),nhan:q+' (gõ tay)'}]);
+  ntTai();
+}
+async function ntInitCoins(){
+  if(ntAllCoins.length)return;
+  try{
+    const r=await api('/api/mr/nen-truc-tiep?lenh=ds_coin');
+    ntAllCoins=r.coins||[];
+  }catch(e){
+    ntAllCoins=['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','ZECUSDT'].map(s=>({symbol:s,ma:s.replace('USDT',''),nhan:s.replace('USDT','')+' / USDT'}));
+  }
+  ntVeDsCoin(ntAllCoins,'BTCUSDT');
+}
+async function ntMo(){
+  await ntInitCoins();
   ntTai();
   if(ntTimer)clearInterval(ntTimer);
   ntTimer=setInterval(()=>{if(trang==='nen-truc-tiep')ntTai(true)},10000);
@@ -590,5 +663,5 @@ TRANG = dict(
     html=HTML,
     js=JS,
     khi_mo='ntMo()',
-    get={'nen': api_nen, 'tu_van_ai': api_tu_van_ai},
+    get={'ds_coin': api_ds_coin, 'nen': api_nen, 'tu_van_ai': api_tu_van_ai},
 )
