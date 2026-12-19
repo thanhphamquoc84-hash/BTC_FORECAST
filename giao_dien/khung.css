@@ -98,4 +98,77 @@ body.thu-gon nav a,body.thu-gon .side-foot a{justify-content:center;padding:9px 
  #tmCH table{min-width:640px}#p-chi-so #csBang table{min-width:620px}
  pre{white-space:pre-wrap;word-break:break-word;font-size:12px}.btn.sm{padding:7px 10px}
 }
-@media print{aside,#dau,#phu,.toast,.btn{display:none!important}main{height:auto;overflow:visible}body{display:block}}
+@media print{aside,#dau,#phu,#tabbar,.toast,.btn{display:none!important}main{height:auto;overflow:visible}body{display:block}}
+
+/* ---------- Accordion nhom menu ---------- */
+.nav-nhom{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none}
+.nav-grp.luon-mo .nav-nhom{cursor:default}.nav-grp.luon-mo .nv-ar{display:none}
+.nv-ar{font-style:normal;font-size:11px;transition:transform .15s;opacity:.75}
+.nav-grp.dong .nv-ar{transform:rotate(-90deg)}.nav-grp.dong .nav-ds{display:none}
+body.thu-gon .nv-ar{display:none}body.thu-gon .nav-grp.dong .nav-ds{display:block}
+
+/* ---------- Thanh dieu huong day cho dien thoai ---------- */
+#tabbar{display:none}
+@media (max-width:760px){
+ #tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--bd);
+  padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+ #tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--mu);
+  font:550 11px/1.2 inherit;padding:6px 2px;border-radius:8px;cursor:pointer}
+ #tabbar button svg{width:20px;height:20px}
+ #tabbar button.on{color:var(--ac)}
+ .wrap{padding:6px 10px calc(82px + env(safe-area-inset-bottom,0px))}
+ .toast{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+}
+
+/* ---------- Trang chu sieu gon (trang_nhanh.py) ---------- */
+.nh-wrap{max-width:720px;margin:0 auto}
+.nh-hero{background:linear-gradient(145deg,var(--card),color-mix(in srgb,var(--acbg) 35%,var(--card)));padding:18px}
+.nh-hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px}
+.nh-sym{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--mu)}
+.nh-px{font-size:32px;font-weight:750;letter-spacing:-.8px;line-height:1.15;margin-top:2px}
+.nh-rng{margin:12px 0 8px}
+.nh-rng-hd,.nh-rng-ft,.nh-w1{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;gap:8px}
+.nh-rng-hd{margin-bottom:6px;color:var(--mu)}.nh-rng-hd b{color:var(--fg)}
+.nh-rng-ft{margin-top:4px;font-size:11.5px;color:var(--mu)}
+.nh-bar{position:relative;height:10px;border-radius:99px;background:var(--bd)}
+.nh-b70{position:absolute;top:0;bottom:0;border-radius:99px;background:color-mix(in srgb,var(--in) 45%,transparent)}
+.nh-dot{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:var(--ac);border:2px solid var(--card);
+ transform:translate(-50%,-50%);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.nh-w1{padding:8px 0 2px;color:var(--mu)}.nh-w1 b{color:var(--fg)}
+.nh-xhs{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.nh-xh{font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--bg);color:var(--mu)}
+.nh-xh.ok{background:var(--okbg);color:var(--ok)}.nh-xh.er{background:var(--erbg);color:var(--er)}
+.nh-qa{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.nh-q{border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:12px;padding:10px 6px;text-align:center;
+ cursor:pointer;display:flex;flex-direction:column;gap:2px;box-shadow:var(--sh)}
+.nh-q:hover{border-color:var(--ac)}.nh-q b{font-size:13px}.nh-q span{font-size:11px;color:var(--mu)}
+.nh-sec{padding:14px 16px}
+.nh-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.nh-hd h2{margin:0;font-size:15px}.nh-hd a{font-size:12.5px;color:var(--in);text-decoration:none;font-weight:600}
+.nh-cb{padding:9px 0;border-bottom:1px solid var(--bd)}.nh-cb:last-child{border:0;padding-bottom:0}
+.nh-cb-t{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;margin-bottom:2px}
+.nh-cb-t span{font-size:11.5px;color:var(--mu);white-space:nowrap}
+.nh-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 4px;border-bottom:1px solid var(--bd);cursor:pointer}
+.nh-row:last-child{border:0}.nh-row:hover{background:color-mix(in srgb,var(--bg) 55%,transparent);border-radius:8px}
+.nh-c1{display:flex;flex-direction:column;min-width:68px}.nh-c1 b{font-size:14.5px}
+.nh-chg{font-size:11.5px;font-weight:600}.nh-chg.ok{color:var(--ok)}.nh-chg.er{color:var(--er)}
+.nh-c2{display:flex;flex-direction:column;align-items:flex-end;margin-left:auto;margin-right:10px}.nh-c2 b{font-size:14px}
+.nh-c3{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.nh-i{font-size:12px;font-weight:700}.nh-i.ok{color:var(--ok)}.nh-i.er{color:var(--er)}.nh-i.mu{color:var(--mu)}
+@media (max-width:480px){.nh-qa{grid-template-columns:repeat(2,1fr)}}
+
+/* ---------- Tu van chien luoc trong ngay (trang_tu_van_tn.py) ---------- */
+.ok{color:var(--ok)}.er{color:var(--er)}
+.tv-loc{padding:14px 16px}
+.tv-sel{display:grid;grid-template-columns:1fr 1.6fr;gap:10px}
+@media (max-width:560px){.tv-sel{grid-template-columns:1fr}}
+.tv-cl-card{cursor:pointer;transition:border-color .15s}.tv-cl-card:hover{border-color:var(--ac)}
+.tv-mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--bg);padding:10px;border-radius:10px}
+.tv-mini span{display:block;font-size:11.5px;color:var(--mu)}.tv-mini b{font-size:12.5px}
+@media (max-width:520px){.tv-mini{grid-template-columns:1fr}}
+.tv-ngay-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+.tv-ngay{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:3px;font-size:13px}
+.tv-lenh{padding:10px 12px;border:1px solid var(--bd);border-radius:10px;margin-bottom:8px;background:var(--card)}
+.tv-lenh.loss{border-left:3px solid var(--er)}.tv-lenh.win{border-left:3px solid var(--ok)}
+.tv-lenh-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.tv-ld{margin-top:6px;padding:7px 10px;border-radius:8px;background:var(--erbg);color:var(--er);font-size:12.5px;line-height:1.45}

@@ -39,15 +39,14 @@ KHE = {   # cho cam co dinh tren menu: neu module chua co -> trang "chua cai"
                      icon=SVG % '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
 }
 
-NHOM_MENU = [   # E2: menu xep theo NHOM viec (thu tu trong nhom = thu tu liet ke); trang khong co trong day -> nhom 'Khác' o cuoi
-    ('Tổng quan', ['coin', 'chi-tiet', 'bao-cao-tuan']),
-    ('Tín hiệu', ['xu-huong', 'adx', 'boi-canh', 'chi-so', 'tinh-huong', 'vung-gia', 'chien-luoc']),
-    ('Cảnh báo', ['canh-bao-tm', 'canh-bao']),
-    ('Quyết định', ['quyet-dinh', 'cong-cu']),
-    ('Hệ thống', ['suc-khoe', 'van-hanh', 'nguoi-dung', 'cai-dat']),
-    ('Giải thích', ['nghien-cuu', 'tu-dien', 'y-nghia', 'hoi-dap']),
+NHOM_MENU = [   # Phan lai chuc nang gon gang: nhom 'Chinh' mo san, cac nhom nang cao dong gon (bam ten nhom de mo)
+    ('Chính', ['nhanh', 'tu-van-tn', 'coin', 'xu-huong', 'tai-pdf']),
+    ('Phân tích sâu', ['chien-luoc', 'chi-tiet', 'vung-gia', 'boi-canh', 'adx', 'chi-so', 'tinh-huong', 'bao-cao-tuan']),
+    ('Cảnh báo – Quyết định', ['canh-bao-tm', 'canh-bao', 'quyet-dinh', 'cong-cu']),
+    ('Hệ thống', ['nguoi-dung', 'suc-khoe', 'van-hanh', 'cai-dat']),
+    ('Nghiên cứu – Giải thích', ['nghien-cuu', 'tu-dien', 'y-nghia', 'hoi-dap']),
 ]
-TEN_MENU = {'canh-bao': 'Cảnh báo tự đặt', 'y-nghia': 'Đọc bảng dự báo'}     # ten tren menu ro nghia hon ten goc cua trang
+TEN_MENU = {'coin': 'Bảng giá & Dự báo', 'canh-bao': 'Cảnh báo tự đặt', 'y-nghia': 'Đọc bảng dự báo'}
 NHOM_KHAC = 'Khác'
 
 
@@ -118,11 +117,16 @@ let trang='';const KHI_MO={};
 JS_DIEU_HUONG = r'''
 function di(p){if(!p||!document.getElementById('p-'+p))p=TRANG_DAU;trang=p;
  $$('.page').forEach(s=>s.classList.toggle('on',s.id=='p-'+p));$$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p==p));
- const a=$('#nav a[data-p="'+p+'"]');$('#dauTen').textContent=a?a.textContent.trim():'';document.title=(a?a.textContent.trim()+' – ':'')+'Dự báo coin';
+ $$('#tabbar button[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p==p));
+ const a=$('#nav a[data-p="'+p+'"]');if(a){const g=a.closest('.nav-grp');if(g)g.classList.remove('dong')}
+ $('#dauTen').textContent=a?a.textContent.trim():'';document.title=(a?a.textContent.trim()+' – ':'')+'Dự báo coin';
  document.body.classList.remove('menu-mo');if(location.hash!='#'+p)history.replaceState(null,'','#'+p);$('main').scrollTop=0;
  if(KHI_MO[p])try{KHI_MO[p]()}catch(e){console.error(e);toast('Lỗi khi mở trang: '+e.message,1)}}
 window.addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(p&&p!=trang)di(p)});
-$('#nav').addEventListener('click',e=>{const a=e.target.closest('a[data-p]');if(!a)return;e.preventDefault();di(a.dataset.p);history.pushState(null,'','#'+a.dataset.p)});
+$('#nav').addEventListener('click',e=>{const h=e.target.closest('.nav-nhom');if(h){const g=h.closest('.nav-grp');if(g&&!g.classList.contains('luon-mo'))g.classList.toggle('dong');return}
+ const a=e.target.closest('a[data-p]');if(!a)return;e.preventDefault();di(a.dataset.p);history.pushState(null,'','#'+a.dataset.p)});
+$('#tabbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='tbThem'){document.body.classList.toggle('menu-mo');return}
+ if(b.dataset.p){di(b.dataset.p);history.pushState(null,'','#'+b.dataset.p)}});
 $('#nutMenu').onclick=()=>document.body.classList.toggle('menu-mo');$('#phu').onclick=()=>document.body.classList.remove('menu-mo');
 const datGon=v=>{document.body.classList.toggle('thu-gon',v);try{localStorage.setItem('menuGon',v?'1':'')}catch(e){}};
 $('#nutGon').onclick=()=>datGon(!document.body.classList.contains('thu-gon'));
@@ -201,13 +205,28 @@ def trang_html():
         if ten not in [k['module'] for k in KHE.values()]:
             menu.append((999, ten, ten + ' (lỗi)', '', ''))
             sec.append(_trang_tam(ten, ten, '<b style="color:var(--er)">Module %s lỗi khi nạp</b>%s' % (html.escape(ten), html.escape(e))))
-    nav, nhom_truoc = '', None
+    nav, nhom_truoc, idx_nhom = '', None, 0
     for _, ma, ten, icon, _ in menu:
         nh = nhom_cua(ma)[2] if ma in co_html or ma in KHE or any(ma in ds for _, ds in NHOM_MENU) else NHOM_KHAC
         if nh != nhom_truoc:
-            nav += '<div class="nav-nhom"><span>%s</span></div>' % html.escape(nh)
+            if nhom_truoc is not None:
+                nav += '</div></div>'
+            cls_g = 'nav-grp luon-mo' if idx_nhom == 0 else 'nav-grp dong'
+            nav += '<div class="%s"><div class="nav-nhom"><span>%s</span><i class="nv-ar">▾</i></div><div class="nav-ds">' % (cls_g, html.escape(nh))
             nhom_truoc = nh
+            idx_nhom += 1
         nav += '<a data-p="%s" href="#%s" title="%s">%s<span>%s</span></a>' % (ma, ma, html.escape(ten), icon or ICON_LOGO, html.escape(ten))
+    if nhom_truoc is not None:
+        nav += '</div></div>'
+    tabbar = (
+        '<div id="tabbar">'
+        '<button data-p="nhanh">' + (SVG % '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>') + '<span>Trang chủ</span></button>'
+        '<button data-p="tu-van-tn">' + (SVG % '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>') + '<span>Tư vấn 15m</span></button>'
+        '<button data-p="xu-huong">' + (SVG % '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>') + '<span>Xu hướng</span></button>'
+        '<button data-p="tai-pdf">' + (SVG % '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/>') + '<span>Báo cáo PDF</span></button>'
+        '<button id="tbThem">' + ICON_MENU + '<span>Thêm</span></button>'
+        '</div>'
+    )
     dau = menu[0][1] if menu else ''
     js_mo = ''.join('KHI_MO[%s]=()=>{%s};\n' % (json.dumps(ma), km) for _, ma, _, _, km in menu if km)
     kd = ''.join('try{%s}catch(e){console.error(e)}\n' % tr['khoi_dong'] for tr in TRANGS if tr.get('khoi_dong'))
@@ -231,7 +250,7 @@ def trang_html():
             '<div class="side-foot"><div id="sideViec"></div>' + MANG_TT + the_tren +
             '<a id="nutNen" title="Đổi nền sáng / tối">' + ICON_NEN + '<span>Nền: theo máy</span></a></div></aside>\n'
             '<div id="phu"></div>\n<main>\n<div id="dau"><button class="btn ghost" id="nutMenu" title="Menu">' + ICON_MENU + '</button><b id="dauTen"></b></div>\n'
-            + '\n'.join(sec) + '\n</main>\n'
+            + '\n'.join(sec) + '\n</main>\n' + tabbar + '\n'
             '<div class="modal" id="modal"><div class="box"><h3 id="mT"></h3><p id="mP"></p><div class="row" style="justify-content:flex-end">'
             '<button class="btn" id="mNo">Hủy</button><button class="btn pri" id="mOk">Đồng ý</button></div></div></div>\n'
             '<div class="toast" id="toast"></div>\n' + scripts + '</body></html>')
