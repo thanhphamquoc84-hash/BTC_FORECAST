@@ -277,8 +277,14 @@ def _goi_claude(api_key, prompt):
         headers={'Content-Type': 'application/json', 'x-api-key': api_key, 'anthropic-version': '2023-06-01'},
         method='POST',
     )
-    with urllib.request.urlopen(req, timeout=25) as r:
-        j = json.loads(r.read().decode('utf-8'))
+    try:
+        with urllib.request.urlopen(req, timeout=25) as r:
+            j = json.loads(r.read().decode('utf-8'))
+    except urllib.error.HTTPError as e:
+        raw_err = e.read().decode('utf-8', 'replace')
+        if 'credit balance' in raw_err.lower():
+            raise RuntimeError('Tài khoản Claude API chưa có credit (nạp tại console.anthropic.com → Plans & Billing). Hãy dùng Google Gemini ở nút bên cạnh.')
+        raise RuntimeError('Lỗi Claude API (HTTP %d)' % e.code)
     blocks = j.get('content') or []
     return ''.join(b.get('text', '') for b in blocks if b.get('type') == 'text').strip()
 
@@ -425,9 +431,15 @@ HTML = r'''
     </div>
 
     <div class="card">
-      <div class="nh-hd">
+      <div class="nh-hd" style="flex-wrap:wrap;gap:8px">
         <h2 style="margin:0">AI Đọc nến & Tư vấn</h2>
-        <button class="btn pri sm" id="ntNutAi" onclick="ntHoiAi()">Hỏi AI ngay</button>
+        <div class="row" style="gap:6px">
+          <div class="seg" id="ntHang">
+            <button data-h="gemini" class="on" onclick="ntChonHang('gemini')">Gemini</button>
+            <button data-h="claude" onclick="ntChonHang('claude')">Claude</button>
+          </div>
+          <button class="btn pri sm" id="ntNutAi" onclick="ntHoiAi()">Hỏi AI ngay</button>
+        </div>
       </div>
       <div id="ntAiKq" class="mu sm">Bấm <b>Hỏi AI ngay</b> để Google Gemini / Claude đọc trực tiếp 12 cây nến gần nhất và gợi ý kịch bản cho khung giờ đang chọn.</div>
     </div>
@@ -437,8 +449,14 @@ HTML = r'''
 
 JS = r'''
 let ntKhungChon = '15m';
+let ntHangChon = 'gemini';
 let ntTimer = null;
 let ntLastData = null;
+
+function ntChonHang(h){
+  ntHangChon=h;
+  $$('#ntHang button').forEach(b=>b.classList.toggle('on',b.dataset.h===h));
+}
 
 function ntInitCoins(){
   const sel=$('#ntCoin');
@@ -552,7 +570,7 @@ async function ntHoiAi(){
   nut.disabled=true; nut.textContent='AI đang đọc…';
   $('#ntAiKq').innerHTML='<div class="mu sm">Đang gửi dữ liệu nến thật cho AI phân tích…</div>';
   try{
-    const r=await api('/api/mr/nen-truc-tiep?lenh=tu_van_ai&coin='+encodeURIComponent(sym)+'&khung='+encodeURIComponent(ntKhungChon));
+    const r=await api('/api/mr/nen-truc-tiep?lenh=tu_van_ai&coin='+encodeURIComponent(sym)+'&khung='+encodeURIComponent(ntKhungChon)+'&hang='+encodeURIComponent(ntHangChon));
     $('#ntAiKq').innerHTML=`
       <div class="mu sm" style="margin-bottom:6px">Nguồn: <b>${esc(r.nguon)}</b>${r.gio?' · '+esc(r.gio):''}</div>
       <div style="white-space:pre-wrap;line-height:1.55;font-size:13.5px">${esc(r.noi_dung)}</div>`;
