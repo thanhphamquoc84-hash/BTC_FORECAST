@@ -211,6 +211,39 @@ def van_ban(goc=None, coin='BTCUSDT'):
     return '\n'.join(ra + ['', 'Cách hiểu đã chốt: ' + NHAN_DINH, GHI_CHU])
 
 
+
+def tin(goc=None, coin='BTCUSDT', luat=None):
+    """B2 (19/12/2026) /adx theo mau chung. luat = lavita_theo_doi.tom_tat_adx(goc) (tuy chon)."""
+    h = doc_hien_tai(goc) or {}
+    x = (h.get('coin') or {}).get(coin)
+    ten = coin.replace('USDT', '')
+    if not x:
+        return 'Chưa có số liệu ADX của %s.' % ten
+    lap = h.get('tao_luc') or max((x.get(k) or {}).get('luc') or 0 for k, _, _ in KHUNG)
+    g = time.strftime('%H:%M %d/%m', time.localtime(lap / 1000))
+    nhom = {}
+    for key, tk, _ in KHUNG:
+        if x.get(key):
+            nhom.setdefault(x[key]['tt'], []).append(tk)
+    kl = '; '.join('%s: %s' % (TEN_TT[t], ', '.join(nhom[t])) for t in (1, -1, 0) if nhom.get(t))
+    ra = ['ADX + DI (14) – %s – %s' % (ten, g), 'KẾT LUẬN: %s – mô tả 14 nến vừa qua, không dự báo.' % kl, '', '1) THEO KHUNG']
+    for key, tk, _ in KHUNG:
+        k = x.get(key)
+        if k:
+            ra.append('   • %s: ADX %.0f (5 nến trước %.0f) · +DI %.0f · −DI %.0f → %s' % (tk, k['adx'], k['adx_truoc'], k['pdi'], k['mdi'], TEN_TT[k['tt']]))
+    if luat:
+        q = luat.get('qua_khu') or {}
+        ra += ['', '2) LUẬT ĐANG THEO DÕI']
+        if q.get('cham') and q.get('thuong_cham'):
+            ra.append('   • %s → đỉnh nến ngày kế tiếp cao hơn giá đóng từ %d%%: %d%% số lần (lúc thường %d%%)' % (
+                q.get('ten', 'Luật ADX'), round((luat.get('muc') or 0.01) * 100), round(q['cham'][0] * 100), round(q['thuong_cham'][0] * 100)))
+        cho = luat.get('cho') or []
+        ra.append('   • ' + (('Đang chờ chấm: ' + ', '.join(c['coin'][:-4] for c in cho)) if cho else 'Hiện không có coin nào đang chờ chấm'))
+    ra += ['', 'ADX đo độ mạnh, hướng xem ±DI; không dự báo được giá. Chi tiết: /giaithich adx',
+           'Số liệu %s · %s' % (g[:5], 'Số liệu tham khảo, không phải khuyến nghị đầu tư.')]
+    return '\n'.join(ra)
+
+
 if __name__ == '__main__':
     import argparse
     ap = argparse.ArgumentParser()

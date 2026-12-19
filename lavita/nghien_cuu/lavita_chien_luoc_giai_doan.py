@@ -6,6 +6,8 @@ Chien luoc (danh so cho bot /chienluoc <so>):
   1-6   trong ngay, nen 15 phut BTC (data\nen_ngan.sqlite) - dung nguyen mo phong cua lavita_trong_ngay (phi + truot 0,12% / lenh).
   7-33  27 quy tac mua spot vai ngay - 1 tuan, nen 1 gio BTC (data\btc.sqlite) - dung nguyen lavita_mo_phong (phi + truot nhu R1).
         Moi quy tac chay CO DINH tren toan bo lich su (khong chon lai) -> day la mo ta tung quy tac, khac R1 (di toi, chon quy tac tot nhat).
+  34-36 (19/12/2026) mua giu 3 ngay theo BTC 30 ngay + ty le long/short tai khoan Binance (series ls_ratio_arc + ls_ratio), nen 1 gio, xet moi 4 gio.
+        Nguong (+23%, -12%, L/S 2,24) chon tren du lieu 09/2020 - 2023 nen 15 phut, kiem lai tren 2024+ (xem LS_GHI_CHU). 36 la DOI CHUNG (mua khi dam dong long).
 Giai doan cua 1 lenh = trang thai LUC VAO, chi dung du lieu den het NGAY TRUOC (khong nhin truoc):
   xu_huong  : BTC 30 ngay truoc > +10% = tang, < -10% = giam, con lai = di ngang
   bien_dong : do lech chuan loi suat ngay 30 ngay truoc, chia 3 muc theo 1/3 thap - giua - cao cua MOI ngay trong lich su (nguong co dinh)
@@ -32,7 +34,7 @@ NGAY = 86400000
 TEN_XH = {1: 'BTC đang tăng (30 ngày > +10%)', 0: 'BTC đi ngang (30 ngày trong ±10%)', -1: 'BTC đang giảm (30 ngày < −10%)'}
 TEN_BD = {0: 'Biến động thấp', 1: 'Biến động vừa', 2: 'Biến động cao'}
 CHUA_DO = [('Dòng lệnh (CVD, sổ lệnh)', 'cần dữ liệu từng giao dịch / sổ lệnh, máy chưa có'),
-           ('Vị thế phái sinh (OI, funding)', 'máy có funding / OI theo giờ, chưa đo'),
+           ('Vị thế phái sinh (OI, funding)', 'máy có funding / OI theo giờ, chưa đo (tỷ lệ long/short đã đo ở 34–36)'),
            ('Chênh lệch giá (basis, Coinbase premium, lệch pha)', 'cần giá spot–futures và nhiều sàn cùng lúc, máy chưa có'),
            ('Theo tin vĩ mô (CPI, FOMC)', 'máy có lịch sự kiện + nến 5/15 phút, chưa đo')]
 MO_TA_TN = {
@@ -189,7 +191,9 @@ def phan_tich(t_vao, lai, ngay, chieu=None, den_ms=None, so_gan=10):
     gan = [dict(t=int(t_vao[i]), lai=float(lai[i]), chieu=int(chieu[i]) if chieu is not None else 1,
                 cs={cot: (None if pd.isna(gd[cot].iloc[i]) else float(gd[cot].iloc[i])) for cot, _, _ in CHI_SO if cot in gd})
            for i in k]
-    return dict(tong=o_thong_ke(lai), tu=int(t_vao.min()) if len(t_vao) else None, den=int(t_vao.max()) if len(t_vao) else None,
+    o_ = np.argsort(t_vao, kind='stable')
+    return dict(lenh=[[int(t_vao[i]), round(float(lai[i]), 5), int(chieu[i]) if chieu is not None else 1] for i in o_],   # day du lenh (cho bao cao quy luat)
+                tong=o_thong_ke(lai), tu=int(t_vao.min()) if len(t_vao) else None, den=int(t_vao.max()) if len(t_vao) else None,
                 gan_12=o_thong_ke(lai[gan_12]), theo=theo, so_sanh=so_sanh, gan=gan,
                 danh_gia=danh_gia(theo, o_thong_ke(lai[gan_12]), o_thong_ke(lai)))
 
@@ -241,6 +245,101 @@ def ds_quy_tac(db_path, ngay, log=None):
     return ra
 
 
+# ---------- 34-36: giu 3 ngay theo BTC 30 ngay + ty le long/short ----------
+GIU_LS = 72                     # gio
+PHI_LS = 0.0012                 # phi + truot ca 2 chieu (nhu nhom trong ngay)
+LS_DAM_DONG = 2.24
+LS_GHI_CHU = ('Ngưỡng chọn trên 09/2020–2023, kiểm lại trên 2024+ (giữ 3 ngày, lãi TB/lệnh sau phí): 34 +1,32% → +1,29%; '
+              '35 +0,30% → +0,35%; 36 −1,3% → −0,9%. Từ 2024 số lệnh ít (34: 34 lệnh) nên chưa đủ chắc.')
+QUY_TAC_LS = [   # (so, ma, ten, mo_ta, dieu kien(r30, ls))
+    (34, 'tang_manh', 'Thuận xu hướng mạnh: BTC 30 ngày > +23% và long/short < 2,24',
+     'Mỗi 4 giờ (nến 1 giờ đóng lúc 00, 04, … 20 giờ UTC) xét: BTC 30 ngày (đến hết ngày trước) > +23% và tỷ lệ long/short tài khoản Binance < 2,24 '
+     '→ mua ở giá mở nến sau, giữ đúng 3 ngày rồi bán ở giá đóng. Không cắt lỗ. 1 lệnh một lúc.', lambda r, l: (r > 0.23) & (l < LS_DAM_DONG)),
+    (35, 'day_sau', 'Bắt đáy sâu: BTC 30 ngày < −12% và long/short < 2,24',
+     'Như 34 nhưng điều kiện: BTC 30 ngày < −12% (đã giảm sâu) và long/short < 2,24 (đám đông không long quá đông). '
+     'Bắt đáy khi BTC chỉ giảm nhẹ (−12% đến −2%) là vùng tệ nhất nên không dùng.', lambda r, l: (r < -0.12) & (l < LS_DAM_DONG)),
+    (36, 'dam_dong_long', 'Đối chứng: mua khi đám đông long quá đông (long/short > 2,24)',
+     'Mua khi tỷ lệ long/short > 2,24, giữ 3 ngày. Dùng để thấy vùng NÊN TRÁNH, không phải để giao dịch.', lambda r, l: l > LS_DAM_DONG),
+]
+
+
+def doc_ls(db_path, sym='BTCUSDT'):
+    """-> (ts ms tang dan, gia tri): ls_ratio_arc (lich su) noi them ls_ratio (gan day) sau moc cuoi cua arc."""
+    c = sqlite3.connect('file:%s?mode=ro' % db_path.replace('\\', '/'), uri=True, timeout=30)
+    try:
+        a = c.execute('SELECT ts, value FROM series WHERE name=? ORDER BY ts', ('%s:ls_ratio_arc' % sym,)).fetchall()
+        moc = a[-1][0] if a else -1
+        b = c.execute('SELECT ts, value FROM series WHERE name=? AND ts>? ORDER BY ts', ('%s:ls_ratio' % sym, moc)).fetchall()
+    finally:
+        c.close()
+    r = np.array(a + b, dtype=float).reshape(-1, 2)
+    return r[:, 0].astype(np.int64), r[:, 1]
+
+
+def tin_hieu_ls(t, ngay, ls_ts, ls_v, cu_toi_da=6 * 3600000):
+    """Moc xet = nen 1 gio dong o boi so 4 gio UTC. -> (vi tri nen tin hieu, r30, ls).
+    ls = gia tri co ts <= gio dong - 1 gio (bo qua diem co the chua cong bo), cu hon `cu_toi_da` -> nan. r30 = den het ngay truoc."""
+    t = np.asarray(t, dtype=np.int64)
+    i = np.where((t + 3600000) % (4 * 3600000) == 0)[0]
+    tc = t[i] + 3600000
+    j = np.searchsorted(ls_ts, tc - 3600000, side='right') - 1
+    ls = np.where(j >= 0, ls_v[np.maximum(j, 0)], np.nan)
+    ls = np.where((j >= 0) & (tc - ls_ts[np.maximum(j, 0)] <= cu_toi_da), ls, np.nan)
+    r30 = gan_giai_doan(t[i], ngay).r30.values
+    return i, r30, ls
+
+
+def chay_ls(o, c, i, dk, giu=GIU_LS, phi=PHI_LS):
+    """1 lenh mot luc: tin hieu o nen i -> mua gia mo nen i+1, ban gia dong nen i+giu. -> (vi tri vao, lai sau phi)."""
+    vao, lai, ranh = [], [], -1
+    for k in i[dk]:
+        if k <= ranh or k + giu >= len(c):
+            continue
+        vao.append(k + 1)
+        lai.append(c[k + giu] / o[k + 1] - 1 - phi)
+        ranh = k + giu
+    return np.array(vao, dtype=np.int64), np.array(lai)
+
+
+def ds_loc_ls(db_path, ngay, log=None, so_lap=SO_LAP, hat=13):
+    c_ = sqlite3.connect('file:%s?mode=ro' % db_path.replace('\\', '/'), uri=True, timeout=30)
+    try:
+        r = c_.execute("SELECT open_time, open, close FROM klines WHERE symbol='BTCUSDT' AND interval='1h' ORDER BY open_time").fetchall()
+    finally:
+        c_.close()
+    ls_ts, ls_v = doc_ls(db_path)
+    if len(r) < 24 * 60 or not len(ls_ts):
+        return []
+    a = np.array(r, dtype=float)
+    t, o, c = a[:, 0].astype(np.int64), a[:, 1], a[:, 2]
+    i, r30, ls = tin_hieu_ls(t, ngay, ls_ts, ls_v)
+    co = ~np.isnan(r30) & ~np.isnan(ls)
+    ra = []
+    if not co.any():
+        return ra
+    with np.errstate(invalid='ignore'):
+        for so, ma, ten, mo_ta, dk in QUY_TAC_LS:
+            vao, lai = chay_ls(o, c, i, co & dk(r30, ls))
+            # hien tai: moc xet gan nhat
+            k = len(i) - 1
+            hien = dict(t=int(t[i[k]] + 3600000), r30=None if np.isnan(r30[k]) else float(r30[k]), ls=None if np.isnan(ls[k]) else float(ls[k]),
+                        dat=bool(co[k] and dk(r30[k], ls[k])))
+            if not len(vao):
+                continue
+            x = phan_tich(t[vao], lai, ngay)
+            rg = np.random.default_rng(hat)
+            cho = i[co]
+            cho = cho[cho + GIU_LS < len(c)]
+            nn = np.array([np.mean(c[s + GIU_LS] / o[s + 1] - 1 - PHI_LS) for s in (rg.choice(cho, len(vao)) for _ in range(so_lap))])
+            x['ngau_nhien'] = dict(tb=float(nn.mean()), hon=float((x['tong']['tb'] > nn).mean()), so_lap=len(nn))
+            dau = i[co][0] + 1
+            ra.append(dict(so=so, nhom='loc_ls', ma=ma, ten=ten, mo_ta=mo_ta, khung='nến 1 giờ, xét mỗi 4 giờ, giữ 3 ngày', phi='phí + trượt 0,12%/lệnh',
+                           mua_giu=float(c[-1] / o[dau] - 1), hien_tai=hien, ghi_chu_nguong=LS_GHI_CHU, **x))
+            if log:
+                log('loc long/short %d: %d lenh' % (so, len(vao)))
+    return ra
+
+
 def ngau_nhien_qt(o, h, l, c, sig, tin_ra, bd, ch, tb, so_lap=SO_LAP, hat=11):
     """Mua o nen NGAU NHIEN cung tan suat tin hieu, cung cach ra lenh -> loi TB/lenh sau phi trung binh + ty le lan quy tac hon."""
     import lavita_mo_phong as MP
@@ -271,6 +370,11 @@ def chay(goc=None, db_path=None, log=None):
     if os.path.isfile(p_ngan):
         ds += ds_trong_ngay(p_ngan, ngay, log)
     ds += ds_quy_tac(db_path, ngay, log)
+    try:                                     # 34-36: can series long/short; loi rieng khong lam hong 1-33
+        ds += ds_loc_ls(db_path, ngay, log)
+    except Exception as e:                   # noqa: BLE001
+        if log:
+            log('loc long/short loi: %s' % e)
     kq = dict(tao_luc=int(time.time() * 1000), ds=ds, chua_do=[dict(ten=a, ly_do=b) for a, b in CHUA_DO],
               ghi_chu='Số đo quá khứ, sau phí. Giai đoạn = trạng thái BTC lúc vào lệnh (chỉ dùng dữ liệu đến hết ngày trước). '
                       'Ô dưới %d lệnh: ít mẫu, chỉ để biết. Không phải khuyến nghị đầu tư.' % IT_MAU)
@@ -305,14 +409,16 @@ def van_ban_danh_sach(kq):
     if not kq or not kq.get('ds'):
         return 'Chưa có kết quả chia giai đoạn (máy tự đo lại sáng Chủ nhật; chạy tay: python -m lavita.nghien_cuu.lavita_chien_luoc_giai_doan).'
     ra = ['CHIẾN LƯỢC BTC ĐÃ KIỂM ĐỊNH (đo %s) – gõ /chienluoc <số> để xem thắng / thua ở giai đoạn nào' % time.strftime('%d/%m/%Y', time.localtime(kq['tao_luc'] / 1000))]
-    for nhom, tieu in (('trong_ngay', 'TRONG NGÀY (nến 15 phút)'), ('vai_ngay', 'VÀI NGÀY – 1 TUẦN (nến 1 giờ, chỉ mua)')):
+    for nhom, tieu in (('trong_ngay', 'TRONG NGÀY (nến 15 phút)'), ('vai_ngay', 'VÀI NGÀY – 1 TUẦN (nến 1 giờ, chỉ mua)'),
+                       ('loc_ls', 'GIỮ 3 NGÀY THEO BTC 30 NGÀY + TỶ LỆ LONG/SHORT (chỉ mua)')):
         xs = [x for x in kq['ds'] if x['nhom'] == nhom]
         if xs:
             ra += ['', tieu]
         for x in xs:
             nn = x.get('ngau_nhien') or {}
-            ra.append('%d. %s · %d lệnh · sau phí %s/lệnh%s' % (x['so'], x['ten'], x['tong']['so'], _pt(x['tong']['tb']),
-                      (' · %s' % ('HƠN vào ngẫu nhiên' if nn['hon'] >= 0.95 else 'không hơn vào ngẫu nhiên (%s)' % _pt(nn['tb']))) if nn.get('hon') is not None else ''))
+            ra.append('%d. %s · %d lệnh · sau phí %s/lệnh%s%s' % (x['so'], x['ten'], x['tong']['so'], _pt(x['tong']['tb']),
+                      (' · %s' % ('HƠN vào ngẫu nhiên' if nn['hon'] >= 0.95 else 'không hơn vào ngẫu nhiên (%s)' % _pt(nn['tb']))) if nn.get('hon') is not None else '',
+                      ' · lúc này: ĐANG THỎA điều kiện' if (x.get('hien_tai') or {}).get('dat') else ''))
     if kq.get('chua_do'):
         ra += ['', 'CHƯA KIỂM ĐỊNH: ' + '; '.join('%s (%s)' % (x['ten'], x['ly_do']) for x in kq['chua_do'])]
     co_loi = [x for x in kq['ds'] if x['tong']['tb'] > 0]
@@ -360,9 +466,16 @@ def van_ban_chi_tiet(kq, so):
         return 'Không có chiến lược số %s. Gõ /chienluoc để xem danh sách.' % so
     tg = x['tong']
     ra = ['CHIẾN LƯỢC %d: %s' % (x['so'], x['ten']), '%s · %s · BTC %s – %s' % (
-        'Trong ngày' if x['nhom'] == 'trong_ngay' else 'Vài ngày – 1 tuần', x['khung'], _ngay(x['tu']), _ngay(x['den']))]
+        {'trong_ngay': 'Trong ngày', 'loc_ls': 'Giữ 3 ngày'}.get(x['nhom'], 'Vài ngày – 1 tuần'), x['khung'], _ngay(x['tu']), _ngay(x['den']))]
     if x.get('mo_ta'):
         ra.append('Cách vào / ra: ' + x['mo_ta'])
+    ht = x.get('hien_tai')
+    if ht:
+        ra.append('LÚC NÀY (%s): BTC 30 ngày %s, long/short %s → %s' % (
+            time.strftime('%d/%m %H:%M', time.localtime(ht['t'] / 1000)), _pt(ht['r30'], 1), '–' if ht['ls'] is None else ('%.2f' % ht['ls']).replace('.', ','),
+            'ĐANG THỎA điều kiện của chiến lược này' if ht['dat'] else 'chưa thỏa điều kiện'))
+    if x.get('ghi_chu_nguong'):
+        ra.append('Ngưỡng: ' + x['ghi_chu_nguong'])
     d = 'TỔNG: %d lệnh, thắng %.0f%%, %slời TB %s/lệnh sau phí, cộng dồn %s' % (
         tg['so'], tg['thang'] * 100, ('trước phí %s, ' % _pt(tg['truoc'], 3)) if 'truoc' in tg else '', _pt(tg['tb']), _pt(tg['tong'], 1))
     if x.get('mua_giu') is not None:

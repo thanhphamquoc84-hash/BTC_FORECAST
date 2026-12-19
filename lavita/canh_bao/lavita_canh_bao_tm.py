@@ -33,7 +33,8 @@ LOAI['rsi_btc'] = ('RSI nến ngày của BTC vượt mốc', 'thuong', 20, 'N�
                    'hoặc tăng / giảm từ 10% trong một ngày. Mỗi ngày tối đa 1 tin, kèm tiền lệ trong lịch sử. Chỉ là thông tin – phần mềm không đặt lệnh.')
 KHUNG_GAY = ('4h', '1d', '1w')
 MAC_DINH = dict(bat=True, telegram=True, loai={k: True for k in LOAI}, yen_lang=dict(bat=True, tu=22, den=7), he_so_vung_rong=1.5, nguong_danh_muc=10)
-GHI_CHU = 'Tham khảo, không phải khuyến nghị đầu tư.'
+GHI_CHU = 'Số liệu tham khảo, không phải khuyến nghị đầu tư.'      # mau chung 19/12/2026 (= lavita.tin.lavita_mau.MIEN_TRU)
+GOP_TOI_DA = 6                      # A3: so canh bao toi da trong 1 tin gop (gioi han 4096 ky tu cua Telegram)
 _KHOA = threading.Lock()
 
 
@@ -349,20 +350,87 @@ def _hoa(s):
     return s[:1].upper() + s[1:] if s else s
 
 
+def _gio(ms, kieu='%H:%M %d/%m'):
+    return time.strftime(kieu, time.localtime((ms or time.time() * 1000) / 1000))
+
+
 def tin_nhan(sk, day_du=False):
-    """Tin gui Telegram. K2 (23/11/2026): mac dinh ban DE HIEU 3 dong (chuyen gi / truoc day / nghia la) tu sk['gon'];
-    su kien khong co 'gon' (hoac day_du=True) -> ban chi tiet nhu truoc. Ban chi tiet van luu trong nhat ky (/canhbao, trang Canh bao)."""
+    """Tin gui Telegram theo MAU CHUNG (A3, 19/12/2026): tieu de IN HOA + gio · KET LUAN (= cau "nghia la") · 1) CHUYEN GI · 2) TRUOC DAY ·
+    "So lieu hh:mm · mien tru". Su kien khong co 'gon' (hoac day_du=True) -> KET LUAN = tieu de, 1) CHI TIET = ban chi tiet (luu trong nhat ky)."""
     ten, uu, _, _ = LOAI[sk['loai']]
     icon = '🔴' if uu == 'cao' else '🟡'
+    luc = sk.get('luc')
     g = sk.get('gon')
     if day_du or not g or not g.get('td') or not g.get('chuyen'):
-        return '%s %s\n%s\n(%s)' % (icon, sk['tieu_de'], sk['noi_dung'], GHI_CHU)
-    ra = ['%s %s' % (icon, g['td']), '• Chuyện gì: ' + _hoa(g['chuyen'])]
-    if g.get('qua_khu'):
-        ra.append('• Trước đây: ' + _hoa(g['qua_khu']))
-    if g.get('nghia'):
-        ra.append('• Nghĩa là: ' + _hoa(g['nghia']))
-    return '\n'.join(ra + [GHI_CHU])
+        ra = ['%s CẢNH BÁO: %s – %s' % (icon, sk['tieu_de'].upper(), _gio(luc)), 'KẾT LUẬN: ' + _hoa(sk['tieu_de']).rstrip('.') + '.',
+              '', '1) CHI TIẾT', '   ' + sk['noi_dung']]
+    else:
+        ra = ['%s CẢNH BÁO: %s – %s' % (icon, g['td'].upper(), _gio(luc)), 'KẾT LUẬN: ' + _hoa(g.get('nghia') or g['chuyen'])]
+        ra += ['', '1) CHUYỆN GÌ', '   ' + _hoa(g['chuyen'])]
+        if g.get('qua_khu'):
+            ra += ['', '2) TRƯỚC ĐÂY', '   ' + _hoa(g['qua_khu'])]
+    return '\n'.join(ra + ['', 'Số liệu %s · %s' % (_gio(luc, '%H:%M'), GHI_CHU)])
+
+
+def tin_gop(sks, tien_to=''):
+    """A3: nhieu canh bao cung 1 luot quet -> 1 tin (do truoc, vang sau). 1 canh bao -> mau don. -> str."""
+    if len(sks) == 1:
+        return tien_to + tin_nhan(sks[0])
+    sks = sorted(sks, key=lambda x: LOAI[x['loai']][1] != 'cao')
+    cao = any(LOAI[x['loai']][1] == 'cao' for x in sks)
+    luc = max((x.get('luc') or 0) for x in sks) or None
+    td = [((x.get('gon') or {}).get('td') or x['tieu_de']) for x in sks]
+    nhom = {}                                       # gom cung loai: "BTC, SOL vua vuot dinh gan nhat (khung 4 gio)"
+    for t in td:
+        coin, _, con = t.partition(' ')
+        nhom.setdefault(con, []).append(coin)
+    kl = '; '.join(('%s %s' % (', '.join(c), con)) if con else ', '.join(c) for con, c in nhom.items())
+    ra = ['%s%s %d CẢNH BÁO – %s' % (tien_to, '🔴' if cao else '🟡', len(sks), _gio(luc)), 'KẾT LUẬN: ' + kl.rstrip('.') + '.']
+    for i, (x, t) in enumerate(zip(sks, td), 1):
+        g = x.get('gon') or {}
+        ra += ['', '%d) %s %s' % (i, '🔴' if LOAI[x['loai']][1] == 'cao' else '🟡', t.upper())]
+        if g.get('chuyen'):
+            ra.append('   Chuyện gì: ' + _hoa(g['chuyen']))
+            if g.get('qua_khu'):
+                ra.append('   Trước đây: ' + _hoa(g['qua_khu']))
+            if g.get('nghia'):
+                ra.append('   Nghĩa là: ' + _hoa(g['nghia']))
+        else:
+            ra.append('   ' + x['noi_dung'])
+    return '\n'.join(ra + ['', 'Số liệu %s · %s' % (_gio(luc, '%H:%M'), GHI_CHU)])
+
+
+def tin_lich_su(nk):
+    """B5 (19/12/2026) /canhbao: cac canh bao gan nhat (moi nhat truoc) theo mau chung."""
+    nk = list(reversed(nk))
+    luc = max((x.get('luc') or 0) for x in nk) or None
+    td = [((x.get('gon') or {}).get('td') or x['tieu_de']) for x in nk]
+    ra = ['CẢNH BÁO GẦN NHẤT – %s' % _gio(luc),
+          'KẾT LUẬN: %d cảnh báo gần nhất (%s – %s): %s.' % (len(nk), _gio(nk[-1].get('luc'), '%H:%M %d/%m'), _gio(luc, '%H:%M %d/%m'),
+                                                             '; '.join(t.rstrip('.') for t in td))]
+    for i, (x, t) in enumerate(zip(nk, td), 1):
+        g = x.get('gon') or {}
+        cao = LOAI.get(x.get('loai'), ('', ''))[1] == 'cao'
+        ra += ['', '%d) %s %s – %s' % (i, '🔴' if cao else '🟡', _gio(x.get('luc'), '%H:%M %d/%m'), t.upper())]
+        if g.get('chuyen'):
+            ra.append('   Chuyện gì: ' + _hoa(g['chuyen']))
+            if g.get('qua_khu'):
+                ra.append('   Trước đây: ' + _hoa(g['qua_khu']))
+            if g.get('nghia'):
+                ra.append('   Nghĩa là: ' + _hoa(g['nghia']))
+        else:
+            ra.append('   ' + x['noi_dung'])
+    return '\n'.join(ra + ['', 'Số liệu %s · %s' % (_gio(luc, '%H:%M'), GHI_CHU)])
+
+
+def _gui_gop(gui, sks, tien_to=''):
+    """Gui theo nhom GOP_TOI_DA canh bao / tin. -> list bool (moi canh bao)."""
+    kq = []
+    for i in range(0, len(sks), GOP_TOI_DA):
+        nhom = sks[i:i + GOP_TOI_DA]
+        ok = bool(gui(tin_gop(nhom, tien_to)))
+        kq += [ok] * len(nhom)
+    return kq
 
 
 def quet(goc=None, bay_gio=None, gui=None, coins=None):
@@ -379,12 +447,11 @@ def quet(goc=None, bay_gio=None, gui=None, coins=None):
             import lavita_van_hanh as VH
             gui = lambda t: VH.gui_telegram(VH._html(t))                      # noqa: E731
         yen = trong_yen_lang(ch['yen_lang'], bay_gio)
-        ra, cho_moi = [], []
-        for sk in d['cho']:                                                    # tin thuong bi hoan trong gio yen lang
-            if yen:
-                cho_moi.append(sk)
-            elif ch['telegram'] and gui:
-                gui('(hoãn từ giờ yên lặng) ' + tin_nhan(sk))
+        ra, cho_moi, gui_ngay = [], [], []
+        if yen:                                                                # tin thuong bi hoan trong gio yen lang
+            cho_moi += d['cho']
+        elif d['cho'] and ch['telegram'] and gui:
+            _gui_gop(gui, d['cho'], '(hoãn từ giờ yên lặng) ')
         for sk in sks:
             if not ch['loai'].get(sk['loai'], True):
                 continue
@@ -401,10 +468,13 @@ def quet(goc=None, bay_gio=None, gui=None, coins=None):
                 sk['ly_do'] = 'giờ yên lặng – gửi sau'
                 cho_moi.append(dict(sk))
             else:
-                sk['da_gui'] = bool(gui(tin_nhan(sk)))
-                sk['ly_do'] = '' if sk['da_gui'] else 'gửi Telegram không được'
+                gui_ngay.append(sk)                                            # A3: gop ca luot thanh 1 tin, gui sau vong lap
             d['nhat_ky'].append(sk)
             ra.append(sk)
+        if gui_ngay:
+            for sk, ok in zip(gui_ngay, _gui_gop(gui, gui_ngay)):
+                sk['da_gui'] = ok
+                sk['ly_do'] = '' if ok else 'gửi Telegram không được'
         d['cho'] = cho_moi[-20:]
         d['nhat_ky'] = d['nhat_ky'][-300:]
         moc = bay_gio - 30 * NGAY

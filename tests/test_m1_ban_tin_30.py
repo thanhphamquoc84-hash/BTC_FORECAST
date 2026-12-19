@@ -26,7 +26,7 @@ class NoiDung(unittest.TestCase):
     def test_ban_dau_khong_co_30p_va_khong_chu_y(self):
         t, moi = B.noi_dung(luc(15, 0), CS, {'BTCUSDT': (100.0, 0.01), 'ETHUSDT': (10.0, -0.02)}, KH, {'BTCUSDT': (1, -1)}, {})
         self.assertIn('Không có gì khác thường', t)
-        self.assertNotIn('30p +', t.split('\n\n')[2])
+        self.assertNotIn('30p +', next(x for x in t.split('\n\n') if 'GIÁ' in x))
         self.assertIn('• BTC', t)
         self.assertIn('XH 4h▲ 1d▼', t)
         self.assertEqual(moi['BTCUSDT'], dict(gia=100.0, vt='giua', xh4=1))
@@ -48,7 +48,46 @@ class NoiDung(unittest.TestCase):
     def test_dong_vua_man_hinh(self):
         t, _ = B.noi_dung(luc(15, 0), CS, {'BTCUSDT': (100000.0, 0.01), 'ETHUSDT': (3500.0, -0.02)}, KH, {'BTCUSDT': (1, -1), 'ETHUSDT': (0, 1)},
                           {'BTCUSDT': dict(gia=99000.0), 'ETHUSDT': dict(gia=3510.0)})
-        self.assertLess(max(len(x) for x in t.split('\n') if x.startswith('•')), 75)
+        self.assertLess(max(len(x.strip()) for x in t.split('\n') if x.strip().startswith('•')), 75)
+
+
+class MauChungA2(unittest.TestCase):
+    """A2 (19/12/2026): mau chung + muc tin hieu 36 chien luoc."""
+    def th(self, co):
+        ds = {k: dict(dat=False, luc=[], chieu=[], gia=[]) for k in range(1, 37)}
+        for so in co:
+            ds[so] = dict(dat=True, luc=[luc(15, 0)], chieu=[1], gia=[47000.0])
+        return dict(luc=luc(15, 0), tu=luc(14, 30), loi=[], nguon={}, ds=ds)
+
+    def test_mau_va_tin_hieu(self):
+        t, _ = B.noi_dung(luc(15, 0), CS, {'BTCUSDT': (100.0, 0.01)}, KH, {}, {'BTCUSDT': dict(gia=99.0)}, None,
+                          self.th([5, 34]), {5: ('Bộ 5 lớp', 'KHÔNG CÓ LỢI THẾ'), 34: ('Thuận xu hướng mạnh', 'CÓ LỢI THẾ')})
+        d = t.split('\n')
+        self.assertTrue(d[0].startswith('BẢN TIN 30 PHÚT – 15:00'))
+        self.assertTrue(d[1].startswith('KẾT LUẬN: '))
+        self.assertIn('2/36 chiến lược có tín hiệu', d[1])
+        self.assertIn('1) TÍN HIỆU CHIẾN LƯỢC', t)
+        self.assertIn('• 34 Thuận xu hướng mạnh: mua 15:00 (47.000) – có lợi thế', t)
+        self.assertIn('34 chiến lược còn lại: không có tín hiệu', t)
+        self.assertIn('2) GIÁ', t)
+        self.assertTrue(d[-1].startswith('Số liệu 15:00 · Số liệu tham khảo'))
+        t, _ = B.noi_dung(luc(15, 0), CS, {'BTCUSDT': (100.0, 0.01)}, KH, {}, {}, None, self.th([]))
+        self.assertIn('0/36 chiến lược có tín hiệu', t)
+        self.assertIn('Cả 36 chiến lược: không có tín hiệu', t)
+        self.assertNotIn('PDF phân tích', t)
+
+    def test_pdf_chi_gui_khi_co_tin_hieu(self):
+        from lavita.tin import lavita_bao_cao_pdf as BCP
+        g = tempfile.mkdtemp()
+        gui = []
+        goc_lap = BCP.lap
+        BCP.lap = lambda goc, b, duong_dan=None, _quet=None: ('x.pdf', 'chu', 'ten.pdf')
+        try:
+            self.assertEqual(BCP.moi_vong(g, lambda *a: gui.append(a), luc(15, 1), _quet=lambda goc, b: self.th([])), 'khong_co_tin_hieu')
+            self.assertEqual(BCP.moi_vong(g, lambda *a: gui.append(a), luc(15, 31), _quet=lambda goc, b: self.th([7])), 'da_gui')
+            self.assertEqual(len(gui), 1)
+        finally:
+            BCP.lap = goc_lap
 
 
 class Lich(unittest.TestCase):
@@ -58,7 +97,7 @@ class Lich(unittest.TestCase):
         self.gia = lambda cs: {'BTCUSDT': (100.0, 0.0), 'ETHUSDT': (10.0, 0.0)}
 
     def chay(self, t, gia=None):
-        return B.moi_vong(self.g, self.gui.append, t, CS, gia or self.gia)
+        return B.moi_vong(self.g, self.gui.append, t, CS, gia or self.gia, _quet=lambda g, b: None)      # khong do tin hieu (mang)
 
     def test_moi_luot_1_lan_qua_tre_thi_bo(self):
         self.assertEqual(self.chay(luc(15, 2)), 'da_gui')
@@ -102,7 +141,7 @@ class Lich(unittest.TestCase):
         self.assertEqual(self.chay(luc(15, 0), lambda cs: {}), 'da_gui')
         self.assertIn('Mất mạng: dùng giá trong máy lúc 15:00', self.gui[-1])
         self.assertIn('24h +10,0%', self.gui[-1])
-        self.assertNotIn('ETH', self.gui[-1].split('\n\n')[2])
+        self.assertNotIn('ETH', next(x for x in self.gui[-1].split('\n\n') if 'GIÁ' in x))
 
     def test_khong_co_gia_khong_gui(self):
         self.assertEqual(self.chay(luc(15, 0), lambda cs: {}), 'khong_co_gia')

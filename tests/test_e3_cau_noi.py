@@ -40,7 +40,7 @@ class CauNoi(unittest.TestCase):
         r = subprocess.run([sys.executable, 'lavita_tu_dien.py', 'bollinger'], cwd=GOC, capture_output=True, timeout=120,
                            env=dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1'))
         self.assertEqual(r.returncode, 0, r.stderr.decode('utf-8', 'replace')[-400:])
-        self.assertIn('Bollinger', r.stdout.decode('utf-8', 'replace'))
+        self.assertIn('BOLLINGER', r.stdout.decode('utf-8', 'replace').upper())
 
     def test_khong_nap_module_da_chuyen_bang_duong_dan(self):
         """spec_from_file_location / open(...'lavita_x.py') tro vao file cau noi se sai -> ma chay that khong duoc lam vay voi module da chuyen."""

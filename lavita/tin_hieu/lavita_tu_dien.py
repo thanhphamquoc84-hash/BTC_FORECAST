@@ -496,12 +496,12 @@ def van_ban_muc(m):
 def van_ban(tu='', goc=None):
     """Bot /giaithich [ten]: khong co ten -> muc luc theo nhom; co ten -> giai thich muc khop nhat (+ goi y cac muc khac cung khop)."""
     d = du_lieu(goc)
+    from lavita.tin import lavita_mau as M                                 # B5 (19/12/2026) mau chung
+    ghi = 'Bằng chứng đo trên quá khứ; chỉ số "có bằng chứng" vẫn chỉ hơn may rủi vài điểm % và chưa chắc bù được phí.'
     if not str(tu).strip():
-        ra = ['TỪ ĐIỂN CHỈ SỐ – gõ /giaithich <tên>, ví dụ: /giaithich rsi', '']
-        for n in d['nhom']:
-            ra.append('%s – %s' % (n['ten'].upper(), n['cau_hoi']))
-            ra.append('  ' + ' · '.join(m['ten'] for m in d['muc'] if m['nhom'] == n['ma']))
-        return '\n'.join(ra + ['', GHI_CHU])
+        muc = [('%s – %s' % (n['ten'], n['cau_hoi']), [' · '.join(m['ten'] for m in d['muc'] if m['nhom'] == n['ma'])]) for n in d['nhom']]
+        return M.tin('TỪ ĐIỂN CHỈ SỐ', '%d chỉ số trong %d nhóm, xếp theo câu hỏi nên đọc; gõ /giaithich <tên>, ví dụ /giaithich rsi' % (
+            len(d['muc']), len(d['nhom'])), muc, ghi=ghi).replace('TỪ ĐIỂN CHỈ SỐ – ', 'TỪ ĐIỂN CHỈ SỐ – ', 1)
     kq = tim(tu, d['muc'])
     if not kq:
         return 'Không tìm thấy "%s" trong từ điển. Gõ /giaithich để xem mục lục.' % str(tu)[:40]
@@ -511,8 +511,12 @@ def van_ban(tu='', goc=None):
         for m in kq[:8]:
             ra.append('• %s  [%s]' % (m['ten'], m['xep_ten']))
             ra.append('  ' + m['do_gi'])
-        return chr(10).join(ra + ['', GHI_CHU])
-    return chr(10).join([van_ban_muc(kq[0]), '', GHI_CHU])
+        return chr(10).join(ra + ['', M.MIEN_TRU])
+    m = kq[0]
+    muc = [('CÁCH TÍNH', [m['cach_tinh']]), ('CÁCH ĐỌC', [m['cach_doc']]), ('LƯU Ý', [m['luu_y']])]        # "do gi" da nam o KET LUAN
+    if m['bang_chung']:
+        muc.append(('BẰNG CHỨNG', [m['bang_chung']]))
+    return M.tin('%s (%s)' % (m['ten'], m['nhom_ten']), '%s – %s' % (m['xep_ten'], m['do_gi']), muc, ghi=['Xem ở: ' + m['o_dau'], ghi])
 
 
 # ====================== TAI LIEU ======================

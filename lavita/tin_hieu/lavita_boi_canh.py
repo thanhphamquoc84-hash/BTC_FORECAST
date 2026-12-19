@@ -247,6 +247,41 @@ def van_ban(th):
     return '\n'.join(d + ['', th['ghi_chu']])
 
 
+
+NHOM_BC = (('TÂM LÝ VÀ ĐÒN BẨY', ('fng', 'funding', 'oi', 'ls')), ('DÒNG TIỀN', ('dom', 'etf')), ('BIẾN ĐỘNG', ('dvol',)))
+
+
+def tin(th):
+    """B2 (19/12/2026) /boicanh theo mau chung."""
+    g = time.strftime('%H:%M %d/%m', time.localtime((th.get('tai_luc') or time.time() * 1000) / 1000))
+    the = {x['ma']: x for x in th['the']}
+    kl = []
+    if 'fng' in the:
+        kl.append('Tâm lý ' + the['fng']['gia_tri'].replace(' – ', ' (') + ')')
+    if 'etf' in the:
+        kl.append('quỹ ETF ' + ('rút ròng ' if the['etf']['gia_tri'].startswith('-') else 'vào ròng ') + the['etf']['gia_tri'].lstrip('+-'))
+    ngan = {'funding': 'funding', 'oi': 'open interest', 'ls': 'tỷ lệ long / short', 'dvol': 'biến động kỳ vọng (DVOL)'}
+    for muc, dk in (('cao bất thường', lambda v: v >= 0.9), ('thấp bất thường', lambda v: v <= 0.1)):
+        cuc = [ngan.get(x['ma'], x['ten']) for x in th['the'] if x['ma'] != 'fng' and x.get('phan_vi') is not None and dk(x['phan_vi'])]
+        if cuc:
+            kl.append(' và '.join([', '.join(cuc[:-1]), cuc[-1]] if len(cuc) > 1 else cuc) + ' ' + muc)
+    d = ['BỐI CẢNH THỊ TRƯỜNG – %s' % g, 'KẾT LUẬN: ' + ('; '.join(kl) or 'Không chỉ số nào ở mức bất thường') + '.']
+    n = 0
+    for ten_, mas in NHOM_BC:
+        xs = [the[m] for m in mas if m in the]
+        if xs:
+            n += 1
+            d += ['', '%d) %s' % (n, ten_)] + ['   • %s: %s%s. %s' % (x['ten'], x['gia_tri'], ' (SỐ CŨ)' if x.get('cu') else '', x['so_voi']) for x in xs]
+    if th.get('manh'):
+        n += 1
+        d += ['', '%d) COIN MẠNH / YẾU HƠN BTC 7 NGÀY' % n,
+              '   • Mạnh hơn: ' + ', '.join('%s %s' % (x['coin'][:-4], pt(x['hon7'])) for x in th['manh']),
+              '   • Yếu hơn: ' + ', '.join('%s %s' % (x['coin'][:-4], pt(x['hon7'])) for x in th['yeu'])]
+    d += ['', 'Bối cảnh để đọc cùng dự báo, không phải tín hiệu: kiểm định chưa thấy giúp đoán hướng giá. Giải thích: /giaithich',
+          'Số liệu %s · Số liệu tham khảo, không phải khuyến nghị đầu tư.' % g[:5]]
+    return '\n'.join(d)
+
+
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     if '--tai' in sys.argv:

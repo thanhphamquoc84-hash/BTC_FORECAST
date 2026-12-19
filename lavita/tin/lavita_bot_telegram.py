@@ -27,7 +27,7 @@ MUI = {1: '▲', 0: '▬', -1: '▼'}
 TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             '\n'
             'XEM NHANH\n'
-            '/bantin – bản tin sáng có giải thích (thêm "gon", "tuan" hoặc "daydu")\n'
+            '/bantin – PDF bản tin sáng (thêm "tuan"; bản chữ: "chu", "gon", "daydu")\n'
             '/bantin30 – giá, khoảng ngày, xu hướng từng coin (tự gửi :00, :30)\n'
             '/btc – đọc kết quả BTC (thay bằng mã coin khác: /eth, /sol…)\n'
             '/btc 4h – chi tiết 1 khung (1h, 4h, 8h, 1d, 1w, 1m)\n'
@@ -49,6 +49,11 @@ TRO_GIUP = ('Lệnh (bot chỉ đọc số liệu trên máy):\n'
             '/chienluoc – các chiến lược BTC đã kiểm định\n'
             '/chienluoc 7 – chiến lược số 7 thắng / thua lúc nào\n'
             '/chienluoc coin – kiểm thử chiến lược theo coin\n'
+            '/baocao – PDF tín hiệu 30 phút qua (tự gửi :00, :30)\n'
+            '/baocao 7 – PDF 1 chiến lược · /baocao tatca – đủ 36\n'
+            '/tuvan – PDF tư vấn chiến lược (đánh giá, lúc này, vì sao thắng/thua)\n'
+            '/tuvan 34 – PDF tư vấn chiến lược số 34\n'
+            '/baocao homqua – PDF hôm qua: chiến lược nào thắng/thua (tự gửi 7:00)\n'
             '/theodoi – tín hiệu đã ghi và tự chấm từ khi theo dõi\n'
             '/giaithich rsi – từ điển: chỉ số đo gì, đọc thế nào\n'
             '\n'
@@ -95,6 +100,36 @@ def giam_sat(goc=None, bay_gio=None):
     return ra
 
 
+VAN_DE = {   # A4 (19/12/2026): ten muc + cach xu ly cho tin giam sat may theo mau chung
+    'chay_lau': ('CẬP NHẬT CHẠY QUÁ LÂU', 'kiểm tra máy có bị treo / quá tải; quá 1 giờ vẫn chưa xong thì khởi động lại máy.'),
+    'so_lieu_cu': ('SỐ LIỆU CŨ', 'kiểm tra máy còn bật, có mạng và lịch cập nhật mỗi giờ còn chạy; xem /suckhoe.'),
+    'csdl': ('KHÔNG ĐỌC ĐƯỢC CƠ SỞ DỮ LIỆU', 'tệp dữ liệu có thể đang bị khóa; chờ lần cập nhật sau, còn lỗi thì xem /suckhoe.'),
+}
+
+
+def tin_giam_sat(cau, van_de, bay_gio):
+    """A4: cac cau can_bao tra ve -> 1 tin theo mau chung (khong mien tru dau tu: tin he thong). Khong co gi -> None."""
+    if not cau:
+        return None
+    gio = time.strftime('%H:%M %d/%m', time.localtime(bay_gio / 1000))
+    loi = [c[2:] for c in cau if c.startswith('⚠')]
+    het = [c[2:].replace('Đã hết vấn đề: ', '').rstrip('.') for c in cau if c.startswith('✅')]
+    ma = {v: k for k, v in van_de}
+    if not loi:
+        return '✅ GIÁM SÁT MÁY – %s\nKẾT LUẬN: Đã ổn – %s.\n\nKiểm tra lúc %s' % (gio, '; '.join(het), gio[:5])
+    ten = [VAN_DE.get(ma.get(c), (c[:40], ''))[0] for c in loi]
+    ra = ['⚠ GIÁM SÁT MÁY – %s' % gio, 'KẾT LUẬN: %d vấn đề – %s.' % (len(loi), '; '.join(t.lower() for t in ten))]
+    for i, (c, t) in enumerate(zip(loi, ten), 1):
+        ra += ['', '%d) %s' % (i, t), '   ' + c]
+        xl = VAN_DE.get(ma.get(c), ('', ''))[1]
+        if xl:
+            ra.append('   → Xử lý: ' + xl)
+    if het:
+        ra += ['', 'Đã ổn lại: ' + '; '.join(het) + '.']
+    ra += ['', 'Kiểm tra lúc %s · nhắc lại sau %d giờ nếu chưa hết' % (gio[:5], NHAC_LAI_GIO)]
+    return '\n'.join(ra)
+
+
 def can_bao(van_de, da_bao, bay_gio):
     """Chong nhac don dap: moi ma van de nhac lai sau NHAC_LAI_GIO. -> (ds cau can gui, da_bao moi). Het van de -> bao 1 lan 'da on'."""
     moi, gui = dict(da_bao or {}), []
@@ -111,18 +146,29 @@ def can_bao(van_de, da_bao, bay_gio):
 
 # ---------- tra loi lenh ----------
 def _suc_khoe(goc, bay_gio):
-    d = ['SỨC KHỎE']
+    """B5 (19/12/2026) mau chung, tin he thong (khong mien tru) - giong A4."""
+    from lavita.tin import lavita_mau as M
+    may = []
     try:
         import lavita_van_hanh as VH
         tt = VH.doc_trang_thai(goc) or {}
-        d.append('• Lần chạy tốt gần nhất: %s' % (tt.get('lan_ok_cuoi') or 'chưa có'))
+        ok = tt.get('lan_ok_cuoi')
+        may.append('Lần cập nhật tốt gần nhất: %s' % (ok.replace('T', ' ')[:16] if ok else 'chưa có'))
         if tt.get('loi_lien_tiep'):
-            d.append('• Đang hỏng %d lần liên tiếp.' % tt['loi_lien_tiep'])
+            may.append('Đang hỏng %d lần liên tiếp' % tt['loi_lien_tiep'])
     except Exception as e:
-        d.append('• Không đọc được trạng thái vận hành (%s).' % type(e).__name__)
+        tt = {}
+        may.append('Không đọc được trạng thái vận hành (%s)' % type(e).__name__)
     vd = giam_sat(goc, bay_gio)
-    d += ['• ⚠ ' + c for _, c in vd] or ['• Không thấy vấn đề: lịch không treo, số liệu mới trong %d giờ.' % CU_QUA_GIO]
-    return '\n'.join(d)
+    muc = [('MÁY CẬP NHẬT', may)]
+    if vd:
+        muc.append(('VẤN ĐỀ', ['⚠ ' + c for _, c in vd] + ['→ Xử lý: ' + VAN_DE[m][1] for m, _ in vd if m in VAN_DE]))
+        kl = '%d vấn đề – %s' % (len(vd), '; '.join(VAN_DE.get(m, (m,))[0].lower() for m, _ in vd))
+    else:
+        kl = 'Ổn – không thấy vấn đề: lịch không treo, số liệu mới trong %d giờ' % CU_QUA_GIO
+    if tt.get('loi_lien_tiep') and not vd:
+        kl = 'Cần xem – lần cập nhật đang hỏng %d lần liên tiếp' % tt['loi_lien_tiep']
+    return M.tin('SỨC KHỎE MÁY', kl, muc, luc=bay_gio, mien_tru=False)
 
 
 def _xu_huong(XH):
@@ -132,13 +178,23 @@ def _xu_huong(XH):
         return 'Chưa có số liệu xu hướng.'
     w = XH._G['watchlist']() if XH._G['watchlist'] else ['BTCUSDT']
     co = ht.get('coin') or {}
-    d = ['XU HƯỚNG (▲ tăng · ▬ đi ngang · ▼ giảm)', 'Coin   1h 4h 8h 1d 1w 1m']
-    for s in w:
-        if s in co:
-            d.append('%-6s %s' % (s[:-4] if s.endswith('USDT') else s, '  '.join(MUI.get((co[s].get(k) or {}).get('state'), '·') for k in KHUNG)))
     import dien_giai as DG
-    d.append('Tính trên nến đến %s. Xu hướng mô tả hiện trạng; khung nào có giá trị dự báo xem /btc.' % DG.luc(ht.get('du_lieu_den')))
-    d.append(DG.GHI_CHU)
+    ds = [s for s in w if s in co]
+    o = lambda s, ks: [(co[s].get(k) or {}).get('state') for k in ks]          # noqa: E731
+
+    def nghieng(ks, ten):
+        st = [x for s in ds for x in o(s, ks) if x is not None]
+        if not st:
+            return None
+        m = max((1, 0, -1), key=st.count)
+        return '%s đa số %s (%d/%d ô)' % (ten, {1: 'TĂNG', 0: 'ĐI NGANG', -1: 'GIẢM'}[m], st.count(m), len(st))
+    kl = [x for x in (nghieng(['1h', '4h'], 'khung ngắn (1 giờ, 4 giờ)'), nghieng(['1d', '1w', '1m'], 'khung dài (1 ngày – 1 tháng)')) if x]
+    den = ht.get('du_lieu_den')
+    d = ['XU HƯỚNG %d COIN – %s' % (len(ds), DG.luc(den)), 'KẾT LUẬN: ' + ('; '.join(kl) + ' – chỉ mô tả hiện trạng, không dự báo.').capitalize().replace('tăng', 'TĂNG').replace('giảm', 'GIẢM').replace('đi ngang', 'ĐI NGANG'),
+         '', '1) BẢNG (▲ tăng · ▬ đi ngang · ▼ giảm)', 'Coin   1h 4h 8h 1d 1w 1m']
+    for s in ds:
+        d.append('%-6s %s' % (s[:-4] if s.endswith('USDT') else s, '  '.join(MUI.get(x, '·') for x in o(s, KHUNG))))
+    d += ['', 'Khung nào có giá trị dự báo: xem /btc', 'Số liệu %s · %s' % (DG.luc(den)[:5], DG.GHI_CHU)]
     return '\n'.join(d)
 
 
@@ -148,7 +204,7 @@ def _canh_bao(goc):
     nk = CB.doc(goc)['nhat_ky'][-5:]
     if not nk:
         return 'Chưa có cảnh báo tự động nào.'
-    return '\n\n'.join('%s – %s\n%s' % (DG.luc(x.get('luc')), x['tieu_de'], x['noi_dung']) for x in reversed(nk)) + '\n\n' + CB.GHI_CHU
+    return CB.tin_lich_su(nk)                                                          # B5 mau chung
 
 
 def _chien_luoc(goc):
@@ -160,21 +216,25 @@ def _chien_luoc(goc):
         return 'Chưa có kết quả kiểm thử chiến lược (chạy ở trang Chiến lược theo coin).'
     pt = lambda v, n=1: '–' if v is None else ('%+.*f' % (n, v * 100)).replace('.', ',') + '%'     # noqa: E731
     dm = d['dem']
-    ra = ['CHIẾN LƯỢC ĐÃ KIỂM THỬ (ngoài mẫu, %d quy tắc cố định)' % d['so_quy_tac'],
-          'ĐẠT %d · chưa đủ bằng chứng %d · không đạt %d · không đủ dữ liệu %d' % (dm['dat'], dm['chua_du'], dm['khong_dat'], dm['khong_du_du_lieu'])]
+    do = time.strftime('%d/%m', time.localtime((d.get('tao_luc') or time.time() * 1000) / 1000))
+    ra = ['CHIẾN LƯỢC THEO COIN – %d quy tắc cố định, kiểm ngoài mẫu – đo %s' % (d['so_quy_tac'], do),       # B4 mau chung
+          'KẾT LUẬN: ' + ('%d coin có quy tắc ĐẠT đủ 4 điều kiện kiểm thử' % dm['dat'] if dm['dat'] else 'Không coin nào có quy tắc qua đủ 4 điều kiện kiểm thử') +
+          '; %d chưa đủ bằng chứng, %d không đạt, %d không đủ dữ liệu.' % (dm['chua_du'], dm['khong_dat'], dm['khong_du_du_lieu'])]
+    n = 0
     for nhan, ten in (('dat', 'ĐẠT'), ('chua_du', 'CHƯA ĐỦ BẰNG CHỨNG')):
         ds = [x for x in d['ds'] if x['nhan'] == nhan]
-        if ds:
-            ra.append('')
-            ra.append(ten + ':')
+        if not ds:
+            continue
+        n += 1
+        ra += ['', '%d) %s (%d)' % (n, ten, len(ds))]
         for x in ds[:12]:
             m, h = x['ngoai_mau'], x.get('hien_tai')
-            ra.append('• %s: %d lệnh, thắng %d%%, lãi TB/lệnh %s, lãi gộp %s (mua rồi giữ %s)%s' % (
+            ra.append('   • %s: %d lệnh, thắng %d%%, lãi TB/lệnh %s, lãi gộp %s (mua rồi giữ %s)%s' % (
                 x['coin'][:-4], m['so_lenh'], round(m['ty_le_thang'] * 100), pt(m['lai_tb'], 2), pt(m['lai']), pt(x['mua_giu']),
                 ' – ĐIỀU KIỆN VÀO ĐANG THỎA: ' + h['ten'] if h and h.get('dieu_kien_vao') and nhan == 'dat' else ''))
-    if not dm['dat']:
-        ra += ['', 'Không coin nào có quy tắc qua đủ 4 điều kiện kiểm thử.']
-    return '\n'.join(ra + ['', d['ghi_chu']])
+    ra += ['', 'Kiểm ngoài mẫu, có phí và trượt giá; quy tắc ĐẠT vẫn có thể thôi hiệu quả. Chiến lược BTC: /chienluoc',
+           'Số liệu đo %s · Số liệu tham khảo, không phải khuyến nghị đầu tư.' % do]
+    return '\n'.join(ra)
 
 
 def tra_loi(text, goc=None, bay_gio=None):
@@ -198,16 +258,39 @@ def tra_loi(text, goc=None, bay_gio=None):
         return _canh_bao(goc)
     if lenh == 'boicanh':
         import lavita_boi_canh as BC
-        return BC.van_ban(BC.tong_hop(goc, 'BTCUSDT', bay_gio, sorted(XH._universe())))
+        return BC.tin(BC.tong_hop(goc, 'BTCUSDT', bay_gio, sorted(XH._universe())))           # B2 mau chung
     if lenh == 'chienluoc':                  # N4: danh sach chien luoc BTC / chi tiet thang - thua theo giai doan; "coin" = bang kiem thu theo coin nhu truoc
         ts = [t.lower() for t in tu[1:]]
         if ts and ts[0] in ('coin', 'tomtat'):
             return _chien_luoc(goc)
         from lavita.nghien_cuu import lavita_chien_luoc_giai_doan as GD
+        from lavita.tin import lavita_tu_van as TV
         kq = GD.doc(goc)
         if ts and ts[0].isdigit():
-            return GD.van_ban_chi_tiet(kq, int(ts[0]))
-        return GD.van_ban_danh_sach(kq)
+            return TV.tin_chi_tiet(kq, int(ts[0]))                                     # B4: 1 tin gon, day du o /tuvan <so>
+        return TV.tin_danh_sach(kq)
+    if lenh == 'tuvan':                      # N7: tu van tung chien luoc (danh gia, luc nay, lenh 7 ngay + nguyen nhan, goi y) - chi doc
+        from lavita.tin import lavita_tu_van as TV
+        ts = [t for t in tu[1:]]
+        so = int(ts[0]) if ts and ts[0].isdigit() else None
+        try:                                 # tra bang PDF; bot chay _python (khong matplotlib) -> tra chu
+            import matplotlib                # noqa: F401
+        except ImportError:
+            return TV.tu_van(goc, so, bay_gio) if so is not None else TV.danh_sach(goc)
+        p, chu, ten = TV.lap_pdf(goc, so, bay_gio, os.path.join(goc, 'reports', 'tu_van_hoi.pdf'))
+        return dict(tep=p, ten=ten, chu=chu) if p else chu
+    if lenh == 'baocao':                     # N6: PDF chien luoc + tin hieu 30 phut qua (gui bang tep)
+        try:
+            from lavita.tin import lavita_bao_cao_pdf as BCP
+        except ImportError:
+            return 'Bot đang chạy bằng Python không có matplotlib – chưa lập được PDF (chạy bot bằng .venv).'
+        ts = [t.lower() for t in tu[1:]]
+        if ts and ts[0] in ('homqua', 'hômqua', 'ngay', 'ngày'):            # bao cao ngay hom truoc: chien luoc nao thang / thua
+            p, chu, ten = BCP.tao_pdf_ngay(goc, os.path.join(goc, 'reports', 'bao_cao_ngay_hoi.pdf'), bay_gio)
+            return dict(tep=p, ten=ten, chu=chu) if p else chu
+        cs = 'tat_ca' if ts and ts[0] in ('tatca', 'tất', 'all') else ([int(ts[0])] if ts and ts[0].isdigit() else 'tin_hieu')
+        p, chu, ten = BCP.lap(goc, bay_gio, cs, os.path.join(goc, 'reports', 'bao_cao_chien_luoc_hoi.pdf'))
+        return dict(tep=p, ten=ten, chu=chu) if p else chu
     if lenh == 'bantin30':                   # M1: xem ngay ban tin 30 phut (chi doc: so voi ban tin da gui gan nhat, khong ghi trang thai)
         from lavita.tin import lavita_ban_tin_30 as B30
         cs = XH._G['watchlist']() if XH._G['watchlist'] else ['BTCUSDT']
@@ -215,7 +298,9 @@ def tra_loi(text, goc=None, bay_gio=None):
         if not gia:
             tm = B30.gia_trong_may(goc, cs)
             gia, cu = {k: v[:2] for k, v in tm.items()}, max((v[2] for v in tm.values()), default=None)
-        return B30.noi_dung(bay_gio, cs, gia, B30._khoang_ngay(goc), B30._xu_huong(goc), B30.doc(goc).get('coin') or {}, cu)[0] if gia else 'Chưa lấy được giá (mất mạng và máy chưa có số liệu).'
+        th = B30._th(goc, bay_gio)                      # A2: kem tin hieu 36 chien luoc 30 phut qua
+        return B30.noi_dung(bay_gio, cs, gia, B30._khoang_ngay(goc), B30._xu_huong(goc), B30.doc(goc).get('coin') or {}, cu,
+                            th, B30._ten_cl(goc) if th is not None else None)[0] if gia else 'Chưa lấy được giá (mất mạng và máy chưa có số liệu).'
     if lenh == 'bantin':                     # D4: ban tin gon (chi doc)
         ts = [t.lower() for t in tu[1:]]            # K1: mac dinh ban GON de hieu; "daydu" = ban day du so lieu nhu truoc
         BT = __import__('lavita_ban_tin')
@@ -223,9 +308,19 @@ def tra_loi(text, goc=None, bay_gio=None):
             ham = BT.noi_dung
         elif any(t in ('gon', 'gọn') for t in ts):
             ham = BT.noi_dung_gon
-        else:                                       # N2: mac dinh = ban gop co giai thich (giong ban tin 07:00)
+        else:                                       # N2: ban gop co giai thich
+            if not any(t in ('chu', 'chữ', 'text') for t in ts):      # A1 (19/12/2026): mac dinh = PDF giong ban tin 07:00; "/bantin chu" = ban chu
+                try:
+                    from lavita.tin import lavita_ban_tin_pdf as BTP
+                    p, chu, ten = BTP.tao_pdf(goc, os.path.join(goc, 'reports', 'ban_tin_hoi.pdf'), bay_gio, tuan=any(t in ('tuan', 'tuần') for t in ts),
+                                              coins=XH._G['watchlist']() if XH._G['watchlist'] else None)
+                    return dict(tep=p, ten=ten, chu=chu)
+                except ImportError:
+                    pass                            # khong co matplotlib -> tra ban chu
             from lavita.tin.lavita_ban_tin_gop import noi_dung_gop as ham
-        return ham(goc, bay_gio, tuan=any(t in ('tuan', 'tuần') for t in ts), coins=XH._G['watchlist']() if XH._G['watchlist'] else None)
+        from lavita.tin import lavita_mau as M                                       # B5: ban chu cung theo mau chung
+        return M.chuan_hoa(ham(goc, bay_gio, tuan=any(t in ('tuan', 'tuần') for t in ts), coins=XH._G['watchlist']() if XH._G['watchlist'] else None),
+                           bay_gio, bay_gio, nhan='đầy đủ' if ham is BT.noi_dung else ('gọn' if ham is BT.noi_dung_gon else ''))
     if lenh == 'moc':                      # F3: moc ho tro / khang cu + xac suat cham (chi doc reports\\moc_gia\\hien_tai.json)
         ts = [t.lower() for t in tu[1:]]
         kh = next((t for t in ts if t in ('1h', '4h', '8h', '1d', '1w')), '1d')
@@ -241,8 +336,7 @@ def tra_loi(text, goc=None, bay_gio=None):
         c = (tu[1] if len(tu) > 1 else 'btc').upper()
         import lavita_theo_doi as TD
         a = TD.tom_tat_adx(goc)
-        return __import__('lavita_adx').van_ban(goc, c if c.endswith('USDT') else c + 'USDT') + '\n\nLuật ' + a['chot'] + (
-            '\nĐang chờ chấm: ' + ', '.join(x['coin'][:-4] for x in a['cho']) + '.' if a['cho'] else '\nHiện không có coin nào đang chờ chấm.')
+        return __import__('lavita_adx').tin(goc, c if c.endswith('USDT') else c + 'USDT', a)        # B2 mau chung
     if lenh == 'daydinh':                  # D9: BTC cach day / dinh cac khung + thong ke qua khu (chi doc)
         return __import__('lavita_btc_day_dinh').van_ban(goc, bay_gio)
     if lenh == 'tinhhuong':                # D7: bang tra thong ke tinh huong (chi doc thong_ke\\tinh_huong.json)
@@ -284,10 +378,14 @@ def tra_loi(text, goc=None, bay_gio=None):
             return TRO_GIUP
         sym = ma + ('' if ma.endswith('USDT') else 'USDT')
         import lavita_bieu_do as BD
-        anh = BD.ve(goc, sym)
+        dl = BD.du_lieu(goc, sym)
+        anh = BD.ve(goc, sym, dl) if dl else None
         if not anh:
             return 'Chưa có dữ liệu để vẽ biểu đồ %s.' % ma
-        return dict(anh=anh, chu='%s – giá 7 ngày và vùng dự báo. Đọc chi tiết: /%s. Tham khảo, không phải khuyến nghị đầu tư.' % (ma, ma.lower().replace('usdt', '')))
+        from lavita.tin import lavita_mau as M                                       # nhom C: chu thich theo mau chung
+        c = ma.lower().replace('usdt', '')
+        return dict(anh=anh, chu=M.chu_thich('DỰ BÁO ' + c.upper(), BD.ket_luan(dl), 'đường đen = giá 7 ngày qua; xanh đậm = vùng 70%, xanh nhạt = vùng 90%, nét đứt = giá giữa. '
+                                             'Vùng cho biết giá dao động rộng hay hẹp, không cho biết hướng', '/%s · /biendo %s' % (c, c), dl['lap'] or dl['gia'][-1][0]))
     if not lenh.isalnum() or len(lenh) > 12:
         return TRO_GIUP
     sym = lenh.upper() + ('' if lenh.upper().endswith('USDT') else 'USDT')
@@ -299,9 +397,8 @@ def tra_loi(text, goc=None, bay_gio=None):
         k = next((x for x in dg['khung'] if x['khung'] == kh), None)
         if not k:
             return 'Không có khung "%s" cho %s. Các khung: %s.' % (kh, dg['ten'], ', '.join(x['khung'] for x in dg['khung']))
-        return '\n'.join(['%s – KHUNG %s' % (dg['ten'], k['ten'].upper())] + ['• ' + c for c in k['cau']] +
-                         ['• LƯU Ý: ' + c for c in dg['luu_y']] + ['', dg['ghi_chu']])
-    return DG.van_ban(dg, day_du=False) + '\nChi tiết 1 khung: /%s 1d' % lenh
+        return DG.tin_khung(dg, k)                                                    # B1 mau chung
+    return DG.tin_coin(dg)
 
 
 def cat(text):
@@ -357,7 +454,24 @@ def gui_anh_tg(tk, chat, anh, chu='', _mo=None):
         return json.loads(r.read().decode('utf-8'))
 
 
-def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None, ban_phim=None):
+def gui_tep_tg(tk, chat, du_lieu, ten, chu='', im_lang=False, _mo=None):
+    """sendDocument (multipart tu viet, chi thu vien chuan)."""
+    bien = '----lavita%d' % int(time.time() * 1000)
+    phan = b''
+    for k, v in (('chat_id', str(chat)), ('caption', chu[:1000]), ('disable_notification', 'true' if im_lang else 'false')):
+        phan += ('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (bien, k, v)).encode('utf-8')
+    phan += ('--%s\r\nContent-Disposition: form-data; name="document"; filename="%s"\r\nContent-Type: application/pdf\r\n\r\n' % (bien, ten)).encode('utf-8') + du_lieu + ('\r\n--%s--\r\n' % bien).encode()
+    req = urllib.request.Request('https://api.telegram.org/bot%s/sendDocument' % tk, data=phan, headers={'Content-Type': 'multipart/form-data; boundary=' + bien})
+    with (_mo or urllib.request.urlopen)(req, timeout=120) as r:
+        return json.loads(r.read().decode('utf-8'))
+
+
+def _doc_tep(p):
+    with open(p, 'rb') as f:
+        return f.read()
+
+
+def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None, ban_phim=None, gui_tep=None):
     """1 lo getUpdates -> (offset moi, so tin da tra loi, so tin bo qua). Chi tra loi chat_duoc."""
     off, tra, bo = None, 0, 0
     for u in cap_nhat:
@@ -373,6 +487,14 @@ def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None, ban_ph
             tl = tra_loi(m['text'], goc, bay_gio)
         except Exception as e:                         # 1 lenh loi khong lam chet bot; khong lo chi tiet
             tl = 'Lỗi khi đọc số liệu (%s). Thử lại sau hoặc gõ /suckhoe.' % type(e).__name__
+        if isinstance(tl, dict) and tl.get('tep'):     # N6: tra loi bang tep PDF
+            try:
+                if not gui_tep:
+                    raise RuntimeError('khong co kenh gui tep')
+                gui_tep(tl['tep'], tl.get('ten') or os.path.basename(tl['tep']), tl.get('chu', ''), False)
+                tl = ''
+            except Exception as e:
+                tl = 'Không gửi được tệp PDF (%s). %s' % (type(e).__name__, tl.get('chu', ''))
         if isinstance(tl, dict):                       # tra loi bang anh (bieu do); khong gui duoc anh -> gui chu
             try:
                 if not gui_anh:
@@ -384,6 +506,8 @@ def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None, ban_ph
                 tl = 'Không gửi được ảnh biểu đồ (%s). %s' % (type(e).__name__, tl.get('chu', '') or ' '.join(x.get('chu', '') for x in tl.get('ds_anh') or [])[:900])
         cac = cat(tl)
         for i, doan in enumerate(cac):
+            if not doan:                               # tra loi da gui bang anh / tep
+                continue
             if ban_phim and i == len(cac) - 1:         # D5: nut bam di kem phan cuoi cua cau tra loi
                 gui(doan, ban_phim(m['text']))
             else:
@@ -393,7 +517,7 @@ def xu_ly(cap_nhat, chat_duoc, gui, goc=None, bay_gio=None, gui_anh=None, ban_ph
 
 
 # ---------- D5: nut bam thay cho go lenh (ban phim tra loi cua Telegram; bam nut = gui dung dong lenh do) ----------
-LENH_CHUNG = ('start', 'trogiup', 'help', 'suckhoe', 'xuhuong', 'canhbao', 'boicanh', 'chienluoc', 'chiso', 'theodoi', 'tinhhuong', 'adx', 'daydinh', 'biendo', 'moc', 'hinh', 'vunggia', 'giaithich', 'bantin', 'bantin30', 'danhmuc', 'bieudo')
+LENH_CHUNG = ('start', 'trogiup', 'help', 'suckhoe', 'xuhuong', 'canhbao', 'boicanh', 'chienluoc', 'chiso', 'theodoi', 'tinhhuong', 'adx', 'daydinh', 'biendo', 'moc', 'hinh', 'vunggia', 'giaithich', 'bantin', 'bantin30', 'danhmuc', 'bieudo', 'baocao', 'tuvan')
 
 
 def ban_phim(text='', coins=None):
@@ -408,6 +532,8 @@ def ban_phim(text='', coins=None):
         hang.append(['/%s 4h' % ma, '/%s 1d' % ma, '/%s 1w' % ma])
         hang.append(['/%s' % ma, '/bieudo %s' % ma, '/chiso %s' % ma])
     hang.append(['/' + c for c in coins])
+    if lenh == 'tuvan':                                # N7: nut tu van cac chien luoc dang co loi the + tin hieu 30 phut
+        hang.append(['/tuvan 34', '/tuvan 22', '/tuvan 19', '/tuvan 7'])
     hang += [['/bantin', '/xuhuong', '/canhbao'], ['/danhmuc', '/chiso', '/trogiup']]
     return dict(keyboard=[[dict(text=t) for t in h] for h in hang], resize_keyboard=True, is_persistent=True)
 
@@ -436,6 +562,7 @@ def vong_lap(goc=None):
             return ban_phim(text, XH._G['watchlist']() if XH._G['watchlist'] else None)
         except Exception:
             return ban_phim(text)
+    gui_tep = lambda p, ten, chu, im: gui_tep_tg(tk, chat, _doc_tep(p), ten, chu, im)      # noqa: E731
     tt = _doc_tt(goc)
     print('Bot Telegram dang chay (chi doc). Dong cua so nay de tat.')
     lan_gs = 0
@@ -443,7 +570,7 @@ def vong_lap(goc=None):
         nhip(goc)                                      # nhip song cho lavita_tu_bat.py (biet bot con chay)
         try:
             r = _goi(tk, 'getUpdates', dict(offset=tt.get('offset'), timeout=50, allowed_updates=['message']), 70)
-            off, tra, bo = xu_ly(r.get('result') or [], chat, gui, goc, gui_anh=lambda a, c: gui_anh_tg(tk, chat, a, c), ban_phim=phim)
+            off, tra, bo = xu_ly(r.get('result') or [], chat, gui, goc, gui_anh=lambda a, c: gui_anh_tg(tk, chat, a, c), ban_phim=phim, gui_tep=gui_tep)
             if off:
                 tt['offset'] = off
                 _ghi_tt(goc, tt)
@@ -455,9 +582,11 @@ def vong_lap(goc=None):
         if time.time() - lan_gs >= GIAM_SAT_GIAY:
             lan_gs = time.time()
             try:
-                cau, tt['da_bao'] = can_bao(giam_sat(goc), tt.get('da_bao'), int(time.time() * 1000))
-                for c in cau:
-                    gui('LAVITA coin – giám sát\n' + c)
+                vd, b_ = giam_sat(goc), int(time.time() * 1000)
+                cau, tt['da_bao'] = can_bao(vd, tt.get('da_bao'), b_)
+                t_ = tin_giam_sat(cau, vd, b_)          # A4: gop 1 tin theo mau chung
+                if t_:
+                    gui(t_)
                 _ghi_tt(goc, tt)
             except Exception as e:
                 print(time.strftime('%H:%M'), 'giam sat loi:', type(e).__name__)
@@ -468,6 +597,16 @@ def vong_lap(goc=None):
                 print(time.strftime('%H:%M'), 'da gui ban tin 30 phut')
         except Exception as e:
             print(time.strftime('%H:%M'), 'ban tin 30 phut loi:', type(e).__name__)
+        try:                                           # N6: PDF chien luoc :00 / :30 (tong quan tin hieu 36 chien luoc + phan tich chien luoc co tin hieu)
+            from lavita.tin import lavita_bao_cao_pdf as BCP
+            if BCP.moi_ngay(goc, gui_tep) == 'da_gui':     # dau ngay: bao cao ngay hom truoc (thang / thua tung chien luoc)
+                print(time.strftime('%H:%M'), 'da gui bao cao PDF ngay hom truoc')
+            if BCP.moi_vong(goc, gui_tep) == 'da_gui':
+                print(time.strftime('%H:%M'), 'da gui bao cao PDF chien luoc')
+        except ImportError:
+            pass                                       # bot chay bang _python (khong matplotlib)
+        except Exception as e:
+            print(time.strftime('%H:%M'), 'bao cao PDF loi:', type(e).__name__)
 
 
 def kiem_ket_noi():

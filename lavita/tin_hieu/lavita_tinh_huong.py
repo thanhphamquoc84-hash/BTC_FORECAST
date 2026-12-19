@@ -380,7 +380,6 @@ def the_tra_cuu(goc=None, tk=None):
     if not tk or '1h' not in tk.get('khung', {}):
         return 'Chưa có thống kê tình huống (chạy lavita_tinh_huong.py rồi lưu thống kê).'
     ngay = time.strftime('%d/%m/%Y', time.localtime(tk['lap_luc'] / 1000))
-    ra = ['BẢNG TRA TÌNH HUỐNG – nến 1 giờ', 'Đo ngày %s, kiểm trên %d–nay, đã trừ phí %s%%.' % (ngay, tk['nam_kiem'], _so(tk['phi'])), '']
     ds = tk['khung']['1h']['tinh_huong']
     chot = {d['ma']: d for d in (tk.get('chot_loi') or {}).get('tinh_huong', [])}
     co = []
@@ -388,34 +387,45 @@ def the_tra_cuu(goc=None, tk=None):
         c = chot.get(d['ma'], {})
         if d['nhan'] in ('dat', 'yeu') or c.get('nhan') == 'dat':
             co.append((d, c))
+    khong = [d['ten'] for d in ds if (d, chot.get(d['ma'], {})) not in co]
+    lt = [x for x in tk.get('mua_dan') or [] if x['nhom'] == 'thuong' and x['pa'][0] == 1 and x['pa'][2] is None and x['pa'][3] == 24]
+    # B3 (19/12/2026) mau chung
+    dat = [d['ten'] for d, _ in co if d['nhan'] == 'dat']
+    kl = '%d/%d tình huống có lợi thế sau phí: %d ĐẠT%s, %d YẾU' % (len(co), len(ds), len(dat), (' (' + '; '.join(dat) + ')') if dat else '',
+                                                                   sum(d['nhan'] == 'yeu' for d, _ in co))
+    if lt:
+        kl += '; mua bất kỳ lúc nào giữ 24 giờ: có lời %s%%, TB %s%% mỗi lần' % (_so(lt[0]['co_loi']), _pt(lt[0]['tb']).rstrip('%'))
+    ra = ['BẢNG TRA TÌNH HUỐNG – nến 1 giờ – đo %s' % ngay[:5], 'KẾT LUẬN: ' + kl + '.', '',
+          '1) TÌNH HUỐNG CÓ LỢI THẾ (kiểm %d–nay, đã trừ phí %s%%)' % (tk['nam_kiem'], _so(tk['phi']))]
     for d, c in co:
-        ra.append('▶ %s – %s' % (d['ten'], NHAN[d['nhan']] if d['nhan'] in ('dat', 'yeu') else 'chỉ ĐẠT khi đặt sẵn giá bán'))
+        ra.append('   • %s – %s' % (d['ten'], NHAN[d['nhan']] if d['nhan'] in ('dat', 'yeu') else 'chỉ ĐẠT khi đặt sẵn giá bán'))
         if 'loi_kiem' in d:
-            ra.append('  Giữ %s (%s): %d lần, đúng chiều %s%% (lúc thường %s%%), TB %s%% mỗi lần, %d/%d coin có lời.' % (
+            ra.append('     Giữ %s (%s): %d lần, đúng chiều %s%% (lúc thường %s%%), TB %s%% mỗi lần, %d/%d coin có lời.' % (
                 _tg(d), 'nghiêng TĂNG' if d['chieu'] > 0 else 'nghiêng GIẢM', d['n'], _so(d['dung']), _so(d['dung_nen']), _pt(d['loi_kiem']).rstrip('%'),
                 d['coin_co_loi'], d['so_coin']))
         if c.get('nhan') in ('dat', 'yeu') and 'loi_kiem' in c:
-            ra.append('  Đặt sẵn giá bán (%s, tối đa 24 giờ): chạm %s%%, có lời %s%% (lúc thường %s%%), TB %s%% mỗi lần.' % (
+            ra.append('     Đặt sẵn giá bán (%s, tối đa 24 giờ): chạm %s%%, có lời %s%% (lúc thường %s%%), TB %s%% mỗi lần.' % (
                 ten_pa(tuple(c['tam'])), _so(c['cham']), _so(c['dung']), _so(c['dung_nen']), _pt(c['loi_kiem']).rstrip('%')))
+    n = 1
     md = [x for x in tk.get('mua_dan') or [] if x['nhom'] == 'rsi_20' and x['pa'][2] is None and x['pa'][3] == 24]
     if md:
-        ra += ['', 'RSI dưới 20 – cách bỏ vốn (bán sau 24 giờ, tính trên toàn bộ vốn dự định):']
+        n += 1
+        ra += ['', '%d) RSI DƯỚI 20 – CÁCH BỎ VỐN (bán sau 24 giờ, trên toàn bộ vốn dự định)' % n]
         for x in md:
-            ra.append('  %s: có lời %s%%, TB %s%%, dùng %s%% vốn, 5%% lần xấu nhất %s%%, 1%% lần xấu nhất %s%%.' % (
+            ra.append('   • %s: có lời %s%%, TB %s%%, dùng %s%% vốn, 5%% lần xấu nhất %s%%, 1%% lần xấu nhất %s%%.' % (
                 'Mua 1 lần' if x['pa'][0] == 1 else 'Chia 3, mỗi nấc thấp hơn %s%%' % _so(x['pa'][1], 0), _so(x['co_loi']), _pt(x['tb']).rstrip('%'),
                 _so(x['von'], 0), _pt(x['xau_5'], 1).rstrip('%'), _pt(x['xau_1'], 1).rstrip('%')))
-    lt = [x for x in tk.get('mua_dan') or [] if x['nhom'] == 'thuong' and x['pa'][0] == 1 and x['pa'][2] is None and x['pa'][3] == 24]
-    if lt:
-        ra += ['', 'Để so sánh – mua bất kỳ lúc nào, giữ 24 giờ: có lời %s%%, TB %s%% mỗi lần.' % (_so(lt[0]['co_loi']), _pt(lt[0]['tb']).rstrip('%'))]
-    khong = [d['ten'] for d in ds if (d, chot.get(d['ma'], {})) not in co]
+    n += 1
+    ra += ['', '%d) CÒN LẠI VÀ KHUNG NGẮN' % n]
     if khong:
-        ra += ['', 'KHÔNG có lợi thế sau phí (%d tình huống): %s.' % (len(khong), '; '.join(khong))]
+        ra.append('   • %d tình huống KHÔNG có lợi thế sau phí (RSI, Bollinger, nến liên tiếp, khối lượng…)' % len(khong))
     for k in ('15m', '5m'):
         x = tk['khung'].get(k)
         if x:
-            dat = [d['ten'] + ' (giữ %s)' % _tg(d) for d in x['tinh_huong'] if d['nhan'] == 'dat']
-            ra.append('Khung %s: %s.' % ('15 phút' if k == '15m' else '5 phút', ('chỉ ĐẠT: ' + '; '.join(dat)) if dat else 'không tình huống nào đạt'))
-    ra += ['', 'Tỷ lệ có lời cao chưa chắc là có lãi: luôn xem cột TB mỗi lần và lần xấu nhất.', tk.get('ghi_chu', GHI_CHU)]
+            dat_ = [d['ten'] + ' (giữ %s)' % _tg(d) for d in x['tinh_huong'] if d['nhan'] == 'dat']
+            ra.append('   • Khung %s: %s' % ('15 phút' if k == '15m' else '5 phút', ('chỉ ĐẠT: ' + '; '.join(dat_)) if dat_ else 'không tình huống nào đạt'))
+    ra += ['', 'Có lời nhiều lần chưa chắc có lãi – xem TB mỗi lần và lần xấu nhất. Giá vào = giá đóng nến, chưa tính trượt giá.',
+           'Số liệu đo %s · %s' % (ngay[:5], 'Số liệu tham khảo, không phải khuyến nghị đầu tư.')]
     return '\n'.join(ra)
 
 

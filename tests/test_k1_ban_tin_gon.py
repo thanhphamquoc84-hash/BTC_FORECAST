@@ -83,7 +83,7 @@ class Gon(unittest.TestCase):
             self.assertNotIn('TÓM TẮT', day)
             self.assertIn('XU HƯỚNG (1h 4h', day)                                     # ban day du giu nguyen nhu truoc
             self.assertLess(len(gon), len(day))
-            self.assertIn('TUẦN QUA', BOT.tra_loi('/bantin tuan', g, b))
+            self.assertIn('TUẦN QUA', BOT.tra_loi('/bantin chu tuan', g, b))
             self.assertIn('TUẦN QUA', BOT.tra_loi('/bantin daydu tuan', g, b))
             self.assertIn('daydu', BOT.TRO_GIUP)
 

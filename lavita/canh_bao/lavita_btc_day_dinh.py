@@ -238,22 +238,40 @@ def van_ban(goc=None, bay_gio=None, db_path=None):
     if not ht:
         return 'Chưa có dữ liệu nến 1 giờ của BTC.'
     tk = doc_thong_ke(goc)
-    ra = ['BTC – ĐÁY / ĐỈNH CÁC KHUNG', 'Giá đóng nến 1 giờ gần nhất: %s (%s).' % (_gia(ht['gia']), time.strftime('%H:%M %d/%m', time.localtime(ht['luc'] / 1000))), '']
-    for m in ht['muc']:
-        ra.append('• %s: đáy %s (đang cao hơn %s) · đỉnh %s (đang thấp hơn %s)' % (
-            m['ten'], _gia(m['day']), _p(m['cach_day'], 1), _gia(m['dinh']), _p(-m['cach_dinh'], 1)))
-    for s in ht['su_kien']:
-        ra.append('▶ Nến vừa đóng CHẠM mức %s %s.' % ('thấp nhất' if s['phia'] == 'day' else 'cao nhất', s['ten']))
+    g = time.strftime('%H:%M %d/%m', time.localtime(ht['luc'] / 1000))
+    # B3 (19/12/2026) mau chung: KET LUAN = vi tri gan nhat + qua khu co khac thuong khong
+    gan = min(([m['ten'], 'đáy', m['cach_day']] for m in ht['muc']) , key=lambda x: abs(x[2]))
+    gan2 = min(([m['ten'], 'đỉnh', m['cach_dinh']] for m in ht['muc']), key=lambda x: abs(x[2]))
+    g_ = min((gan, gan2), key=lambda x: abs(x[2]))
+    kl = ['Giá %s %s %s %s (%s)' % (_gia(ht['gia']), 'sát' if abs(g_[2]) < 0.01 else 'gần nhất là', g_[1], g_[0],
+                                    ('cao hơn ' + _p(g_[2], 1)) if g_[1] == 'đáy' else ('thấp hơn ' + _p(-g_[2], 1)))]
+    m30 = next((m for m in ht['muc'] if m['ten'] == '30 ngày'), None)
+    if m30:
+        kl.append('so với 30 ngày: trên đáy %s, dưới đỉnh %s' % (_p(m30['cach_day'], 1), _p(-m30['cach_dinh'], 1)))
+    for s_ in ht['su_kien']:
+        kl.insert(0, 'Nến vừa đóng CHẠM mức %s %s' % ('thấp nhất' if s_['phia'] == 'day' else 'cao nhất', s_['ten']))
+    khac = []
     if tk:
-        for phia, ten in (('day', 'SAU KHI CHẠM ĐÁY'), ('dinh', 'SAU KHI CHẠM ĐỈNH')):
-            ra += ['', '%s (quá khứ %s năm):' % (ten, '%.0f' % tk['so_nam'])]
+        for phia, ten_ in (('day', 'chạm đáy'), ('dinh', 'chạm đỉnh')):
+            for x in tk[phia]:
+                if x.get('n', 0) >= 30 and abs(x['tang'] - x['nen_tang']) >= 0.08:
+                    khac.append('sau %s %s cao hơn %s số lần (thường %s)' % (ten_, x['ten'], _p(x['tang'], 0), _p(x['nen_tang'], 0)))
+    kl.append(('trước đây: ' + '; '.join(khac)) if khac else 'trước đây chạm đáy / đỉnh không cho hướng rõ (gần như lúc thường)')
+    ra = ['BTC – ĐÁY / ĐỈNH CÁC KHUNG – %s' % g, 'KẾT LUẬN: ' + '; '.join(kl) + '.', '', '1) VỊ TRÍ HIỆN TẠI (giá %s)' % _gia(ht['gia'])]
+    for m in ht['muc']:
+        ra.append('   • %s: đáy %s (đang cao hơn %s) · đỉnh %s (đang thấp hơn %s)' % (
+            m['ten'], _gia(m['day']), _p(m['cach_day'], 1), _gia(m['dinh']), _p(-m['cach_dinh'], 1)))
+    if tk:
+        for i, (phia, ten) in enumerate((('day', 'SAU KHI CHẠM ĐÁY'), ('dinh', 'SAU KHI CHẠM ĐỈNH')), 2):
+            ra += ['', '%d) %s (quá khứ %s năm)' % (i, ten, '%.0f' % tk['so_nam'])]
             for x in tk[phia]:
                 if not x.get('n'):
                     continue
-                ra.append('  %s – %d lần: sau %s cao hơn %s (lúc thường %s), TB %s (lúc thường %s)%s' % (
+                ra.append('   • %s – %d lần: sau %s cao hơn %s (thường %s), TB %s (thường %s)%s' % (
                     x['ten'], x['n'], _tg(x['tam']), _p(x['tang'], 0), _p(x['nen_tang'], 0), _p(x['tb'], 1, True), _p(x['nen_tb'], 1, True),
                     ' – ít lần' if x['n'] < 30 else ''))
-    ra += ['', 'Cảnh báo tự gửi khi BTC chạm đáy / đỉnh từ mức %s trở lên.' % MUC[MUC_BAO][1], GHI_CHU]
+    ra += ['', 'Giá thấp / cao nhất tới giờ chưa chắc là đáy / đỉnh thật; chưa trừ phí. Tự cảnh báo khi chạm đáy / đỉnh từ %s.' % MUC[MUC_BAO][1],
+           'Số liệu %s · %s' % (g[:5], 'Số liệu tham khảo, không phải khuyến nghị đầu tư.')]
     return '\n'.join(ra)
 
 

@@ -155,7 +155,7 @@ class ChienLuoc(unittest.TestCase):
             r = [x for x in CB.quet(g, bay_gio, gui=lambda t: gui.append(t) or True, coins=[]) if x['loai'] == 'chien_luoc_vao']
             self.assertEqual(len(r), 1)
             self.assertTrue(r[0]['da_gui'])
-            self.assertEqual(len([t for t in gui if 'quy tắc đã kiểm thử' in t]), 1)
+            self.assertEqual(len([t for t in gui if 'quy tắc đã kiểm thử'.upper() in t.upper()]), 1)
             self.assertIn('không phải khuyến nghị', gui[-1])
             for cam in ('nên mua', 'nên bán'):
                 self.assertNotIn(cam, gui[-1].lower())

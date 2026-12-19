@@ -278,6 +278,10 @@ class BaoCaoHangNgay(unittest.TestCase):
         AD.tinh_hien_tai(g, coins=COINS, bay_gio=luc)
         tl = BOT.tra_loi('/adx lui', g, luc)
         self.assertIn('ADX + DI (14) – LUI', tl)
+        self.assertTrue(tl.split('\n')[1].startswith('KẾT LUẬN: '))                    # B2 mau chung
+        self.assertIn('1) THEO KHUNG', tl)
+        self.assertIn('2) LUẬT ĐANG THEO DÕI', tl)
+        self.assertTrue(tl.split('\n')[-1].startswith('Số liệu '))
         self.assertIn('ĐANG THEO DÕI', tl)
         self.assertIn('Chưa có số liệu ADX của ABC', BOT.tra_loi('/adx abc', g, luc))
         self.assertIn('/adx', BOT.TRO_GIUP)

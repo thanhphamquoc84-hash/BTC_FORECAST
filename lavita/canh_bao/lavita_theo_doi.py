@@ -600,45 +600,60 @@ def van_ban(goc=None):
         return 'Chưa bắt đầu theo dõi tín hiệu (tự chạy trong lần cập nhật mỗi giờ).'
     ngay = time.strftime('%d/%m/%Y', time.localtime(t['bat_dau'] / 1000))
     ten_nh = {'co_gia_tri': 'Chỉ số CÓ GIÁ TRỊ', 'nguoc': 'Chỉ số hay NGƯỢC (đọc ngược lại)'}
-    ra = ['THEO DÕI TÍN HIỆU VỀ SAU – từ %s' % ngay]
+    # B5 (19/12/2026): chia muc theo mau chung
+    m_cs, m_cl, m_th, m_adx = [], [], [], []
     tong = [x for x in t['cs'] if x['coin'] == 'tat_ca']
     if not tong:
-        ra.append('• Chỉ số: chưa có tín hiệu nào đến hạn chấm (đang chờ %d).' % t['cho_cs'])
+        m_cs.append('Chỉ số: chưa có tín hiệu nào đến hạn chấm (đang chờ %d).' % t['cho_cs'])
     for x in tong:
-        ra.append('• %s: %d nến có tín hiệu đã chấm, đúng %s%% (khoảng 95%%: %s–%s%%)%s.' % (
+        m_cs.append('%s: %d nến có tín hiệu đã chấm, đúng %s%% (khoảng 95%%: %s–%s%%)%s.' % (
             ten_nh[x['nhan']], x['n'], CSO._pt(x['ty_le']), CSO._pt(x['lo']), CSO._pt(x['hi']), '' if x['du'] else ' – còn ít, chưa kết luận'))
     if t['cl']:
         for x in t['cl']:
-            ra.append('• Chiến lược %s (%s): %d lệnh mô phỏng đã đóng, thắng %d, lãi TB mỗi lệnh %s%%.' % (
+            m_cl.append('Chiến lược %s (%s): %d lệnh mô phỏng đã đóng, thắng %d, lãi TB mỗi lệnh %s%%.' % (
                 x['coin'].replace('USDT', ''), 'ĐẠT' if x['nhan'] == 'dat' else 'chưa đủ bằng chứng', x['n'], x['thang'], CSO._pt(x['lai_tb'], True, 2)))
     else:
-        ra.append('• Chiến lược: chưa có lệnh mô phỏng nào đóng.')
+        m_cl.append('Chiến lược: chưa có lệnh mô phỏng nào đóng.')
     if t['cho_cl']:
-        ra.append('• Đang theo dõi lệnh mô phỏng: ' + ', '.join(x['coin'].replace('USDT', '') for x in t['cho_cl']) + '.')
+        m_cl.append('Đang theo dõi lệnh mô phỏng: ' + ', '.join(x['coin'].replace('USDT', '') for x in t['cho_cl']) + '.')
     for x in t['th']:
-        ra.append('• Tình huống %s: %d lần đã chấm; giữ 24 giờ: %d lần có lời, trung bình %s%% mỗi lần; đặt sẵn bán +3%%: %d lần có lời (%d lần chạm), trung bình %s%%%s.' % (
+        m_th.append('Tình huống %s: %d lần đã chấm; giữ 24 giờ: %d lần có lời, trung bình %s%% mỗi lần; đặt sẵn bán +3%%: %d lần có lời (%d lần chạm), trung bình %s%%%s.' % (
             x['ten'], x['n'], x['thang_giu'], CSO._pt(x['lai_giu'], True, 2), x['thang_chot'], x['cham'], CSO._pt(x['lai_chot'], True, 2),
             '' if x['n'] >= MAU_KET_LUAN else ' – còn ít, chưa kết luận'))
     if not t['th']:
-        ra.append('• Tình huống RSI cực đoan (dưới 20 / trên 80, nến 1 giờ): chưa có lần nào đủ 24 giờ để chấm.')
+        m_th.append('Tình huống RSI cực đoan (dưới 20 / trên 80, nến 1 giờ): chưa có lần nào đủ 24 giờ để chấm.')
     if t['cho_th']:
-        ra.append('• Tình huống đang chờ chấm: ' + ', '.join('%s (RSI %s)' % (x['coin'].replace('USDT', ''), ('%.0f' % x['rsi']) if x.get('rsi') is not None else '?')
+        m_th.append('Tình huống đang chờ chấm: ' + ', '.join('%s (RSI %s)' % (x['coin'].replace('USDT', ''), ('%.0f' % x['rsi']) if x.get('rsi') is not None else '?')
                                                               for x in t['cho_th']) + '.')
     a = tom_tat_adx(goc)
     if a['n']:
-        ra.append('• Luật ADX (coin đang tăng, vừa lùi mạnh, BTC tăng – khung ngày): %d lần đã chấm trong %d ngày; đỉnh nến ngày kế tiếp chạm +1%%: %d lần; '
+        m_adx.append('Luật ADX (coin đang tăng, vừa lùi mạnh, BTC tăng – khung ngày): %d lần đã chấm trong %d ngày; đỉnh nến ngày kế tiếp chạm +1%%: %d lần; '
                   'đặt sẵn bán +1%%: trung bình %s%% mỗi lần sau phí%s.' % (a['n'], a['so_ngay'], a['cham'], CSO._pt(a['lai_tb'], True, 2), '' if a['du'] else ' – còn ít, chưa kết luận'))
     else:
-        ra.append('• Luật ADX (coin đang tăng, vừa lùi mạnh, BTC tăng – khung ngày): chưa có lần nào được chấm.')
+        m_adx.append('Luật ADX (coin đang tăng, vừa lùi mạnh, BTC tăng – khung ngày): chưa có lần nào được chấm.')
     g = tom_tat_vg(goc)
     if g['dat']:
-        ra.append('• ADX + vùng giá (coin TĂNG + BTC TĂNG, mua chờ ở cận dưới biên độ 70%%): %d lệnh chờ đã chấm, khớp %d; %d lần có lời, trung bình %s%% mỗi lần khớp sau phí%s.' % (
+        m_adx.append('ADX + vùng giá (coin TĂNG + BTC TĂNG, mua chờ ở cận dưới biên độ 70%%): %d lệnh chờ đã chấm, khớp %d; %d lần có lời, trung bình %s%% mỗi lần khớp sau phí%s.' % (
             g['dat'], g['khop'], g['thang'], CSO._pt(g['lai_tb'], True, 2) if g['khop'] else '–', '' if g['du'] else ' – còn ít, chưa kết luận'))
     if g['cho']:
-        ra.append('• ADX + vùng giá: đang có %d lệnh chờ mô phỏng (%s).' % (len(g['cho']), ', '.join(x['coin'].replace('USDT', '') for x in g['cho'][:12])))
+        m_adx.append('ADX + vùng giá: đang có %d lệnh chờ mô phỏng (%s).' % (len(g['cho']), ', '.join(x['coin'].replace('USDT', '') for x in g['cho'][:12])))
     if a['cho']:
-        ra.append('• Luật ADX đang chờ chấm: ' + ', '.join(x['coin'].replace('USDT', '') for x in a['cho']) + '.')
-    return '\n'.join(ra + ['', t['ghi_chu']])
+        m_adx.append('Luật ADX đang chờ chấm: ' + ', '.join(x['coin'].replace('USDT', '') for x in a['cho']) + '.')
+    from lavita.tin import lavita_mau as M
+    co = next((x for x in tong if x['nhan'] == 'co_gia_tri'), None)
+    kl = []
+    if co:
+        kl.append('chỉ số CÓ GIÁ TRỊ đúng %s%% (%d lần, khoảng 95%%: %s–%s%%) – %s' % (
+            CSO._pt(co['ty_le']), co['n'], CSO._pt(co['lo']), CSO._pt(co['hi']),
+            'hơn đoán mò thật' if co['lo'] > 0.5 else ('chưa đủ để kết luận' if not co['du'] else 'chưa chắc hơn đoán mò')))
+    if t['cl']:
+        n_ = sum(x['n'] for x in t['cl'])
+        kl.append('chiến lược theo coin (mô phỏng): %d lệnh đã đóng, thắng %d, TB %s%%/lệnh' % (
+            n_, sum(x['thang'] for x in t['cl']), CSO._pt(sum(x['lai_tb'] * x['n'] for x in t['cl']) / n_, True, 2)))
+    muc = [(ten, ds) for ten, ds in (('CHỈ SỐ', m_cs), ('CHIẾN LƯỢC THEO COIN (lệnh mô phỏng)', m_cl), ('TÌNH HUỐNG RSI CỰC ĐOAN', m_th), ('LUẬT ADX', m_adx)) if ds]
+    kq = M.tin('THEO DÕI TÍN HIỆU VỀ SAU (từ %s)' % ngay[:5], (lambda k: k[:1].upper() + k[1:])('; '.join(kl) or 'chưa có gì đến hạn chấm'), muc,
+               ghi='Tự chấm khi đến hạn; ít tín hiệu thì chưa kết luận.', luc_so_lieu=int(time.time() * 1000))
+    return kq.replace('(TỪ %s)' % ngay[:5], '(từ %s)' % ngay[:5])
 
 
 if __name__ == '__main__':

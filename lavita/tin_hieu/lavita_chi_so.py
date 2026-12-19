@@ -505,28 +505,48 @@ def van_ban(goc=None, coin=None, key='1d', tam='N1'):
     th = doc_tong_hop(goc)
     if not th:
         return 'Chưa có kết quả đo chỉ số. Mở trang "Chỉ số & xác suất đúng" bấm "Đo lại" (chạy nền).'
-    if not coin:
-        ra = ['CHỈ SỐ NÀO ĐOÁN ĐÚNG XU HƯỚNG – %d coin (tầm 1 nến tới)' % len(th['coin']),
-              'Có giá trị: %d · ngược: %d · chưa đủ bằng chứng: %d · không hơn may rủi: %d' % (
-                  th['dem']['co_gia_tri'], th['dem']['nguoc'], th['dem']['chua_du'], th['dem']['khong'])]
+    MT = 'Số liệu tham khảo, không phải khuyến nghị đầu tư.'
+    do = time.strftime('%d/%m', time.localtime((th.get('tao_luc') or time.time() * 1000) / 1000))
+    cuoi = ['Đo trên quá khứ; hơn nền vài điểm % chưa chắc đủ bù phí, chỉ số có giá trị vẫn có thể thôi hiệu quả.', 'Số liệu đo %s · %s' % (do, MT)]
+    if not coin:                                         # B4 (19/12/2026) mau chung
+        dm = th['dem']
+        tong = sum(dm[k] for k in ('co_gia_tri', 'nguoc', 'chua_du', 'khong')) or 1
+        dong, ro = [], []
         for k in KHUNG:                                  # gon cho dien thoai: moi khung 1 dong, chi "ca giai doan"
             nhom = ((th.get('nhom_gd') or {}).get(k) or {}).get(tam)
             if not nhom:
                 continue
             hon, nguoc = nhom_ro(nhom, 'tat_ca', True)
+            ro += [NHOM_TEN[n] for n, _ in hon if NHOM_TEN[n] not in ro]
             phan = (['hơn đoán mò – ' + ', '.join('%s (%d/%d coin, %s)' % (NHOM_TEN[n], v[1], v[0], _pt(v[2], True)) for n, v in hon)] if hon else []) + \
                    (['hay ngược – ' + ', '.join(NHOM_TEN[n] for n, _ in nguoc)] if nguoc else [])
-            ra.append('• KHUNG %s: %s.' % (KHUNG_TEN[k].upper(), '; '.join(phan) if phan else 'không nhóm nào khác đoán mò rõ ràng'))
-        return '\n'.join(ra + ['(số trong ngoặc: số coin nhóm đó hơn đoán mò, và điểm % hơn – trung vị)', '',
-                               'Chi tiết 1 coin: /chiso btc hoặc /chiso eth 4h', th['ghi_chu']])
+            dong.append('   • KHUNG %s: %s' % (KHUNG_TEN[k].upper(), '; '.join(phan) if phan else 'không nhóm nào khác đoán mò rõ ràng'))
+        ra = ['CHỈ SỐ NÀO ĐOÁN ĐÚNG XU HƯỚNG – %d coin – đo %s' % (len(th['coin']), do),
+              'KẾT LUẬN: %d/%d phép đo có giá trị (%d%%), %d hay ngược; %s.' % (
+                  dm['co_gia_tri'], tong, round(dm['co_gia_tri'] * 100 / tong), dm['nguoc'],
+                  ('nhóm hơn đoán mò nhiều khung: ' + ', '.join(ro)) if ro else 'không nhóm nào hơn đoán mò rõ ràng'),
+              '', '1) THEO KHUNG (tầm 1 nến tới; ngoặc = số coin hơn đoán mò, điểm % hơn – trung vị)'] + dong + \
+             ['', '2) SỐ PHÉP ĐO', '   • Có giá trị %d · ngược %d · chưa đủ bằng chứng %d · không hơn may rủi %d' % (
+                 dm['co_gia_tri'], dm['nguoc'], dm['chua_du'], dm['khong'])]
+        return '\n'.join(ra + ['', 'Chi tiết 1 coin: /chiso btc hoặc /chiso eth 4h'] + cuoi)
     d = doc_coin(goc, coin)
     if not d:
         return 'Chưa có kết quả đo chỉ số cho %s.' % coin.replace('USDT', '')
     if key not in KHUNG:
         return 'Không có khung "%s". Các khung: %s.' % (key, ', '.join(KHUNG))
     ht = ((doc_hien_tai(goc) or {}).get('coin') or {}).get(coin)
-    return '\n'.join(['%s – CHỈ SỐ & XÁC SUẤT ĐÚNG – khung %s, tầm 1 nến tới' % (coin.replace('USDT', ''), KHUNG_TEN[key])] +
-                     ['• ' + c for c in nhan_dinh_coin(d, key, tam, th['nguong_p'], ht)] + ['', 'Khung khác: /chiso %s %s' % (coin.replace('USDT', '').lower(), '4h' if key != '4h' else '1h'), th['ghi_chu']])
+    cau = nhan_dinh_coin(d, key, tam, th['nguong_p'], ht)
+    kl = next((c for c in cau if c.startswith(('Không chỉ số nào hơn', 'Chỉ số CÓ GIÁ TRỊ', 'Có giá trị'))), cau[1] if len(cau) > 1 else cau[0])
+    nen = [c for c in cau if c.startswith('Nền')]
+    luc = [c for c in cau if c.startswith('Lúc này')]
+    con = [c for c in cau if c not in nen + luc + [kl]]
+    ra = ['%s – CHỈ SỐ & XÁC SUẤT ĐÚNG – khung %s – đo %s' % (coin.replace('USDT', ''), KHUNG_TEN[key], do), 'KẾT LUẬN: ' + kl.rstrip('.') + '.']
+    n = 0
+    for ten, ds in (('CHỈ SỐ VÀ NHÓM (tầm 1 nến tới)', nen + con), ('LÚC NÀY', luc)):
+        if ds:
+            n += 1
+            ra += ['', '%d) %s' % (n, ten)] + ['   • ' + c for c in ds]
+    return '\n'.join(ra + ['', 'Khung khác: /chiso %s %s' % (coin.replace('USDT', '').lower(), '4h' if key != '4h' else '1h')] + cuoi)
 
 
 # ====================== CHAY ======================

@@ -156,6 +156,8 @@ class HienTai(unittest.TestCase):
         vb = BD.van_ban(g, 'BTCUSDT', '70')
         for can in ('BIÊN ĐỘ DAO ĐỘNG BTC', '1 ngày tới', 'nằm trọn 70%', 'không phải khuyến nghị đầu tư'):
             self.assertIn(can, vb, can)
+        d_ = vb.split('\n')                                                            # B3 mau chung
+        self.assertTrue(d_[1].startswith('KẾT LUẬN: ') and d_[-1].startswith('Số liệu '), vb)
         for cam in ('nên mua', 'nên bán'):
             self.assertNotIn(cam, vb)
         self.assertIn('Chưa có biên độ', BD.van_ban(g, 'ETHUSDT'))

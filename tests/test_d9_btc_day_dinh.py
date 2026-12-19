@@ -104,6 +104,8 @@ class HienTaiCanhBao(unittest.TestCase):
         g = self._db(khung(song(n)))
         vb = DD.van_ban(g, T0 + n * GIO + 60000)
         self.assertIn('7 ngày: đáy', vb)
+        d_ = vb.split('\n')                                                            # B3 mau chung
+        self.assertTrue(d_[1].startswith('KẾT LUẬN: ') and d_[-1].startswith('Số liệu '), vb)
         self.assertIn('không phải khuyến nghị đầu tư', vb)
         import lavita_bot_telegram as BOT
         self.assertIn('BTC – ĐÁY / ĐỈNH', BOT.tra_loi('/daydinh', g, T0 + n * GIO + 60000))

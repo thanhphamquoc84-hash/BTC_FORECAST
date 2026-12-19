@@ -20,6 +20,7 @@ GIO, NGAY = 3600000, 86400000
 XANH, DO, XAM, CAM, LAM, DEN = '#16a34a', '#dc2626', '#9ca3af', '#f59e0b', '#2563eb', '#111827'
 KHUNG_XH = [('1h', '1 giờ'), ('4h', '4 giờ'), ('8h', '8 giờ'), ('1d', '1 ngày'), ('1w', '1 tuần'), ('1m', '1 tháng')]
 GHI_CHU = 'Tham khảo, không phải khuyến nghị đầu tư.'
+from lavita.tin import lavita_mau as M      # noqa: E402  nhom C (19/12/2026): khung anh + chu thich theo mau chung
 
 
 def _plt():
@@ -128,15 +129,16 @@ def anh_toan_canh(goc=None, coins=None, dl=None):
     for sp in a2.spines.values():
         sp.set_visible(False)
     a2.tick_params(length=0)
-    fig.suptitle('TOÀN CẢNH – %s' % _t(max(x['luc'] for x in dl)).strftime('%H:%M %d/%m/%Y'), fontsize=12, fontweight='bold')
-    fig.text(0.99, 0.01, GHI_CHU, ha='right', fontsize=7, color='#6b7280')
-    fig.tight_layout(rect=(0, 0.03, 1, 0.95))
     tang = sum(1 for x in dl if (x['d1'] or 0) > 0)
     giam_xh = sum(1 for x in dl if x['xh'][3] == -1)
-    chu_thich = ('TOÀN CẢNH. Bên trái: cột là %% thay đổi giá 24 giờ (xanh tăng, đỏ giảm), hình thoi ◆ là thay đổi 7 ngày – cột và ◆ ngược phía nhau nghĩa là hôm nay đi ngược '
-                 'xu thế cả tuần. Bên phải: xu hướng của từng coin ở 6 khung thời gian; cả hàng cùng màu = mọi khung đồng thuận, màu lẫn lộn = đang giằng co.\n'
-                 'Lúc này: %d/%d coin tăng trong 24 giờ; %d/%d coin đang ở xu hướng GIẢM trên khung 1 ngày.\n'
-                 'Lưu ý: xu hướng mô tả điều ĐANG diễn ra, không đoán được nến kế tiếp (đã đo – xem /giaithich xu hướng). %s' % (tang, n, giam_xh, n, GHI_CHU))
+    tang_xh = sum(1 for x in dl if x['xh'][3] == 1)
+    luc = max(x['luc'] for x in dl)
+    td = 'TOÀN CẢNH %d COIN' % n
+    kl = '%d/%d coin tăng trong 24 giờ; khung 1 ngày: %d coin xu hướng tăng, %d coin giảm, %d coin đi ngang / chưa rõ' % (tang, n, tang_xh, giam_xh, n - tang_xh - giam_xh)
+    fig.tight_layout(rect=M.anh_khung(fig, td, kl, luc, 'Xu hướng mô tả điều đang diễn ra, không đoán nến kế tiếp'))
+    chu_thich = M.chu_thich(td, kl, 'trái – cột là % đổi giá 24 giờ (xanh tăng, đỏ giảm), ◆ là 7 ngày; cột và ◆ ngược phía = hôm nay đi ngược cả tuần. '
+                            'Phải – xu hướng 6 khung; cả hàng cùng màu = các khung đồng thuận, lẫn lộn = giằng co. Xu hướng mô tả điều đang diễn ra, không đoán nến kế tiếp',
+                            '/xuhuong · /giaithich xu hướng', luc)
     return dict(anh=_png(fig, plt), chu=chu_thich)
 
 
@@ -192,19 +194,39 @@ def anh_vung_gia(goc=None, coin='BTCUSDT', dl=None):
     tren = [m for m in x['moc'] if m['cach'] > 0 and m['gia'] <= hi + bien][-3:]
     duoi = [m for m in x['moc'] if m['cach'] < 0 and m['gia'] >= lo - bien][:3]
     phai = _t(luc + 168 * GIO)
-    for m in tren + duoi:
+    nhan = []                                                       # nhom C: moc sat nhau (< 3% chieu cao hinh) gop 1 nhan, khong de chu
+    for m in sorted(tren + duoi, key=lambda m: m['gia']):
         k = (m['khung'].get('1d') or {}).get('xs')
         mau = DO if m['cach'] > 0 else XANH
         ax.axhline(m['gia'], color=mau, lw=0.9, ls='-', alpha=0.75)
-        ax.text(phai, m['gia'], ' %s  %s · chạm 1 ngày %s' % (_gia(m['gia']), m['ten'].split(' = ')[0], '–' if k is None else 'dưới 1%' if k < 0.01 else '%d%%' % round(k * 100)),
-                va='bottom', ha='right', fontsize=7.5, color=mau)
+        ct = '%s %s · chạm 1 ngày %s' % (_gia(m['gia']), m['ten'].split(' = ')[0], '–' if k is None else 'dưới 1%' if k < 0.01 else '%d%%' % round(k * 100))
+        if nhan and m['gia'] - nhan[-1][0] < (hi - lo + 2 * bien) * 0.03 and nhan[-1][2] == mau:
+            nhan[-1][1].append(ct)
+        else:
+            nhan.append([m['gia'], [ct], mau])
+    for y, cts, mau in nhan:
+        ax.text(phai, y, ' ' + ' | '.join(cts), va='bottom', ha='right', fontsize=7.5, color=mau,
+                bbox=dict(facecolor='white', edgecolor='none', alpha=0.7, pad=0.6))
     ax.set_ylim(lo - bien, hi + bien)
-    ax.set_title('%s – giá 7 ngày qua và vùng giá đến 1 tuần tới (giá %s lúc %s)' % (_ten(coin), _gia(g0), _t(luc).strftime('%H:%M %d/%m')), fontsize=11)
+    # bo sung (19/12/2026, theo y anh Thanh): gia tri tung duong o mep phai (1 tuan toi) + diem gia 1 ngay toi + gia hien tai
+    CAM_DAM = '#b45309'
+    cuoi = [(cot(b, 'tren')[-1], 'biên độ 70% trên', CAM_DAM), (cot(b, 'duoi')[-1], 'biên độ 70% dưới', CAM_DAM),
+            (cot(b, 'dong_tren')[-1], 'giá đóng 70% trên', CAM_DAM), (cot(b, 'dong_duoi')[-1], 'giá đóng 70% dưới', CAM_DAM)]
+    if b0:
+        cuoi += [(cot(b0, 'tren')[-1], 'chưa điều chỉnh', '#6b7280'), (cot(b0, 'duoi')[-1], 'chưa điều chỉnh', '#6b7280')]
+    if mh and mh[-1][0] >= luc + 160 * GIO:
+        cuoi += [(mh[-1][1], 'mô hình dưới', LAM), (mh[-1][2], 'mô hình trên', LAM)]
+    M.nhan_phai(ax, cuoi, moc_t[-1])
+    i1 = [k for k, _, _ in BD.KHUNG].index('1d') + 1
+    M.diem_gia(ax, moc_t[i1], [(cot(b, 'tren')[i1], CAM_DAM), (cot(b, 'duoi')[i1], CAM_DAM), (cot(b, 'dong_tren')[i1], CAM_DAM), (cot(b, 'dong_duoi')[i1], CAM_DAM)])
+    ax.annotate('1 ngày tới', xy=(moc_t[i1], hi + bien * 0.4), ha='center', va='bottom', fontsize=7, color='#6b7280')
+    ax.axvline(moc_t[i1], color=XAM, lw=0.6, ls=':')
+    ax.annotate('giá %s' % _gia(g0), xy=(_t(luc), g0), xytext=(-6, 8), textcoords='offset points', ha='right', fontsize=8, fontweight='bold', color=DEN,
+                bbox=dict(facecolor='white', edgecolor='none', alpha=0.8, pad=0.5))
+    ax.set_title('Giá 7 ngày qua (giá %s) và vùng giá đến 1 tuần tới' % _gia(g0), fontsize=9.5, loc='left')
     ax.xaxis.set_major_formatter(mdates.DateFormatter('%d/%m'))
     ax.grid(alpha=0.25)
     ax.legend(loc='upper left', fontsize=7.5, frameon=True, framealpha=0.85)
-    fig.text(0.99, 0.01, 'Đường đỏ = kháng cự, đường xanh = hỗ trợ. Vùng không cho biết hướng. ' + GHI_CHU, ha='right', fontsize=7, color='#6b7280')
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
     d1 = (b.get('1d') or {}).get('70') or {}
     cd = x['sigma'] / x['sigma_thuong'] if x.get('sigma_thuong') else None
     gan_t = tren[-1] if tren else None
@@ -214,16 +236,16 @@ def anh_vung_gia(goc=None, coin='BTCUSDT', dl=None):
         if not m:
             return ''
         k = (m['khung'].get('1d') or {}).get('xs')
-        return ' %s gần nhất: %s (%s, cách %s), khả năng chạm trong 1 ngày %s.' % (ten, _gia(m['gia']), m['ten'].split(' = ')[0], _pt(m['cach']),
-                                                                                   '–' if k is None else 'dưới 1%' if k < 0.01 else '%d%%' % round(k * 100))
-    chu = ('VÙNG GIÁ %s. Đường đen: giá 7 ngày qua. Bên phải vạch dọc là tương lai, đến 1 tuần tới.\n'
-           '• Vùng cam NHẠT = biên độ dao động 70%%: 7/10 lần, giá cao nhất và thấp nhất của cả khung nằm trọn trong đó.\n'
-           '• Vùng cam ĐẬM = giá đóng 70%%: 7/10 lần, giá ở CUỐI khung nằm trong đó.\n'
-           '• Nét đứt xám = biên độ chưa điều chỉnh; chấm xanh = vùng 70%% của mô hình.\n'
-           'Trong 1 ngày tới: biên độ %s – %s, giá đóng %s – %s.%s%s%s\n%s' % (
-               _ten(coin), _gia(d1.get('duoi', g0)), _gia(d1.get('tren', g0)), _gia(d1.get('dong_duoi', g0)), _gia(d1.get('dong_tren', g0)),
-               '' if cd is None else ' Mức dao động đang %s (%s lần mức thường).' % ('CAO' if cd >= 1.3 else 'THẤP' if cd < 0.7 else 'bình thường', ('%.1f' % cd).replace('.', ',')),
-               moc_cau(gan_t, 'Kháng cự'), moc_cau(gan_d, 'Hỗ trợ'), GHI_CHU))
+        return '%s gần %s (%s, chạm trong 1 ngày %s)' % (ten, _gia(m['gia']), _pt(m['cach']), '–' if k is None else 'dưới 1%' if k < 0.01 else '%d%%' % round(k * 100))
+    td = 'VÙNG GIÁ ' + _ten(coin)
+    kl = '1 ngày tới 7/10 lần giá chạy trong %s – %s, đóng cửa trong %s – %s' % (_gia(d1.get('duoi', g0)), _gia(d1.get('tren', g0)),
+                                                                                 _gia(d1.get('dong_duoi', g0)), _gia(d1.get('dong_tren', g0)))
+    kl += ''.join('; ' + c for c in (moc_cau(gan_t, 'kháng cự'), moc_cau(gan_d, 'hỗ trợ')) if c)
+    fig.tight_layout(rect=M.anh_khung(fig, td, kl, luc, 'Đỏ = kháng cự, xanh = hỗ trợ; vùng không cho biết hướng'))
+    them = [] if cd is None else ['Mức dao động đang %s (%s lần mức thường 30 ngày).' % ('CAO' if cd >= 1.3 else 'THẤP' if cd < 0.7 else 'bình thường', ('%.1f' % cd).replace('.', ','))]
+    chu = M.chu_thich(td, kl, 'cam nhạt = biên độ 70% (cao / thấp nhất cả khung), cam đậm = giá đóng 70%, nét đứt xám = biên độ chưa điều chỉnh, chấm xanh = vùng 70% của mô hình; '
+                      'đỏ = kháng cự, xanh = hỗ trợ kèm khả năng chạm trong 1 ngày. 3/10 lần giá vẫn ra ngoài; vùng không cho biết hướng',
+                      '/biendo %s · /moc %s' % (_ten(coin).lower(), _ten(coin).lower()), luc, them)
     return dict(anh=_png(fig, plt), chu=chu)
 
 
@@ -255,16 +277,12 @@ def anh_day_dinh(goc=None, ht=None):
     ax.set_xlim(-0.24, 1.2)
     ax.set_ylim(-0.6, n - 0.2)
     ax.axis('off')
-    ax.set_title('BTC đang ở đâu giữa đáy và đỉnh của từng khung – giá %s (%s)' % (_gia(ht['gia']), _t(ht['luc']).strftime('%H:%M %d/%m')), fontsize=11)
-    fig.text(0.99, 0.01, 'Chấm đen = giá hiện tại. ' + GHI_CHU, ha='right', fontsize=7, color='#6b7280')
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
     gan = min(ms, key=lambda m: m['cach_day'])
-    chu = ('BTC GIỮA ĐÁY VÀ ĐỈNH. Mỗi thanh là một khung thời gian: đầu trái là giá thấp nhất, đầu phải là giá cao nhất của khung đó; chấm đen là giá hiện tại. '
-           'Chấm sát bên trái = giá đang gần đáy của khung, sát bên phải = gần đỉnh.\n'
-           'Lúc này BTC cao hơn đáy %s là %s và thấp hơn đỉnh 1 năm %s.\n'
-           'Cách hiểu đúng (đã đo trên 7 năm): giá chạm đáy KHÔNG có nghĩa sẽ bật lại – sau khi thủng đáy 30 ngày, một tuần sau giá thường thấp hơn nữa; '
-           'ngược lại, vượt đỉnh 1 năm thì một tháng sau giá thường cao hơn. Chi tiết: /daydinh. %s' % (
-               gan['ten'], _pt(gan['cach_day']).lstrip('+'), _pt(-ms[-1]['cach_dinh']).lstrip('+'), GHI_CHU))
+    td = 'BTC GIỮA ĐÁY VÀ ĐỈNH'
+    kl = 'Giá %s: cao hơn đáy %s %s, thấp hơn đỉnh 1 năm %s' % (_gia(ht['gia']), gan['ten'], _pt(gan['cach_day']).lstrip('+'), _pt(-ms[-1]['cach_dinh']).lstrip('+'))
+    fig.tight_layout(rect=M.anh_khung(fig, td, kl, ht['luc'], 'Chấm đen = giá hiện tại'))
+    chu = M.chu_thich(td, kl, 'mỗi thanh là 1 khung: trái = đáy, phải = đỉnh, chấm đen = giá hiện tại. Đã đo 7 năm: chạm đáy KHÔNG có nghĩa sẽ bật lại '
+                      '(thủng đáy 30 ngày thì 1 tuần sau giá thường thấp hơn nữa); vượt đỉnh 1 năm thì 1 tháng sau giá thường cao hơn', '/daydinh', ht['luc'])
     return dict(anh=_png(fig, plt), chu=chu)
 
 

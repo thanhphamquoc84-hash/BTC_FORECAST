@@ -369,24 +369,31 @@ def van_ban(goc=None, coin='BTCUSDT', P='70'):
         return 'Chưa có biên độ dao động của %s (tự tính trong lần cập nhật mỗi giờ).' % coin.replace('USDT', '')
     if P not in ('50', '70', '80', '90'):
         P = '70'
-    ra = ['BIÊN ĐỘ DAO ĐỘNG %s – mức %s%%' % (coin.replace('USDT', ''), P),
-          'Giá %s lúc %s.' % (_gia(x['gia']), time.strftime('%H:%M %d/%m', time.localtime(x['luc'] / 1000))),
-          '' if not x.get('sigma_thuong') else 'Mức dao động đang %s (%s lần mức thường 30 ngày).' % (
-              'CAO' if x['sigma'] / x['sigma_thuong'] >= 1.3 else 'THẤP' if x['sigma'] / x['sigma_thuong'] < 0.7 else 'bình thường',
-              ('%.1f' % (x['sigma'] / x['sigma_thuong'])).replace('.', ',')), '']
-    for key, ten, H in KHUNG:
+    g = time.strftime('%H:%M %d/%m', time.localtime(x['luc'] / 1000))
+    ten = coin.replace('USDT', '')
+    ty = (x['sigma'] / x['sigma_thuong']) if x.get('sigma_thuong') else None
+    muc = None if ty is None else ('CAO' if ty >= 1.3 else 'THẤP' if ty < 0.7 else 'bình thường')
+    b1 = x['khung'].get('1d', {}).get(P)
+    kl = 'Giá %s' % _gia(x['gia'])
+    if b1:
+        kl += '; 1 ngày tới %s%% số lần giá cao / thấp nhất nằm trọn trong %s – %s (%s / %s)' % (P, _gia(b1['duoi']), _gia(b1['tren']), _p(b1['pt_duoi'], 1, True), _p(b1['pt_tren'], 1, True))
+    if muc:
+        kl += '; mức dao động đang %s (%s lần mức thường 30 ngày)' % (muc, ('%.1f' % ty).replace('.', ','))
+    # B3 (19/12/2026) mau chung
+    ra = ['BIÊN ĐỘ DAO ĐỘNG %s – mức %s%% – %s' % (ten, P, g), 'KẾT LUẬN: ' + kl + '.', '', '1) THEO KHUNG (đã điều chỉnh theo mức dao động)']
+    for key, ten_k, H in KHUNG:
         b = x['khung'].get(key, {}).get(P)
         k = ((tk.get('kiem') or {}).get(key) or {}).get(P) or {}
         if b:
-            ra.append('• %s tới: %s – %s (%s / %s)%s' % (ten, _gia(b['duoi']), _gia(b['tren']), _p(b['pt_duoi'], 1, True), _p(b['pt_tren'], 1, True),
-                                                           '' if k.get('trong') is None else ' · kiểm chứng: nằm trọn %s số lần' % _p(k['trong'], 0)))
+            ra.append('   • %s tới: %s – %s (%s / %s)%s' % (ten_k, _gia(b['duoi']), _gia(b['tren']), _p(b['pt_duoi'], 1, True), _p(b['pt_tren'], 1, True),
+                                                             '' if k.get('trong') is None else ' · kiểm chứng: nằm trọn %s số lần' % _p(k['trong'], 0)))
             c0 = ((x.get('khung_chua_dc') or {}).get(key) or {}).get(P)
             if c0 and abs(c0['tren'] / b['tren'] - 1) + abs(c0['duoi'] / b['duoi'] - 1) > 0.0005:
-                ra.append('   chưa điều chỉnh: %s – %s (%s / %s)' % (_gia(c0['duoi']), _gia(c0['tren']), _p(c0['pt_duoi'], 1, True), _p(c0['pt_tren'], 1, True)))
-    ra += ['', 'Cách đọc: %s%% số lần, giá cao nhất và thấp nhất của cả khung đều nằm trong khoảng đó.' % P,
-           'Dòng trên = ĐÃ điều chỉnh theo mức dao động (kéo về mức thường 30 ngày); dòng "chưa điều chỉnh" = dùng nguyên mức dao động hiện tại. '
-           'Sau cú biến động mạnh, bản chưa điều chỉnh rộng hơn và thường rộng quá; lúc yên ắng thì ngược lại.',
-           'Mức khác: /biendo %s 50 · 80 · 90' % coin.replace('USDT', '').lower(), GHI_CHU]
+                ra.append('     chưa điều chỉnh: %s – %s (%s / %s)' % (_gia(c0['duoi']), _gia(c0['tren']), _p(c0['pt_duoi'], 1, True), _p(c0['pt_tren'], 1, True)))
+    ra += ['', '%s%% số lần giá cao và thấp nhất của cả khung nằm trọn trong khoảng; không đoán hướng, tin bất ngờ có thể phá vùng. '
+               '"Chưa điều chỉnh" = dùng nguyên mức dao động hiện tại.' % P,
+           'Mức khác: /biendo %s 50 · 80 · 90' % ten.lower(),
+           'Số liệu %s · %s' % (g[:5], 'Số liệu tham khảo, không phải khuyến nghị đầu tư.')]
     return '\n'.join(ra)
 
 

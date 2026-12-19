@@ -122,6 +122,12 @@ class The(unittest.TestCase):
             self.assertIn('không phải khuyến nghị', t)
             for cam in ('nên mua', 'nên bán'):
                 self.assertNotIn(cam, t.lower())
+            t = BC.tin(th).split('\n')                                                    # B2 mau chung
+            self.assertTrue(t[0].startswith('BỐI CẢNH THỊ TRƯỜNG – '))
+            self.assertTrue(t[1].startswith('KẾT LUẬN: Tâm lý '))
+            self.assertIn('1) TÂM LÝ VÀ ĐÒN BẨY', t)
+            self.assertIn('2) DÒNG TIỀN', t)
+            self.assertTrue(t[-1].startswith('Số liệu ') and t[-1].endswith('không phải khuyến nghị đầu tư.'))
 
     def test_trang(self):
         import trang_boi_canh as TB

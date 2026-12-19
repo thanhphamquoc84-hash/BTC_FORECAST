@@ -228,7 +228,11 @@ def dien_giai(sym, dong, truoc=None, bay_gio=None):
     td = _thay_doi(ks, truoc)
     moi_doi = ['%s (từ %s sang %s)' % (r.get('ten') or TEN[r['khung']], r['doi_tu'], r['xu_huong']) for r in dong if r.get('doi_tu')]
     td.insert(0, ('Xu hướng vừa đổi ở khung: %s.' % ', '.join(moi_doi)) if moi_doi else 'Không khung nào vừa đổi xu hướng ở nến gần nhất.')
-    return dict(coin=sym, ten=ten, co=True, tom_tat=tom, khung=ks, kich_ban=_kich_ban(dong, ks), thay_doi=td, luu_y=luu_y, ghi_chu=GHI_CHU)
+    so = dict(lap=(max(k['vung'].get('lap') or 0 for k in co_vung) if co_vung else xh_luc), co_kc=co_kc,
+              nhom={TT[s_]: [k['ten'] for k in ks if k.get('state') == s_] for s_ in (1, 0, -1)})
+    if co_vung:
+        so.update(gia=co_vung[0]['vung']['gia'], ten_ngay=ngay['ten'], vung=ngay['vung'], tin=ngay['tin']['chu'])
+    return dict(coin=sym, ten=ten, co=True, tom_tat=tom, khung=ks, kich_ban=_kich_ban(dong, ks), thay_doi=td, luu_y=luu_y, ghi_chu=GHI_CHU, so=so)
 
 
 def van_ban(dg, day_du=True):
@@ -244,6 +248,66 @@ def van_ban(dg, day_du=True):
         if dg['thay_doi']:
             d += ['', 'THAY ĐỔI'] + ['• ' + x for x in dg['thay_doi']]
     d += ['', dg['ghi_chu']]
+    return '\n'.join(d)
+
+
+def _cuoi(ms):
+    return 'Số liệu %s · %s' % (luc(ms)[:5] if ms else _dt.datetime.now().strftime('%H:%M'), GHI_CHU)
+
+
+def tin_coin(dg):
+    """B1 (19/12/2026) /btc theo mau chung: TIEU DE – gio · KET LUAN · 1) KHOANG GIA 2) XU HUONG 3) LUU Y · So lieu hh:mm."""
+    so = dg.get('so')
+    if not dg.get('co') or not so:
+        return van_ban(dg, day_du=False)
+    dt = _dong_thuan(dg['khung'])
+    nhan = dt.split('.', 1)[1].strip() if dt.startswith('Xu hướng theo khung') else dt
+    kl = []
+    if so.get('vung'):
+        v = so['vung']
+        kl.append('Giá %s; %s tới 7/10 lần trong %s – %s' % (gia(so['gia']), so['ten_ngay'], gia(v['q15']), gia(v['q85'])))
+    kl.append(nhan.rstrip('.') + ('' if so['co_kc'] else ' – chưa đoán được hướng'))
+    d = ['%s – ĐỌC KẾT QUẢ – %s' % (dg['ten'], luc(so['lap'])), 'KẾT LUẬN: ' + '. '.join(kl) + '.']
+    n = 0
+    if so.get('vung'):
+        n += 1
+        v = so['vung']
+        d += ['', '%d) KHOẢNG GIÁ %s TỚI' % (n, so['ten_ngay'].upper()),
+              '   • 7/10 lần: %s – %s' % (gia(v['q15']), gia(v['q85'])),
+              '   • 9/10 lần: %s – %s (mức tin %s)' % (gia(v['q05']), gia(v['q95']), so['tin'])]
+    n += 1
+    d += ['', '%d) XU HƯỚNG THEO KHUNG' % n] + ['   • %s: %s' % (k, ', '.join(x)) for k, x in so['nhom'].items() if x]
+    d.append('   • ' + (('Đã kiểm chứng có giá trị dự báo ở khung: %s' % ', '.join(so['co_kc'])) if so['co_kc'] else
+                        'Chưa khung nào đạt kiểm chứng → chỉ mô tả hiện trạng, không đoán được giá sẽ tăng hay giảm'))
+    if dg['luu_y']:
+        n += 1
+        d += ['', '%d) LƯU Ý' % n] + ['   • ' + x.rstrip('.') for x in dg['luu_y']]
+    d += ['', 'Chi tiết 1 khung: /%s 1d · /%s 4h' % ((dg['coin'].lower().replace('usdt', ''),) * 2), _cuoi(so['lap'])]
+    return '\n'.join(d)
+
+
+def tin_khung(dg, k):
+    """B1: /btc 4h theo mau chung."""
+    so = dg.get('so') or {}
+    lap = (k.get('vung') or {}).get('lap') or so.get('lap')
+    cau = [c for c in k['cau']]
+    kl = next((c for c in cau if c.startswith('Xu hướng')), cau[0] if cau else '')
+    v = k.get('vung') or {}
+    kl_ = []
+    if v.get('q15') is not None and cau and ': ' in cau[0]:
+        kl_.append('%s: 7/10 lần trong %s – %s' % (cau[0].split(': ')[0], gia(v['q15']), gia(v['q85'])))
+    if kl:
+        kl_.append(kl.split(' – ')[0].replace('Xu hướng: ', 'Xu hướng ').rstrip('.') +
+                   (' – đã kiểm chứng có giá trị dự báo' if k.get('kiem_chung') == 'co' else ' – chỉ mô tả, chưa dự báo được hướng'))
+    d = ['%s – KHUNG %s – %s' % (dg['ten'], k['ten'].upper(), luc(lap)), 'KẾT LUẬN: ' + '. '.join(kl_) + '.']
+    vung = [c for c in cau if not c.startswith(('Xu hướng', 'Kiểm chứng'))]
+    xh = [c for c in cau if c.startswith(('Xu hướng', 'Kiểm chứng'))]
+    n = 0
+    for ten_, ds in (('KHOẢNG GIÁ', vung), ('XU HƯỚNG', xh), ('LƯU Ý', dg['luu_y'])):
+        if ds:
+            n += 1
+            d += ['', '%d) %s' % (n, ten_)] + ['   • ' + c for c in ds]
+    d += ['', _cuoi(lap)]
     return '\n'.join(d)
 
 

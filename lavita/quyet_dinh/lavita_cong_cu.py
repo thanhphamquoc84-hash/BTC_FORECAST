@@ -274,17 +274,22 @@ def danh_muc_van_ban(tt, kich_ban=None):
     """Van ban thuan cho Telegram."""
     if not tt.get('co'):
         return 'Chưa nhập danh mục (trang Ra quyết định → Danh mục).' if not tt.get('so_dong') else 'Chưa có giá cho các coin trong danh mục.'
-    d = ['DANH MỤC', '• Giá trị: %s USDT%s' % (_so(tt['tong']), (' · lãi / lỗ so với giá vốn: %s USDT (%s)' % (_so(tt['lai']), _pt(tt['lai'] / tt['von']))) if tt.get('lai') is not None and tt['von'] else '')]
-    for x in tt['dong'][:15]:
-        d.append('• %s: %s USDT (%s danh mục)%s' % (x['coin'][:-4], _so(x['gia_tri']), _pt(x['gia_tri'] / tt['tong'], 0).lstrip('+'),
-                                                    (', so với giá vốn ' + _pt(x['gia'] / x['gia_von'] - 1)) if x['gia_von'] else ''))
+    from lavita.tin import lavita_mau as M                                 # B5 (19/12/2026) mau chung
+    lai = (' · lãi / lỗ so với giá vốn %s USDT (%s)' % (_so(tt['lai']), _pt(tt['lai'] / tt['von']))) if tt.get('lai') is not None and tt['von'] else ''
+    kl = 'Giá trị %s USDT%s' % (_so(tt['tong']), lai)
     if tt['rui_ro_1d']:
-        d.append('• Rủi ro 1 ngày (mức 90%%): nếu mọi coin cùng rơi về mép dưới vùng 90%%, danh mục mất khoảng %s USDT (%s). Mỗi coin riêng lẻ chỉ xấu hơn mức đó khoảng 1/20 lần.'
-                 % (_so(-tt['rui_ro_1d']), _pt(tt['rui_ro_1d_pct'])))
-    if tt['thieu_vung']:
-        d.append('• Chưa có vùng dự báo (không tính vào rủi ro): ' + ', '.join(s[:-4] for s in tt['thieu_vung']))
-    if tt['thieu_gia']:
-        d.append('• Chưa có giá: ' + ', '.join(s[:-4] for s in tt['thieu_gia']))
+        kl += '; ngày xấu (1 trong 20 ngày) có thể mất khoảng %s USDT (%s)' % (_so(-tt['rui_ro_1d']), _pt(tt['rui_ro_1d_pct']))
+    coin = ['%s: %s USDT (%s danh mục)%s' % (x['coin'][:-4], _so(x['gia_tri']), _pt(x['gia_tri'] / tt['tong'], 0).lstrip('+'),
+                                           (', so với giá vốn ' + _pt(x['gia'] / x['gia_von'] - 1)) if x['gia_von'] else '') for x in tt['dong'][:15]]
+    rr = []
+    if tt['rui_ro_1d']:
+        rr.append('Rủi ro 1 ngày (mức 90%%): nếu mọi coin cùng rơi về mép dưới vùng 90%%, danh mục mất khoảng %s USDT (%s). Mỗi coin riêng lẻ chỉ xấu hơn mức đó khoảng 1/20 lần.'
+                  % (_so(-tt['rui_ro_1d']), _pt(tt['rui_ro_1d_pct'])))
     if kich_ban and kich_ban.get('co'):
-        d.append('• Nếu BTC giảm: ' + ' · '.join('%s → danh mục %s' % (_pt(x['btc'], 0), _pt(x['mat_pct'])) for x in kich_ban['ds']) + ' (ước tính theo độ nhạy 1 năm)')
-    return '\n'.join(d + ['', GHI_CHU])
+        rr.append('Nếu BTC giảm: ' + ' · '.join('%s → danh mục %s' % (_pt(x['btc'], 0), _pt(x['mat_pct'])) for x in kich_ban['ds']) + ' (ước tính theo độ nhạy 1 năm)')
+    if tt['thieu_vung']:
+        rr.append('Chưa có vùng dự báo (không tính vào rủi ro): ' + ', '.join(s[:-4] for s in tt['thieu_vung']))
+    if tt['thieu_gia']:
+        rr.append('Chưa có giá: ' + ', '.join(s[:-4] for s in tt['thieu_gia']))
+    return M.tin('DANH MỤC', kl, [('TỪNG COIN', coin)] + ([('RỦI RO', rr)] if rr else []), ghi='Rủi ro là ước tính thống kê, không phải mức chặn lỗ.',
+                 luc_so_lieu=int(time.time() * 1000))

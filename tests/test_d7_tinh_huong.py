@@ -163,6 +163,8 @@ class ThongKe(unittest.TestCase):
         vb = TH.the_tra_cuu(GOC)
         for can in ('BẢNG TRA TÌNH HUỐNG', 'RSI(14) dưới 20', 'lúc thường', 'Chia 3', 'KHÔNG có lợi thế', 'không phải khuyến nghị đầu tư'):
             self.assertIn(can, vb, can)
+        d_ = vb.split('\n')                                                            # B3 mau chung
+        self.assertTrue(d_[1].startswith('KẾT LUẬN: ') and d_[-1].startswith('Số liệu '), vb)
         for cam in ('nên mua', 'nên bán', 'Nên mua', 'Nên bán'):
             self.assertNotIn(cam, vb)
 

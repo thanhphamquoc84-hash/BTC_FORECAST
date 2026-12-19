@@ -630,9 +630,35 @@ def gui_hinh(goc=None, coins=None, gui_anh=None, bo_anh=None):
     return so
 
 
+def gui_pdf(goc=None, bay_gio=None, tuan=False, coins=None, gui_tep=None):
+    """A1: lap PDF ban tin sang (lavita_ban_tin_pdf) va gui bang sendDocument. -> True neu gui duoc."""
+    from lavita.tin import lavita_ban_tin_pdf as BTP
+    p, chu, ten = BTP.tao_pdf(goc, os.path.join(goc or GOC, 'reports', 'ban_tin_sang.pdf'), bay_gio, tuan, coins)
+    return bool((gui_tep or _gui_tep_mac_dinh)(p, ten, chu))
+
+
+def _gui_tep_mac_dinh(p, ten, chu):
+    """Gui 1 tep PDF len Telegram (sendDocument). Loi -> nem loi de ban tin quay ve ban chu."""
+    import lavita_bot_telegram as BOT
+    import lavita_van_hanh as VH
+    tk, chat = VH._lay_token()
+    if not (tk and chat):
+        raise RuntimeError('chua co token Telegram')
+    with open(p, 'rb') as f:
+        r = BOT.gui_tep_tg(tk, chat, f.read(), ten, chu)
+    if not r.get('ok'):
+        raise RuntimeError('Telegram tu choi tep')
+    return True
+
+
 def gui(goc=None, bay_gio=None, tuan=False, gui_ham=None, coins=None, gui_anh=None, bo_anh=None):
     """Gui ngay 1 ban tin: bo hinh truoc (neu bat), roi phan chu (cat theo gioi han Telegram). -> True neu moi phan CHU gui duoc."""
     import lavita_bot_telegram as BOT
+    if doc(goc).get('kieu') == 'gop' and doc(goc).get('pdf', True) and gui_ham is None:   # A1 (19/12/2026): ban tin sang = 1 tep PDF (hinh nam trong PDF)
+        try:
+            return gui_pdf(goc, bay_gio, tuan, coins)
+        except Exception:                                              # noqa: BLE001  khong lap / gui duoc PDF -> gui hinh + ban chu nhu cu
+            pass
     if doc(goc).get('hinh', True) and (gui_ham is None or gui_anh is not None):      # test truyen gui_ham ma khong truyen gui_anh -> khong ve hinh
         gui_hinh(goc, coins, gui_anh, bo_anh)
     ok = True

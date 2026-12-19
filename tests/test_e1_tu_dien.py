@@ -83,18 +83,18 @@ class TimVaBot(unittest.TestCase):
         for n in TD.NHOM:
             self.assertIn(n[1].upper(), ml)
         mot = TD.van_ban('bollinger', g)
-        for can in ('ĐO GÌ:', 'CÁCH TÍNH:', 'CÁCH ĐỌC:', 'LƯU Ý:', 'XEM Ở:'):
+        for can in ('KẾT LUẬN: ', '1) CÁCH TÍNH', '2) CÁCH ĐỌC', '3) LƯU Ý', 'Xem ở: '):        # B5 mau chung
             self.assertIn(can, mot)
         nhieu = TD.van_ban('rsi', g)
         self.assertIn('mục khớp', nhieu)
-        self.assertNotIn('CÁCH TÍNH:', nhieu)                                    # nhieu muc khop -> liet ke, khong doan ho
+        self.assertNotIn('CÁCH TÍNH', nhieu)                                    # nhieu muc khop -> liet ke, khong doan ho
         self.assertIn('Không tìm thấy', TD.van_ban('zzzz', g))
 
     def test_bot_giaithich(self):
         import lavita_bot_telegram as BOT
         g = tempfile.mkdtemp()
         self.assertIn('TỪ ĐIỂN CHỈ SỐ', BOT.tra_loi('/giaithich', g))
-        self.assertIn('CÁCH ĐỌC:', BOT.tra_loi('/giaithich macd', g))
+        self.assertIn('CÁCH ĐỌC', BOT.tra_loi('/giaithich macd', g))
         self.assertIn('/giaithich', BOT.TRO_GIUP)
         self.assertLess(max(len(d) for d in BOT.TRO_GIUP.split('\n')), 75)
 

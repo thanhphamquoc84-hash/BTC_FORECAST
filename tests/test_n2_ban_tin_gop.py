@@ -109,7 +109,7 @@ class BanTinGop(unittest.TestCase):
         with tempfile.TemporaryDirectory() as g:
             b = ms(2026, 12, 17, 12)
             tao_du(g, b)
-            self.assertIn('↳', BOT.tra_loi('/bantin', g, b))
+            self.assertIn('↳', BOT.tra_loi('/bantin chu', g, b))
             gon = BOT.tra_loi('/bantin gon', g, b)
             self.assertIn('TÓM TẮT', gon)
             self.assertNotIn('↳', gon)

@@ -164,6 +164,19 @@ class GiamSat(Tam):
         self.assertTrue(gui[0].startswith('✅'))
         self.assertEqual(db, {})
 
+    def test_tin_giam_sat_mau_chung(self):
+        vd = [('so_lieu_cu', 'Dự báo mới nhất lập cách đây 5 giờ.'), ('csdl', 'Không đọc được cơ sở dữ liệu (X).')]
+        gui, db = BOT.can_bao(vd, {}, T0)
+        t = BOT.tin_giam_sat(gui, vd, T0).split('\n')
+        self.assertTrue(t[0].startswith('⚠ GIÁM SÁT MÁY – '))
+        self.assertEqual(t[1], 'KẾT LUẬN: 2 vấn đề – số liệu cũ; không đọc được cơ sở dữ liệu.')
+        self.assertIn('1) SỐ LIỆU CŨ', t)
+        self.assertTrue(any(x.startswith('   → Xử lý: ') for x in t))
+        self.assertNotIn('khuyến nghị', '\n'.join(t))
+        gui, db = BOT.can_bao([], db, T0 + GIO)
+        self.assertTrue(BOT.tin_giam_sat(gui, [], T0 + GIO).startswith('✅ GIÁM SÁT MÁY – '))
+        self.assertIsNone(BOT.tin_giam_sat([], [], T0))
+
 
 class Bot(Tam):
     def test_chi_tra_loi_dung_chat(self):
@@ -184,13 +197,13 @@ class Bot(Tam):
     def test_suc_khoe_bao_so_lieu_cu(self):
         t = BOT.tra_loi('/suckhoe', goc_tam(self.t, du_bao_moi=T0 - 9 * GIO), T0)
         self.assertIn('9 giờ', t)
-        self.assertIn('Không thấy vấn đề', BOT.tra_loi('/suckhoe', goc_tam(self.t), T0))
+        self.assertIn('KẾT LUẬN: Ổn – không thấy vấn đề', BOT.tra_loi('/suckhoe', goc_tam(self.t), T0))
 
     def test_canh_bao_va_coin_khong_co(self):
         g = goc_tam(self.t, gia=90.0)
         self.assertIn('Chưa có cảnh báo', BOT.tra_loi('/canhbao', g, T0))
         CB.quet(g, T0, lambda t: True, ['BTCUSDT'])
-        self.assertIn('vùng 90%', BOT.tra_loi('/canhbao', g, T0))
+        self.assertIn('BTC ĐI XUỐNG MẠNH HƠN DỰ BÁO', BOT.tra_loi('/canhbao', g, T0))           # B5 mau chung
         self.assertIn('Không có số liệu', BOT.tra_loi('/khongco', self.t, T0))
 
     def test_loi_trong_lenh_khong_lam_chet_bot_va_khong_lo_chi_tiet(self):

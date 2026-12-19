@@ -128,10 +128,10 @@ class BotVaTrang(unittest.TestCase):
         with tempfile.TemporaryDirectory() as g:
             b = ms(2026, 11, 23, 12)
             tao(g, b)
-            t = BOT.tra_loi('/bantin', g, b)
+            t = BOT.tra_loi('/bantin chu', g, b)
             self.assertIn('BẢN TIN SÁNG', t)
             self.assertIn('không phải khuyến nghị', t)
-            self.assertIn('TUẦN QUA', BOT.tra_loi('/bantin tuan', g, b))
+            self.assertIn('TUẦN QUA', BOT.tra_loi('/bantin chu tuan', g, b))
             self.assertIn('/bantin', BOT.TRO_GIUP)
 
     def test_trang(self):
@@ -148,10 +148,12 @@ class BotVaTrang(unittest.TestCase):
                 self.assertIn('BẢN TIN SÁNG', d['xem_thu'])
                 self.assertIn('BẢN TIN TUẦN', TM.ban_tin(dict(tuan='1'))['xem_thu'])
                 self.assertEqual(TM.ban_tin_luu(dict(gio=8, bat=True, la=2))['cau_hinh']['gio'], 8)
-                with mock.patch.object(BT, '_gui_mac_dinh', lambda t: True):
-                    self.assertTrue(TM.ban_tin_gui({})['da_gui'])
-                with mock.patch.object(BT, '_gui_mac_dinh', lambda t: False):
-                    self.assertFalse(TM.ban_tin_gui({})['da_gui'])
+                def hong(*a):
+                    raise RuntimeError('khong gui duoc tep')
+                with mock.patch.object(BT, '_gui_mac_dinh', lambda t: True), mock.patch.object(BT, '_gui_tep_mac_dinh', lambda p, ten, chu: True):
+                    self.assertTrue(TM.ban_tin_gui({})['da_gui'])           # A1: gui thu = PDF
+                with mock.patch.object(BT, '_gui_mac_dinh', lambda t: False), mock.patch.object(BT, '_gui_tep_mac_dinh', hong):
+                    self.assertFalse(TM.ban_tin_gui({})['da_gui'])          # PDF hong -> ve ban chu -> cung hong
                 self.assertEqual(BT.doc(g)['da_gui_ngay'], '')                     # gui thu khong tinh la ban tin cua ngay
 
 

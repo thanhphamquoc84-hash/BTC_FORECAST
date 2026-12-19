@@ -135,6 +135,8 @@ class HienTaiTrangBot(unittest.TestCase):
         vb = MG.van_ban(g, 'BTCUSDT', '4h')
         for can in ('MỐC GIÁ BTC – khung 4 giờ', 'KHÁNG CỰ', 'HỖ TRỢ', 'chạm:', 'không phải khuyến nghị đầu tư'):
             self.assertIn(can, vb, can)
+        d_ = vb.split('\n')                                                            # B3 mau chung
+        self.assertTrue(d_[1].startswith('KẾT LUẬN: ') and d_[-1].startswith('Số liệu '), vb)
         for cam in ('nên mua', 'nên bán'):
             self.assertNotIn(cam, vb)
         self.assertNotIn('chạm: 0%', vb)                                   # qua nho -> ghi "dưới 1%"
@@ -188,7 +190,7 @@ class HienTaiTrangBot(unittest.TestCase):
         BD.tinh_hien_tai(g, coins=['BTCUSDT'], bay_gio=bay_gio)
         vb = BD.van_ban(g, 'BTCUSDT', '70')
         self.assertIn('chưa điều chỉnh:', vb)
-        self.assertIn('Mức dao động đang CAO', vb)
+        self.assertIn('mức dao động đang CAO', vb.lower().replace('cao', 'CAO'))
         import trang_vung_gia as T
         import xu_huong as XH
         cu = dict(XH._G)

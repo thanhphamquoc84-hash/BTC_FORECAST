@@ -229,30 +229,46 @@ def van_ban(goc=None, coin='BTCUSDT', key='1d'):
     if key not in kh:
         key = '1d'
     b = (x['bien_do'].get(key) or {}).get('70') or {}
-    ra = ['MỐC GIÁ %s – khung %s tới' % (ten_c, kh[key]), 'Giá %s lúc %s.' % (BD._gia(x['gia']), time.strftime('%H:%M %d/%m', time.localtime(x['luc'] / 1000)))]
-    if b:
-        ra.append('Biên độ 70%%: %s – %s. Giá đóng 70%%: %s – %s.' % (BD._gia(b['duoi']), BD._gia(b['tren']), BD._gia(b.get('dong_duoi', b['duoi'])), BD._gia(b.get('dong_tren', b['tren']))))
-        c0 = ((x.get('bien_do_chua_dc') or {}).get(key) or {}).get('70')
-        if c0 and abs(c0['tren'] / b['tren'] - 1) + abs(c0['duoi'] / b['duoi'] - 1) > 0.0005:
-            ra.append('Chưa điều chỉnh theo mức dao động: biên độ %s – %s, giá đóng %s – %s.' % (
-                BD._gia(c0['duoi']), BD._gia(c0['tren']), BD._gia(c0.get('dong_duoi', c0['duoi'])), BD._gia(c0.get('dong_tren', c0['tren']))))
+    g = time.strftime('%H:%M %d/%m', time.localtime(x['luc'] / 1000))
     tren = [m for m in x['moc'] if m['cach'] > 0][-6:]
     duoi = [m for m in x['moc'] if m['cach'] < 0][:6]
+    tk = doc_thong_ke(goc)
+    # B3 (19/12/2026) mau chung
+    kl = ['Giá %s' % BD._gia(x['gia'])]
+    for ten, m in (('kháng cự gần nhất', tren[-1] if tren else None), ('hỗ trợ gần nhất', duoi[0] if duoi else None)):
+        if m:
+            kl.append('%s %s (%s%s, chạm %s)' % (ten, BD._gia(m['gia']), '+' if m['cach'] > 0 else '−', _p(abs(m['cach']), 1), _xs(m['khung'][key]['xs'])))
+    tl = [m['ty_le'] for m in ((tk or {}).get('moc') or []) if m.get('ty_le') is not None]
+    if tl:
+        kl.append('đo từ %d: các mốc %s (tỷ lệ %s – %s)' % (tk['nam_kiem'], 'gần như không cản giá' if min(tl) >= 0.9 else 'có cản giá ở vài loại',
+                                                            ('%.2f' % min(tl)).replace('.', ','), ('%.2f' % max(tl)).replace('.', ',')))
+    ra = ['MỐC GIÁ %s – khung %s tới – %s' % (ten_c, kh[key], g), 'KẾT LUẬN: ' + '; '.join(kl) + '.']
+    n = 0
+    if b:
+        n += 1
+        ra += ['', '%d) BIÊN ĐỘ 70%%' % n,
+               '   • Cao / thấp nhất: %s – %s · giá đóng: %s – %s' % (BD._gia(b['duoi']), BD._gia(b['tren']), BD._gia(b.get('dong_duoi', b['duoi'])), BD._gia(b.get('dong_tren', b['tren'])))]
+        c0 = ((x.get('bien_do_chua_dc') or {}).get(key) or {}).get('70')
+        if c0 and abs(c0['tren'] / b['tren'] - 1) + abs(c0['duoi'] / b['duoi'] - 1) > 0.0005:
+            ra.append('   • Chưa điều chỉnh theo mức dao động: %s – %s · giá đóng %s – %s' % (
+                BD._gia(c0['duoi']), BD._gia(c0['tren']), BD._gia(c0.get('dong_duoi', c0['duoi'])), BD._gia(c0.get('dong_tren', c0['tren']))))
     for ten, ds in (('KHÁNG CỰ (phía trên)', tren), ('HỖ TRỢ (phía dưới)', duoi)):
-        ra += ['', ten]
+        n += 1
+        ra += ['', '%d) %s' % (n, ten)]
         for m in ds:
             k = m['khung'][key]
             cd = '' if k.get('xs_chua_dc') is None or _xs(k['xs_chua_dc']) == _xs(k['xs']) else ' (chưa điều chỉnh: %s)' % _xs(k['xs_chua_dc'])
-            ra.append('• %s – %s (%s%s) · chạm: %s%s%s' % (BD._gia(m['gia']), m['ten'], '+' if m['cach'] > 0 else '−', _p(abs(m['cach']), 1), _xs(k['xs']), cd,
-                                                       '' if k['trong'] else ' · ngoài biên độ 70%'))
+            ra.append('   • %s – %s (%s%s) · chạm: %s%s%s' % (BD._gia(m['gia']), m['ten'], '+' if m['cach'] > 0 else '−', _p(abs(m['cach']), 1), _xs(k['xs']), cd,
+                                                          '' if k['trong'] else ' · ngoài biên độ 70%'))
         if not ds:
-            ra.append('  (không có mốc nào)')
-    tk = doc_thong_ke(goc)
+            ra.append('   • (không có mốc nào)')
     if tk and tk.get('moc'):
-        ra += ['', 'Đã đo (%d–nay, khung %s): mốc có cản giá không = tỷ lệ chạm thật / tỷ lệ chạm của một mức giá bất kỳ cùng khoảng cách:' % (tk['nam_kiem'], kh.get(tk['khung'], tk['khung']))]
-        ra += ['  %s: %s' % (m['ten'], ('%.2f' % m['ty_le']).replace('.', ',')) for m in tk['moc'] if m.get('ty_le') is not None]
-        ra.append('  (dưới 1 = có cản; khoảng 1 = không khác mức giá bất kỳ; trên 1 = giá hay tìm tới)')
-    ra += ['', 'Khung khác: /moc %s 4h · 1h · 8h · 1w' % ten_c.lower(), GHI_CHU]
+        n += 1
+        ra += ['', '%d) MỐC CÓ CẢN GIÁ KHÔNG (đo %d–nay, khung %s)' % (n, tk['nam_kiem'], kh.get(tk['khung'], tk['khung']))]
+        ra += ['   • %s: %s' % (m['ten'], ('%.2f' % m['ty_le']).replace('.', ',')) for m in tk['moc'] if m.get('ty_le') is not None]
+    ra += ['', 'Tỷ lệ = chạm thật / chạm của mức giá bất kỳ cùng khoảng cách (dưới 1 = có cản). Mốc là mức giá quá khứ, không bảo đảm giá dừng ở đó.',
+           'Khung khác: /moc %s 4h · 1h · 8h · 1w' % ten_c.lower(),
+           'Số liệu %s · %s' % (g[:5], 'Số liệu tham khảo, không phải khuyến nghị đầu tư.')]
     return '\n'.join(ra)
 
 

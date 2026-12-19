@@ -87,6 +87,22 @@ class DienGiai(unittest.TestCase):
         r['luc'] = T0 - GIO
         self.assertFalse(any('XU HƯỚNG CŨ' in x for x in DG.dien_giai('BTCUSDT', [r])['luu_y']))
 
+    def test_b1_mau_chung_tin_coin_va_khung(self):
+        d = DG.dien_giai('BTCUSDT', [dong('1h', -1), dong('1d', 1, kc='khong')], bay_gio=T0 + GIO)
+        t = DG.tin_coin(d).split('\n')
+        self.assertRegex(t[0], r'^BTC – ĐỌC KẾT QUẢ – \d\d:\d\d \d\d/\d\d$')
+        self.assertTrue(t[1].startswith('KẾT LUẬN: Giá '))
+        self.assertIn('1) KHOẢNG GIÁ 1 NGÀY TỚI', t)
+        self.assertIn('2) XU HƯỚNG THEO KHUNG', t)
+        self.assertTrue(t[-1].startswith('Số liệu ') and t[-1].endswith(DG.GHI_CHU))
+        k = next(x for x in d['khung'] if x['khung'] == '1d')
+        t = DG.tin_khung(d, k).split('\n')
+        self.assertIn('KHUNG 1 NGÀY', t[0])
+        self.assertIn('7/10 lần trong', t[1])
+        self.assertIn('chỉ mô tả', t[1])
+        self.assertTrue(t[-1].startswith('Số liệu '))
+        self.assertIn('Chưa có số liệu', DG.tin_coin(DG.dien_giai('ABCUSDT', [])))
+
     def test_khung_nguoc_nhau(self):
         d = DG.dien_giai('BTCUSDT', [dong('1h', -1), dong('4h', -1), dong('1d', 1), dong('1w', 1)])
         self.assertTrue(any('NGƯỢC' in x for x in d['tom_tat']))

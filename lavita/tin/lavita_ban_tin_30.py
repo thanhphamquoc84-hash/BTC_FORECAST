@@ -19,7 +19,7 @@ sys.path.insert(0, GOC)
 NGUONG_30P = 0.015                 # chay tu 1,5% trong 30 phut -> dang chu y
 TRE_TOI_DA = 10                    # phut
 MUI = {1: '▲', 0: '▬', -1: '▼'}
-GHI_CHU = 'Tham khảo, không phải khuyến nghị đầu tư.'
+from lavita.tin.lavita_mau import MIEN_TRU as GHI_CHU   # noqa: E402  mau chung 19/12/2026
 THU = ['thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy', 'Chủ nhật']
 
 
@@ -128,11 +128,29 @@ def vi_tri(gia, khoang):
 TEN_VT = dict(tren='VƯỢT TRÊN khoảng ngày', duoi='THỦNG DƯỚI khoảng ngày', gan_tren='sát cận trên khoảng ngày', gan_duoi='sát cận dưới khoảng ngày', giua='trong khoảng ngày')
 
 
-def noi_dung(bay_gio, coins, gia, khoang, xh, truoc, cu_luc=None):
+def muc_tin_hieu(th, cl=None):
+    """A2: dong muc TIN HIEU CHIEN LUOC tu ket qua lavita_tin_hieu_moi.quet. cl: {so: (ten, nhan danh gia)}. -> (dong, so co tin hieu)."""
+    from lavita.tin import lavita_tin_hieu_moi as TM
+    cl = cl or {}
+    co = TM.co_tin_hieu(th)
+    ra = []
+    for so in co:
+        ten, nhan = cl.get(so, ('', ''))
+        ra.append('• %d %s: %s%s' % (so, ten, TM.dong(th, so).replace('CÓ: ', ''), (' – ' + nhan.lower()) if nhan else ''))
+    ra.append('• %s: không có tín hiệu' % ('%d chiến lược còn lại' % (len(th['ds']) - len(co)) if co else 'Cả %d chiến lược' % len(th['ds'])))
+    if th.get('loi'):
+        ra.append('• Lỗi dò: ' + '; '.join(th['loi']))
+    if co:
+        ra.append('→ PDF phân tích các chiến lược có tín hiệu gửi kèm.')
+    return ra, len(co)
+
+
+def noi_dung(bay_gio, coins, gia, khoang, xh, truoc, cu_luc=None, th=None, cl=None):
     """gia: {sym: (gia, doi24)} ; khoang: {sym: (duoi, tren)} ; xh: {sym: (tt 4h, tt 1d)} ; truoc: {sym: dict(gia, vt, xh4)} cua ban tin truoc.
+    th: ket qua do tin hieu 36 chien luoc (None = khong co muc tin hieu). Mau chung (19/12/2026): tieu de, KET LUAN, muc danh so, so lieu + mien tru.
     -> (van ban, trang thai moi {sym: dict(gia, vt, xh4)})."""
     lt = time.localtime(bay_gio / 1000)
-    dau = 'BẢN TIN 30 PHÚT – %s %s %s' % (time.strftime('%H:%M', lt), THU[lt.tm_wday], time.strftime('%d/%m', lt))
+    dau = 'BẢN TIN 30 PHÚT – %s %s' % (time.strftime('%H:%M', lt), time.strftime('%d/%m', lt))
     dong, chu_y, moi = [], [], {}
     for s in coins:
         if s not in gia:
@@ -158,11 +176,33 @@ def noi_dung(bay_gio, coins, gia, khoang, xh, truoc, cu_luc=None):
             chu_y.append('%s đã quay lại trong khoảng ngày.' % ten)
         if x4 in MUI and tr.get('xh4') in MUI and x4 != tr['xh4']:
             chu_y.append('%s: xu hướng 4 giờ đổi từ %s sang %s.' % (ten, {1: 'tăng', 0: 'đi ngang', -1: 'giảm'}[tr['xh4']], {1: 'tăng', 0: 'đi ngang', -1: 'giảm'}[x4]))
-    ra = [dau]
+    muc_th, so_th = (None, 0)
+    if th is not None:
+        try:
+            muc_th, so_th = muc_tin_hieu(th, cl)
+        except Exception:                                                    # noqa: BLE001
+            muc_th = None
+    kl = ['%d điều đáng chú ý: %s' % (len(chu_y), chu_y[0].rstrip('.')) if chu_y else 'Không có gì khác thường so với 30 phút trước']
+    b = gia.get('BTCUSDT')
+    if b:
+        tr = (truoc.get('BTCUSDT') or {}).get('gia')
+        kl.append('BTC %s%s' % (('%s (30 phút), ' % _pt(b[0] / tr - 1)) if tr else '', ('%s (24 giờ)' % _pt(b[1])) if b[1] is not None else ''))
+    if muc_th is not None:
+        kl.append('%d/%d chiến lược có tín hiệu' % (so_th, len(th['ds'])))
+    ra = [dau, 'KẾT LUẬN: ' + ' · '.join(k for k in kl if k)]
     if cu_luc:
         ra.append('(Mất mạng: dùng giá trong máy lúc %s)' % time.strftime('%H:%M', time.localtime(cu_luc / 1000)))
-    ra += ['', 'ĐÁNG CHÚ Ý'] + ['• ' + c for c in chu_y] if chu_y else ['', 'Không có gì khác thường so với 30 phút trước.']
-    ra += [''] + dong + ['', '30p = so với bản tin trước. Khoảng ngày = giá dao động trong ngày ở 7/10 ngày (tính mỗi giờ). XH = xu hướng ▲ tăng ▬ ngang ▼ giảm.', GHI_CHU]
+    so = 0
+    if chu_y:
+        so += 1
+        ra += ['', '%d) ĐÁNG CHÚ Ý' % so] + ['   • ' + c for c in chu_y]
+    if muc_th is not None:
+        so += 1
+        ra += ['', '%d) TÍN HIỆU CHIẾN LƯỢC (30 phút qua)' % so] + ['   ' + d for d in muc_th]
+    so += 1
+    ra += ['', '%d) GIÁ %d COIN' % (so, len(dong))] + ['   ' + d for d in dong]
+    ra += ['', '30p = so với bản tin trước · khoảng = khoảng giá ngày (7/10 ngày) · XH ▲ tăng ▬ ngang ▼ giảm',
+           'Số liệu %s · %s' % (time.strftime('%H:%M', time.localtime((cu_luc or bay_gio) / 1000)), GHI_CHU)]
     return '\n'.join(ra), moi
 
 
@@ -174,7 +214,25 @@ def luot(bay_gio):
     return time.strftime('%Y%m%d%H', lt) + '%02d' % m, lt.tm_min - m
 
 
-def moi_vong(goc=None, gui=None, bay_gio=None, coins=None, _gia_tt=None):
+def _th(goc, bay_gio):
+    """Tin hieu 36 chien luoc 30 phut qua (dung chung voi PDF cung luot). Thieu pandas / loi -> None (bo muc)."""
+    try:
+        from lavita.tin import lavita_tin_hieu_moi as TM
+        return TM.quet_luot(goc, bay_gio)
+    except Exception:                                                        # noqa: BLE001
+        return None
+
+
+def _ten_cl(goc):
+    try:
+        from lavita.nghien_cuu import lavita_chien_luoc_giai_doan as GD
+        from lavita.tin import lavita_tu_van as TV
+        return {x['so']: (x['ten'], TV.danh_gia(x)[0]) for x in (GD.doc(goc) or {}).get('ds') or []}
+    except Exception:                                                        # noqa: BLE001
+        return None
+
+
+def moi_vong(goc=None, gui=None, bay_gio=None, coins=None, _gia_tt=None, _quet=None):
     """Goi moi vong lap cua bot. Den moc :00 / :30 (tre <= TRE_TOI_DA phut, chua gui luot nay, ngoai gio yen lang) -> gui. -> 'da_gui' / ly do khong gui."""
     goc = goc or GOC
     bay_gio = bay_gio or int(time.time() * 1000)
@@ -200,7 +258,10 @@ def moi_vong(goc=None, gui=None, bay_gio=None, coins=None, _gia_tt=None):
     if not gia:
         _ghi(d, goc)
         return 'khong_co_gia'
-    text, moi = noi_dung(bay_gio, coins, gia, _khoang_ngay(goc), _xu_huong(goc), d.get('coin') or {}, cu)
+    th, cl = (_th(goc, bay_gio) if _quet is None else _quet(goc, bay_gio)), None
+    if th is not None:
+        cl = _ten_cl(goc)
+    text, moi = noi_dung(bay_gio, coins, gia, _khoang_ngay(goc), _xu_huong(goc), d.get('coin') or {}, cu, th, cl)
     (gui or _gui_mac_dinh)(text)
     d['coin'] = moi
     _ghi(d, goc)

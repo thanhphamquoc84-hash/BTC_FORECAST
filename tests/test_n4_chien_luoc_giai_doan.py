@@ -109,8 +109,10 @@ class GiaiDoan(unittest.TestCase):
         ds = BOT.tra_loi('/chienluoc', self.g)
         self.assertIn('gõ /chienluoc <số>', ds)
         self.assertIn('CHƯA KIỂM ĐỊNH', ds)
+        self.assertTrue(ds.split('\n')[1].startswith('KẾT LUẬN: ') and ds.split('\n')[-1].startswith('Số liệu đo '))
+        self.assertLess(len(ds), 4096)
         ct = BOT.tra_loi('/chienluoc %d' % x['so'], self.g)
-        for muc in ('CHIẾN LƯỢC %d:' % x['so'], 'TỔNG:', 'SO VỚI VÀO NGẪU NHIÊN', '12 THÁNG GẦN NHẤT', 'LỆNH GẦN NHẤT', 'THEO XU HƯỚNG BTC', '↳ Đánh giá'):
+        for muc in ('CHIẾN LƯỢC %d:' % x['so'], 'KẾT LUẬN: ', '1) TỔNG', 'So với vào ngẫu nhiên', '12 tháng gần nhất', 'LỆNH GẦN NHẤT', 'THEO GIAI ĐOẠN', '/tuvan %d' % x['so']):   # B4 mau chung
             self.assertIn(muc, ct)
         self.assertIn('Không có chiến lược số 99', BOT.tra_loi('/chienluoc 99', self.g))
         self.assertIn('Chưa có kết quả', BOT.tra_loi('/chienluoc coin', self.g))
