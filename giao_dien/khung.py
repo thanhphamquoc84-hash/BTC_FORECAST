@@ -13,6 +13,7 @@ Hop dong 1 module trang (bien TRANG, giong v47):
     khoi_dong='',              # (tuy chon) chay 1 lan khi tai ung dung
     trang_con=[dict(ma, ten, icon, thu_tu, khi_mo)],   # (tuy chon) them muc menu cho cac <section id="p-<ma>"> nam trong html
     get={'lenh': ham(q)}, post={'lenh': ham(d)},        # GET /api/mr/<ma>?lenh=...  POST /api/mr/<ma> {"lenh":...}
+    chi_admin=False,           # (tuy chon) ca trang chi Admin xem; post_admin=True: moi nguoi xem, rieng POST tu xa chi Admin (che do public)
   )   ham tra dict -> JSON; tra dict(_tep=(bytes, content_type, ten_file)) -> gui file.
 1 module loi khi nap -> trang do bao loi, cac trang khac van chay; JS moi module nam trong <script> rieng.
 Chi nghe 127.0.0.1, kiem Host + header X-Lavita. Tuy chon mang noi bo (mat khau, chi xem) TAT mac dinh: xem mang_noi_bo.py.
@@ -381,6 +382,19 @@ class H(BaseHTTPRequestHandler):
             return self._gui(401, {'loi': 'Cần đăng nhập'})
         if u.path == '/':
             return self._gui(200, HTML.encode('utf-8'), 'text/html; charset=utf-8')
+        if u.path == '/tai-pdf':
+            tr_pdf = _tim('tai-pdf')
+            h_pdf = (tr_pdf.get('get') or {}).get('tai') if tr_pdf else None
+            if not h_pdf:
+                return self._gui(404, {'loi': 'Không có'})
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            try:
+                kq = h_pdf(q)
+                b, ct, ten = kq['_tep']
+                disp = 'attachment' if q.get('tai') == '1' else 'inline'
+                return self._gui(200, b, ct, {'Content-Disposition': '%s; filename="%s"' % (disp, ten)})
+            except Exception as e:
+                return self._gui(400, {'loi': str(e)})
         tr = self._ma_api(u.path)
         if not tr:
             return self._gui(404, {'loi': 'Không có'})
@@ -420,7 +434,7 @@ class H(BaseHTTPRequestHandler):
             return self._gui(303, b'', 'text/plain', {'Location': '/', 'Set-Cookie': '%s=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=%d' % (MNB.COOKIE, tk, MNB.PHIEN_GIAY)})
         tr = self._ma_api(p)
         if not self._tu_may_nay():
-            if not (self.che_do_public and tr and tr.get('chi_admin') and self._la_admin()):
+            if not (self.che_do_public and tr and (tr.get('chi_admin') or tr.get('post_admin')) and self._la_admin()):
                 return self._gui(403, {'loi': 'Từ xa chỉ được xem – thao tác hệ thống trên máy chủ.'})
         if not tr:
             return self._gui(404, {'loi': 'Không có'})

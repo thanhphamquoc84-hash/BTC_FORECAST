@@ -105,7 +105,7 @@ async function ndTai(){
     const d = await api('/api/mr/nguoi-dung?lenh=ds');
     let cb = '';
     if(!d.co_client_id){
-      cb += '<div class="card" style="border-color:var(--wa)"><b>Chưa cấu hình GOOGLE_CLIENT_ID</b><div style="font-size:13px;color:var(--mu);margin-top:4px">Thêm <code>GOOGLE_CLIENT_ID=...</code> và <code>ADMIN_EMAILS=thanhphamquoc84@gmail.com</code> vào file <code>.env</code> để bật đăng nhập Google khi chạy <code>CHAY_WEB_PUBLIC.bat</code>.</div></div>';
+      cb += '<div class="card" style="border-color:var(--wa)"><b>Chưa cấu hình GOOGLE_CLIENT_ID</b><div style="font-size:13px;color:var(--mu);margin-top:4px">Thêm <code>GOOGLE_CLIENT_ID=...</code> và <code>ADMIN_EMAILS=email_cua_ban@gmail.com</code> vào file <code>.env</code> để bật đăng nhập Google khi chạy <code>CHAY_WEB_PUBLIC.bat</code>.</div></div>';
     }
     $('#ndCanhBao').innerHTML = cb;
     const ds = d.nguoi_dung || [];
@@ -116,16 +116,16 @@ async function ndTai(){
     $('#ndDemDuyet').textContent = duyet.length;
     $('#ndDemTuChoi').textContent = tc.length;
     $('#ndCho').innerHTML = cho.length ? cho.map(u=>ndDong(u,
-      `<button class="btn pri" onclick="ndDat(${JSON.stringify(u.email)},'da_duyet')">Duyệt</button>`+
-      `<button class="btn" style="color:var(--er)" onclick="ndDat(${JSON.stringify(u.email)},'tu_choi')">Từ chối</button>`
+      `<button class="btn pri" onclick="ndDat(${esc(JSON.stringify(u.email))},'da_duyet')">Duyệt</button>`+
+      `<button class="btn" style="color:var(--er)" onclick="ndDat(${esc(JSON.stringify(u.email))},'tu_choi')">Từ chối</button>`
     )).join('') : '<div class="empty">Không có tài khoản nào đang chờ duyệt.</div>';
     $('#ndDuyet').innerHTML = duyet.length ? duyet.map(u=>ndDong(u,
       u.vai_tro==='admin' ? '<span style="font-size:12px;color:var(--mu)">Quản trị</span>' :
-      `<button class="btn" style="color:var(--er)" onclick="ndDat(${JSON.stringify(u.email)},'tu_choi')">Thu hồi</button>`
+      `<button class="btn" style="color:var(--er)" onclick="ndDat(${esc(JSON.stringify(u.email))},'tu_choi')">Thu hồi</button>`
     )).join('') : '<div class="empty">Chưa có người dùng nào được duyệt.</div>';
     $('#ndTuChoi').innerHTML = tc.length ? tc.map(u=>ndDong(u,
-      `<button class="btn pri" onclick="ndDat(${JSON.stringify(u.email)},'da_duyet')">Duyệt lại</button>`+
-      `<button class="btn" onclick="ndXoa(${JSON.stringify(u.email)})">Xóa</button>`
+      `<button class="btn pri" onclick="ndDat(${esc(JSON.stringify(u.email))},'da_duyet')">Duyệt lại</button>`+
+      `<button class="btn" onclick="ndXoa(${esc(JSON.stringify(u.email))})">Xóa</button>`
     )).join('') : '<div class="empty">Trống.</div>';
   }catch(e){
     $('#ndCho').innerHTML = '<div class="empty" style="color:var(--er)">'+esc(e.message)+'</div>';

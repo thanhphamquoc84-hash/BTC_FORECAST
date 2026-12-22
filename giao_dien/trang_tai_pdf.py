@@ -99,14 +99,19 @@ async function pdfTaiDs(){
       $('#pdfDs').innerHTML = '<div class="empty"><b>Chưa có báo cáo PDF nào</b>Các báo cáo PDF trong thư mục reports/ sẽ tự động hiện tại đây.</div>';
       return;
     }
-    $('#pdfDs').innerHTML = ds.map(x=>`
-      <div class="nh-row" style="cursor:default">
+    $('#pdfDs').innerHTML = ds.map(x=>{
+      const q=encodeURIComponent(x.tep);
+      return `<div class="nh-row" style="cursor:default">
         <div style="min-width:0;flex:1">
           <div style="font-weight:600;word-break:break-word">${esc(x.mo_ta)}</div>
           <div class="mu sm">${esc(x.gio)} · ${x.kb>=1024?(x.kb/1024).toFixed(1)+' MB':x.kb+' KB'}</div>
         </div>
-        <button class="btn pri sm" onclick="pdfTaiTep(${JSON.stringify(x.tep)},${JSON.stringify(x.ten)})">Tải PDF</button>
-      </div>`).join('');
+        <div class="row" style="gap:6px;flex:none">
+          <a class="btn sm" style="text-decoration:none" href="/tai-pdf?tep=${q}" target="_blank" rel="noopener">Xem</a>
+          <a class="btn pri sm" style="text-decoration:none" href="/tai-pdf?tep=${q}&amp;tai=1" download="${esc(x.ten)}">Tải PDF</a>
+        </div>
+      </div>`;
+    }).join('');
   }catch(e){
     $('#pdfDs').innerHTML = '<div class="empty" style="color:var(--er)">'+esc(e.message)+'</div>';
   }

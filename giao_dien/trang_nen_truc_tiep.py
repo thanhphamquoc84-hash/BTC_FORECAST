@@ -1003,7 +1003,7 @@ function ntVeMauHinh(d){
   const muc=loc.map(m=>{
     const key=m.ma+'|'+m.i;
     const on=ntChonMauKey===key;
-    return `<div onclick="ntChonMau(${JSON.stringify(key)})" style="padding:9px 8px;margin:4px -8px;border-radius:8px;cursor:pointer;border-top:1px solid var(--bd,rgba(148,163,184,.2));${on?'background:var(--inbg);outline:1px solid var(--in)':''}">
+    return `<div onclick="ntChonMau(${esc(JSON.stringify(key))})" style="padding:9px 8px;margin:4px -8px;border-radius:8px;cursor:pointer;border-top:1px solid var(--bd,rgba(148,163,184,.2));${on?'background:var(--inbg);outline:1px solid var(--in)':''}">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
         <b><span class="${esc(m.cls)}">${m.huong>0?'▲':(m.huong<0?'▼':'◆')}</span> ${esc(m.ten)} <span class="mu sm">· ${esc(m.en)} · ${m.so_nen} nến</span></b>
         <span class="mu sm" style="white-space:nowrap">${esc(m.gio)}</span>
