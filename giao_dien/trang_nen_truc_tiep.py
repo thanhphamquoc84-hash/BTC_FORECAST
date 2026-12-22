@@ -587,7 +587,7 @@ HTML = r'''
   <div class="top">
     <div>
       <h1>Nến trực tiếp & Mẫu hình</h1>
-      <span class="sub" id="ntSub">Giá thời gian thực Binance · 27 mẫu hình nến · AI Gemini/Claude</span>
+      <span class="sub" id="ntSub">Giá thời gian thực Binance · 40 mẫu hình nến · AI Gemini/Claude</span>
     </div>
     <span class="sp"></span>
     <button class="btn sm" onclick="ntTai()">Cập nhật</button>
@@ -597,7 +597,7 @@ HTML = r'''
       <div class="seg" id="ntTab" style="width:100%;justify-content:space-between;margin-bottom:10px">
         <button data-t="bieudo" class="on" onclick="ntChonTab('bieudo')">Biểu đồ &amp; AI</button>
         <button data-t="quet5" onclick="ntChonTab('quet5')">Quét 5 khung</button>
-        <button data-t="thuvien" onclick="ntChonTab('thuvien')">Thư viện 27 mẫu</button>
+        <button data-t="thuvien" onclick="ntChonTab('thuvien')">Thư viện 40 mẫu</button>
       </div>
       <div id="ntThanhCoin">
         <div class="row" style="gap:8px;margin-bottom:8px">
@@ -698,11 +698,11 @@ HTML = r'''
             <option value="lai">Xếp: Lãi sau phí cao nhất</option>
             <option value="dung">Xếp: Tỷ lệ đúng cao nhất</option>
             <option value="n">Xếp: Xuất hiện nhiều nhất</option>
-            <option value="so_nen">Xếp: 1 nến → 3 nến</option>
+            <option value="so_nen">Xếp: 1 nến → 5 nến</option>
           </select>
         </div>
         <div class="seg" id="ntTvLoc" style="width:100%;justify-content:space-between">
-          <button data-l="tat_ca" class="on" onclick="ntChonTvLoc('tat_ca')">Tất cả (27)</button>
+          <button data-l="tat_ca" class="on" onclick="ntChonTvLoc('tat_ca')">Tất cả (40)</button>
           <button data-l="tang" onclick="ntChonTvLoc('tang')">Tăng ▲</button>
           <button data-l="giam" onclick="ntChonTvLoc('giam')">Giảm ▼</button>
           <button data-l="do_du" onclick="ntChonTvLoc('do_du')">Do dự</button>
@@ -1086,10 +1086,23 @@ const NT_SVG_SPEC={
   ba_qua_den:       [[24,16,46,20,42,-1],[50,32,64,36,60,-1],[76,52,84,56,80,-1]],
   ba_trong_tang:    [[24,20,82,26,78,-1],[50,42,66,62,48,1],[76,16,52,48,20,1]],
   ba_trong_giam:    [[24,18,80,74,22,1],[50,34,58,38,52,-1],[76,48,84,52,80,-1]],
+  inside_bar:       [[36,14,86,24,76,-1],[64,32,68,58,42,0]],
+  outside_tang:     [[36,34,68,42,60,-1],[64,14,86,76,18,1]],
+  outside_giam:     [[36,32,66,58,40,1],[64,14,86,24,82,-1]],
+  duong_sat_tang:   [[36,18,82,22,78,-1],[64,18,82,78,22,1]],
+  duong_sat_giam:   [[36,18,82,78,22,1],[64,18,82,22,78,-1]],
+  fakey_tang:       [[24,20,76,26,70,-1],[50,36,64,44,56,0],[76,22,90,62,28,1]],
+  fakey_giam:       [[24,24,80,74,30,1],[50,36,64,56,44,0],[76,10,78,38,72,-1]],
+  ba_ngoai_tang:    [[24,38,72,44,66,-1],[50,26,80,72,30,1],[76,14,42,36,18,1]],
+  ba_ngoai_giam:    [[24,28,62,56,34,1],[50,20,74,28,70,-1],[76,58,86,64,82,-1]],
+  sao_mai_doji:     [[24,18,70,22,64,-1],[50,64,88,76,76,0],[76,24,74,68,30,1]],
+  sao_hom_doji:     [[24,30,82,78,36,1],[50,12,36,24,24,0],[76,26,76,32,70,-1]],
+  ba_nhip_tang:     [[14,24,84,80,28,1],[32,34,54,38,48,-1],[50,44,64,48,58,-1],[68,52,72,56,66,-1],[86,12,72,66,16,1]],
+  ba_nhip_giam:     [[14,16,76,20,72,-1],[32,46,66,62,52,1],[50,36,56,52,42,1],[68,28,48,44,34,1],[86,28,88,34,84,-1]],
 };
 function ntSvgMau(ma){
   const list=NT_SVG_SPEC[ma]||[[50,20,80,45,55,0]];
-  const w=list.length===1?16:list.length===2?14:12;
+  const w=list.length===1?16:list.length===2?14:list.length===3?12:9;
   const shapes=list.map(([cx,yh,yl,yo,yc,dir])=>{
     const col=dir>0?'#1f8a56':dir<0?'#e0574b':'#94a3b8';
     const top=Math.min(yo,yc), h=Math.max(2.5,Math.abs(yc-yo));
