@@ -356,11 +356,12 @@ def ten_nguon_gemini(model):
     return 'Google Gemini (%s)' % model
 
 
-def _goi_gemini_nguon(api_key, prompt, models=None):
-    """-> (noi dung, ten nguon co ghi model da tra loi)."""
+def _goi_gemini_nguon(api_key, prompt, models=None, max_token=1500, timeout=25):
+    """-> (noi dung, ten nguon co ghi model da tra loi). max_token tinh ca phan 'suy nghi' cua Gemini 3:
+    bai dai (bao cao phan tich) can 8192, neu khong se bi cat giua cau."""
     body = json.dumps({
         'contents': [{'parts': [{'text': prompt}]}],
-        'generationConfig': {'temperature': 0.35, 'maxOutputTokens': 1500},
+        'generationConfig': {'temperature': 0.35, 'maxOutputTokens': max_token},
     }).encode('utf-8')
     loi = []
     ds = list(models or GEMINI_MODELS)
@@ -376,11 +377,13 @@ def _goi_gemini_nguon(api_key, prompt, models=None):
             method='POST',
         )
         try:
-            with urllib.request.urlopen(req, timeout=25) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 j = json.loads(r.read().decode('utf-8'))
             cands = j.get('candidates') or []
             parts = ((cands[0].get('content') or {}).get('parts') or []) if cands else []
-            txt = ''.join(p.get('text', '') for p in parts).strip()
+            txt = ''.join(p.get('text', '') for p in parts if not p.get('thought')).strip()
+            if txt and cands[0].get('finishReason') == 'MAX_TOKENS':
+                txt += ' […bị cắt do giới hạn độ dài]'
             if txt:
                 _GEMINI_TOT['model'] = model
                 return txt, ten_nguon_gemini(model)
