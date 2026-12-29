@@ -314,6 +314,7 @@ class May(ThreadingHTTPServer):
 class H(BaseHTTPRequestHandler):
     mang_noi_bo = False            # True chi khi chay --mang_noi_bo (anh dong y); test dat rieng
     che_do_public = False          # True chi khi chay --public (dang nhap Google + Admin duyet)
+    tu_xa = False                  # True chi khi chay --tu_xa (qua Cloudflare Tunnel, dang nhap bang mat khau rieng)
     ten_may = {'127.0.0.1', 'localhost'}
     ds_domain = []
     google_cfg = None
@@ -368,6 +369,8 @@ class H(BaseHTTPRequestHandler):
             return host in ('127.0.0.1', 'localhost')
         if self.che_do_public:
             return XG.host_public_hop_le(host, self.ds_domain)
+        if self.tu_xa:                                 # chi nghe 127.0.0.1: khach tu xa den qua cloudflared (co header proxy)
+            return MNB.la_may_nay(self._ip()) and self._co_proxy() and XG.host_public_hop_le(host, self.ds_domain)
         return self.mang_noi_bo and MNB.la_mang_rieng(self._ip()) and host in self.ten_may
 
     def _google_cfg(self):
@@ -384,7 +387,21 @@ class H(BaseHTTPRequestHandler):
         if self.che_do_public:
             u = self._user_google()
             return bool(u and u.get('vai_tro') == 'admin')
+        if self.tu_xa:                                 # mat khau rieng cua chu may = quyen quan tri
+            return MNB.phien_hop_le(self.headers.get('Cookie'))
         return False
+
+    def _trang_mk(self, loi):
+        t = MNB.TRANG_DANG_NHAP.replace('{LOI}', loi)
+        if self.tu_xa:
+            t = t.replace('Xem từ mạng nội bộ (chỉ xem)', 'Truy cập từ xa – mật khẩu riêng')
+        return t.encode('utf-8')
+
+    def _ip_khach(self):
+        """IP that cua khach (che do --tu_xa: cloudflared ghi CF-Connecting-IP; may chu chi nghe 127.0.0.1 nen khong gia duoc)."""
+        if self.tu_xa:
+            return (self.headers.get('CF-Connecting-IP') or '').strip() or self._ip()
+        return self._ip()
 
     def _da_dang_nhap(self):
         if self._tu_may_nay():
@@ -424,11 +441,15 @@ class H(BaseHTTPRequestHandler):
             XG.dang_xuat(self.headers.get('Cookie'))
             sec = '; Secure' if self._la_https() else ''
             return self._gui(303, b'', 'text/plain', {'Location': '/dang-nhap', 'Set-Cookie': '%s=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0%s' % (XG.COOKIE, sec)})
+        if u.path == '/dang-xuat' and self.tu_xa:
+            MNB.dang_xuat(self.headers.get('Cookie'))
+            sec = '; Secure' if self._la_https() else ''
+            return self._gui(303, b'', 'text/plain', {'Location': '/dang-nhap', 'Set-Cookie': '%s=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0%s' % (MNB.COOKIE, sec)})
         if u.path == '/dang-nhap' and not self._tu_may_nay():
             if self.che_do_public:
                 cid = self._google_cfg().get('client_id', '')
                 return self._gui(200, XG.trang_dang_nhap_html(cid).encode('utf-8'), 'text/html; charset=utf-8')
-            return self._gui(200, MNB.TRANG_DANG_NHAP.replace('{LOI}', '').encode('utf-8'), 'text/html; charset=utf-8')
+            return self._gui(200, self._trang_mk(''), 'text/html; charset=utf-8')
         if not self._da_dang_nhap():
             if u.path == '/':
                 return self._gui(303, b'', 'text/plain', {'Location': '/dang-nhap'})
@@ -486,13 +507,14 @@ class H(BaseHTTPRequestHandler):
             return self._gui(200, {'ok': True, 'user': {'email': kq['user']['email'], 'ten': kq['user']['ten'], 'vai_tro': kq['user'].get('vai_tro', 'xem')}}, them={'Set-Cookie': ck})
         if p == '/dang-nhap' and not self._tu_may_nay() and not self.che_do_public:
             mk = parse_qs(raw.decode('utf-8', 'replace')).get('mat_khau', [''])[0]
-            tk, loi = MNB.kiem_mat_khau(self._ip(), mk)
+            tk, loi = MNB.kiem_mat_khau(self._ip_khach(), mk, gioi_han_chung=self.tu_xa)
             if not tk:
-                return self._gui(401, MNB.TRANG_DANG_NHAP.replace('{LOI}', '<div class="l">%s</div>' % html.escape(loi)).encode('utf-8'), 'text/html; charset=utf-8')
-            return self._gui(303, b'', 'text/plain', {'Location': '/', 'Set-Cookie': '%s=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=%d' % (MNB.COOKIE, tk, MNB.PHIEN_GIAY)})
+                return self._gui(401, self._trang_mk('<div class="l">%s</div>' % html.escape(loi)), 'text/html; charset=utf-8')
+            sec = '; Secure' if self._la_https() else ''
+            return self._gui(303, b'', 'text/plain', {'Location': '/', 'Set-Cookie': '%s=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=%d%s' % (MNB.COOKIE, tk, MNB.PHIEN_GIAY, sec)})
         tr = self._ma_api(p)
         if not self._tu_may_nay():
-            if not (self.che_do_public and tr and (tr.get('chi_admin') or tr.get('post_admin')) and self._la_admin()):
+            if not ((self.che_do_public or self.tu_xa) and tr and (tr.get('chi_admin') or tr.get('post_admin')) and self._la_admin()):
                 return self._gui(403, {'loi': 'Từ xa chỉ được xem – thao tác hệ thống trên máy chủ.'})
         if not tr:
             return self._gui(404, {'loi': 'Không có'})
@@ -553,6 +575,17 @@ def main(argv=None):
         dia_chi = '0.0.0.0'
         MANG_TT = ('<div class="mang-tt" title="Web App Public – đăng nhập Google & Admin duyệt"><span class="dot"></span>'
                    '<span>Web Public · <a href="/dang-xuat" style="color:inherit;text-decoration:underline">Đăng xuất</a></span></div>')
+    elif '--tu_xa' in argv:                            # dien thoai o bat ky dau qua Cloudflare Tunnel, dang nhap bang mat khau rieng
+        if not MNB.co_mat_khau():
+            print('Chưa đặt mật khẩu: chạy  khung.py --dat_mat_khau  trước.')
+            return
+        H.tu_xa = True                                 # van chi nghe 127.0.0.1: chi cloudflared tren may nay noi vao duoc
+        H.ds_domain = ['*.trycloudflare.com']
+        if '--domain' in argv:
+            raw_d = argv[argv.index('--domain') + 1]
+            H.ds_domain = sorted({x.strip().lower() for x in raw_d.split(',') if x.strip()})
+        MANG_TT = ('<div class="mang-tt" title="Truy cập từ xa bằng mật khẩu riêng"><span class="dot"></span>'
+                   '<span>Từ xa · <a href="/dang-xuat" style="color:inherit;text-decoration:underline">Đăng xuất</a></span></div>')
     elif '--mang_noi_bo' in argv:                      # TAT mac dinh - chi khi anh dong y (XEM_TREN_DIEN_THOAI.bat)
         if not MNB.co_mat_khau():
             print('Chưa đặt mật khẩu: chạy  khung.py --dat_mat_khau  trước.')

@@ -344,13 +344,31 @@ def phan_tich_nen(nen, khung):
     }
 
 
-def _goi_gemini(api_key, prompt):
+# Thu tu model Gemini (29/12/2026: dong 2.5 da ngung cap cho key moi -> 404). Model qua tai (503) / het han muc (429)
+# / khong con (404) -> thu model ke tiep. Ten "-latest" de cuoi lam du phong khi Google doi ten.
+GEMINI_MODELS = ('gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-flash-latest',
+                 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest')
+_GEMINI_BO_QUA = (404, 429, 500, 503)
+_GEMINI_TOT = {'model': None}            # model vua tra loi duoc -> lan sau goi truoc (tranh cho cac model dang qua tai)
+
+
+def ten_nguon_gemini(model):
+    return 'Google Gemini (%s)' % model
+
+
+def _goi_gemini_nguon(api_key, prompt, models=None):
+    """-> (noi dung, ten nguon co ghi model da tra loi)."""
     body = json.dumps({
         'contents': [{'parts': [{'text': prompt}]}],
-        'generationConfig': {'temperature': 0.35, 'maxOutputTokens': 1500, 'thinkingConfig': {'thinkingBudget': 0}},
+        'generationConfig': {'temperature': 0.35, 'maxOutputTokens': 1500},
     }).encode('utf-8')
-    loi = ''
-    for model in ('gemini-2.5-flash', 'gemini-flash-latest'):
+    loi = []
+    ds = list(models or GEMINI_MODELS)
+    tot = _GEMINI_TOT['model']
+    if models is None and tot in ds:
+        ds.remove(tot)
+        ds.insert(0, tot)
+    for model in ds:
         url = 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent' % model
         req = urllib.request.Request(
             url, data=body,
@@ -358,21 +376,26 @@ def _goi_gemini(api_key, prompt):
             method='POST',
         )
         try:
-            with urllib.request.urlopen(req, timeout=35) as r:
+            with urllib.request.urlopen(req, timeout=25) as r:
                 j = json.loads(r.read().decode('utf-8'))
             cands = j.get('candidates') or []
-            if not cands:
-                raise RuntimeError('Gemini không trả về nội dung')
-            parts = (cands[0].get('content') or {}).get('parts') or []
-            return ''.join(p.get('text', '') for p in parts).strip()
+            parts = ((cands[0].get('content') or {}).get('parts') or []) if cands else []
+            txt = ''.join(p.get('text', '') for p in parts).strip()
+            if txt:
+                _GEMINI_TOT['model'] = model
+                return txt, ten_nguon_gemini(model)
+            loi.append('%s: không có nội dung' % model)
         except urllib.error.HTTPError as e:
-            loi = 'HTTP %d' % e.code
-            if e.code != 404:
-                raise RuntimeError('Lỗi Google Gemini (%s)' % loi)
+            loi.append('%s: HTTP %d' % (model, e.code))
+            if e.code not in _GEMINI_BO_QUA:
+                raise RuntimeError('Lỗi Google Gemini (%s)' % '; '.join(loi))
         except (TimeoutError, urllib.error.URLError) as e:
-            loi = 'quá thời gian phản hồi (%s)' % type(e).__name__
-            continue
-    raise RuntimeError('Không gọi được Google Gemini (%s) – vui lòng thử lại sau vài giây.' % loi)
+            loi.append('%s: quá thời gian (%s)' % (model, type(e).__name__))
+    raise RuntimeError('Không gọi được Google Gemini (%s) – vui lòng thử lại sau vài giây.' % '; '.join(loi))
+
+
+def _goi_gemini(api_key, prompt):
+    return _goi_gemini_nguon(api_key, prompt)[0]
 
 
 def _goi_claude(api_key, prompt):
@@ -493,9 +516,9 @@ def api_tu_van_ai(q):
     if chon == 'claude' and ak:
         txt, nguon = _goi_claude(ak, prompt), 'Claude (Anthropic)'
     elif chon == 'gemini' and gk:
-        txt, nguon = _goi_gemini(gk, prompt), 'Google Gemini 2.5 Flash'
+        txt, nguon = _goi_gemini_nguon(gk, prompt)
     elif gk:
-        txt, nguon = _goi_gemini(gk, prompt), 'Google Gemini 2.5 Flash'
+        txt, nguon = _goi_gemini_nguon(gk, prompt)
     else:
         txt, nguon = _goi_claude(ak, prompt), 'Claude (Anthropic)'
 

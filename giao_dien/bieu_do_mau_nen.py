@@ -266,9 +266,9 @@ def ai_nhan_dinh_mau(sym, khung, chon, nen, khach=None, la_admin=False):
     if chon == 'claude' and ak:
         txt, nguon = NT._goi_claude(ak, prompt), 'Claude (Anthropic)'
     elif chon == 'gemini' and gk:
-        txt, nguon = NT._goi_gemini(gk, prompt), 'Google Gemini 2.5 Flash'
+        txt, nguon = NT._goi_gemini_nguon(gk, prompt)
     elif gk:
-        txt, nguon = NT._goi_gemini(gk, prompt), 'Google Gemini 2.5 Flash'
+        txt, nguon = NT._goi_gemini_nguon(gk, prompt)
     else:
         txt, nguon = NT._goi_claude(ak, prompt), 'Claude (Anthropic)'
     kq = {'ok': True, 'nguon': nguon, 'noi_dung': txt, 'gio': time.strftime('%H:%M:%S', time.localtime())}

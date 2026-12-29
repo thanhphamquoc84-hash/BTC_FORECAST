@@ -21,6 +21,8 @@ TEP = os.path.join(GOC, 'data', 'mang_noi_bo.json')
 VONG = 200000
 PHIEN_GIAY = 12 * 3600
 SAI_TOI_DA, KHOA_GIAY = 5, 15 * 60
+SAI_CHUNG_TOI_DA = 20          # che do --tu_xa: tong so lan sai tu moi IP truoc khi khoa
+_KHOA_CHUNG = '*tu_xa*'
 COOKIE = 'cn_phien'
 
 _PHIEN = {}          # token -> het han (time)
@@ -87,13 +89,17 @@ def co_mat_khau(tep=None):
         return False
 
 
-def kiem_mat_khau(ip, mat_khau, tep=None):
-    """-> (token phien | None, thong bao loi)."""
+def kiem_mat_khau(ip, mat_khau, tep=None, gioi_han_chung=False):
+    """-> (token phien | None, thong bao loi).
+    gioi_han_chung=True (che do --tu_xa qua Internet): them bo dem chung cho moi IP (SAI_CHUNG_TOI_DA lan sai
+    -> khoa dang nhap tu xa KHOA_GIAY) de ke doi IP lien tuc cung khong do mat khau duoc."""
     now = time.time()
+    khoa = [ip] + ([_KHOA_CHUNG] if gioi_han_chung else [])
     with _KHOA:
-        s = _SAI.get(ip, [0, 0])
-        if s[1] > now:
-            return None, 'Sai quá nhiều lần – thử lại sau %d phút' % (int(s[1] - now) // 60 + 1)
+        for k in khoa:
+            s = _SAI.get(k, [0, 0])
+            if s[1] > now:
+                return None, 'Sai quá nhiều lần – thử lại sau %d phút' % (int(s[1] - now) // 60 + 1)
     try:
         with open(tep or TEP, encoding='utf-8') as f:
             d = json.load(f)
@@ -102,10 +108,11 @@ def kiem_mat_khau(ip, mat_khau, tep=None):
         return None, 'Chưa đặt mật khẩu mạng nội bộ'
     with _KHOA:
         if not dung:
-            s = _SAI.setdefault(ip, [0, 0])
-            s[0] += 1
-            if s[0] >= SAI_TOI_DA:
-                s[:] = [0, now + KHOA_GIAY]
+            for k in khoa:
+                s = _SAI.setdefault(k, [0, 0])
+                s[0] += 1
+                if s[0] >= (SAI_CHUNG_TOI_DA if k == _KHOA_CHUNG else SAI_TOI_DA):
+                    s[:] = [0, now + KHOA_GIAY]
             return None, 'Sai mật khẩu'
         _SAI.pop(ip, None)
         tk = secrets.token_urlsafe(32)
@@ -123,6 +130,14 @@ def phien_hop_le(cookie_hdr):
             tk = v
     with _KHOA:
         return bool(tk) and _PHIEN.get(tk, 0) > time.time()
+
+
+def dang_xuat(cookie_hdr):
+    for p in (cookie_hdr or '').split(';'):
+        k, _, v = p.strip().partition('=')
+        if k == COOKIE:
+            with _KHOA:
+                _PHIEN.pop(v, None)
 
 
 TRANG_DANG_NHAP = '''<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

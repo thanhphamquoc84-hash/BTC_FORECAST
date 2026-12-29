@@ -231,5 +231,82 @@ class TestMangNoiBo(unittest.TestCase):
         self.assertEqual(st, 401); self.assertIn('Sai quá nhiều lần', d.decode('utf-8'))
 
 
+class TestTuXa(unittest.TestCase):
+    """Che do --tu_xa: may chu chi nghe 127.0.0.1, khach den qua cloudflared (header CF-Connecting-IP), mat khau rieng."""
+    HOST = 'abc-def.trycloudflare.com'
+
+    @classmethod
+    def setUpClass(cls):
+        cls.td = tempfile.mkdtemp()
+        cls.tep_cu = MNB.TEP
+        MNB.TEP = os.path.join(cls.td, 'mnb.json')
+        MNB.dat_mat_khau('mat-khau-thu-123')
+        K.chuan_bi()
+
+        class HT(K.H):
+            tu_xa = True
+            ds_domain = ['*.trycloudflare.com']
+        cls.may = ThreadingHTTPServer(('127.0.0.1', 0), HT)
+        cls.cong = cls.may.server_address[1]
+        threading.Thread(target=cls.may.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.may.shutdown(); cls.may.server_close()
+        MNB.TEP = cls.tep_cu
+        MNB._SAI.clear(); MNB._PHIEN.clear()
+        shutil.rmtree(cls.td, ignore_errors=True)
+
+    def setUp(self):
+        MNB._SAI.clear()
+
+    def g(self, method, path, body=None, ip='1.2.3.4', host=None, hdr=True, them=None, raw=None):
+        h = {'CF-Connecting-IP': ip, 'X-Forwarded-Proto': 'https'}
+        h.update(them or {})
+        return goi(self.cong, method, path, body, host=host or self.HOST, hdr=hdr, them=h, raw=raw)
+
+    def dang_nhap(self, mk, ip='1.2.3.4'):
+        return self.g('POST', '/dang-nhap', ip=ip, hdr=False,
+                      them={'Content-Type': 'application/x-www-form-urlencoded'}, raw='mat_khau=' + mk)
+
+    def test_mac_dinh_tat(self):
+        self.assertFalse(K.H.tu_xa)
+
+    def test_dang_nhap_va_quyen(self):
+        st, d, r = self.g('GET', '/', hdr=False)
+        self.assertEqual((st, r.getheader('Location')), (303, '/dang-nhap'))
+        st, d, _ = self.g('GET', '/dang-nhap', hdr=False)
+        self.assertEqual(st, 200); self.assertIn('mật khẩu riêng', d.decode('utf-8'))
+        self.assertEqual(self.g('GET', '/api/mr/coin?lenh=tom_tat')[0], 401)
+        self.assertEqual(self.g('GET', '/', host='evil.com', hdr=False)[0], 403)          # Host la
+        self.assertEqual(goi(self.cong, 'GET', '/', host=self.HOST, hdr=False)[0], 403)    # khong qua cloudflared
+        self.assertEqual(self.dang_nhap('sai')[0], 401)
+        st, d, r = self.dang_nhap('mat-khau-thu-123')
+        self.assertEqual(st, 303)
+        ck = r.getheader('Set-Cookie')
+        for x in ('HttpOnly', 'SameSite=Strict', 'Secure'):
+            self.assertIn(x, ck)
+        ck = ck.split(';')[0]
+        st, d, _ = self.g('GET', '/', hdr=False, them={'Cookie': ck})
+        self.assertEqual(st, 200); self.assertIn(b'id="nav"', d)
+        st, d, _ = self.g('POST', '/api/mr/coin', {'lenh': 'chay'}, them={'Cookie': ck})
+        self.assertEqual(st, 403)                                   # trang thuong: van chi xem tu xa
+        st, d, r = self.g('GET', '/dang-xuat', hdr=False, them={'Cookie': ck})
+        self.assertEqual((st, r.getheader('Location')), (303, '/dang-nhap'))
+        self.assertEqual(self.g('GET', '/', hdr=False, them={'Cookie': ck})[0], 303)       # phien da huy
+
+    def test_khoa_theo_ip_va_khoa_chung(self):
+        for _ in range(MNB.SAI_TOI_DA):
+            self.dang_nhap('sai', ip='5.5.5.5')
+        st, d, _ = self.dang_nhap('mat-khau-thu-123', ip='5.5.5.5')
+        self.assertEqual(st, 401); self.assertIn('Sai quá nhiều lần', d.decode('utf-8'))
+        self.assertEqual(self.dang_nhap('mat-khau-thu-123', ip='6.6.6.6')[0], 303)        # IP khac khong bi
+        MNB._SAI.clear()
+        for i in range(MNB.SAI_CHUNG_TOI_DA):                                              # doi IP lien tuc
+            self.dang_nhap('sai', ip='9.9.%d.%d' % (i // 200, i % 200))
+        st, d, _ = self.dang_nhap('mat-khau-thu-123', ip='7.7.7.7')
+        self.assertEqual(st, 401); self.assertIn('Sai quá nhiều lần', d.decode('utf-8'))
+
+
 if __name__ == '__main__':
     unittest.main()
