@@ -5,6 +5,7 @@ BTC_FORECAST - BAO CAO GIO: COIN MANH HON BTC THEO KHUNG + LONG/SHORT, OI, THANH
 So muc thay doi gia 1 gio / 4 gio / 24 gio / 7 ngay / 30 ngay cua cac hop dong USDT vinh cuu nhieu khoi luong nhat (Binance Futures,
 API cong khai) voi BTC. In bang + coin moi vao / roi danh sach so voi lan chay truoc (data/manh_hon_btc.json).
 Danh sach chon theo khoi luong 24 gio nen de co coin vua tang soc. Mo ta qua khu, khong khuyen nghi.
+Moi lan chay luu anh chup so lieu vao data/bang_tin_btc.json de trang 'Manh hon BTC' va mau_bang_tin_btc.py dung bang tin HTML.
 Chay: python giao_dien\manh_hon_btc.py [--json]
 """
 import json, os, sqlite3, sys, time, urllib.request
@@ -12,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEP = os.path.join(GOC, 'data', 'manh_hon_btc.json')
+TEP_BANG = os.path.join(GOC, 'data', 'bang_tin_btc.json')
 F = 'https://fapi.binance.com'
 KHUNG = [('1h', '1 giờ', 12), ('4h', '4 giờ', 48), ('24h', '24 giờ', 288), ('7d', '7 ngày', 168), ('30d', '30 ngày', 720)]
 NGAN = ('1h', '4h', '24h')          # so nen 5 phut (nen 1 gio dang chay chi tinh tu dau gio); 7d / 30d: so nen 1 gio
@@ -74,7 +76,7 @@ def lay(get=_get):
         gia = {s: c for s, c in ex.map(mot, [BTC] + ds) if c}
     if BTC not in gia:
         raise RuntimeError('Không lấy được giá BTC')
-    return dict(luc=int(time.time()), gia_btc=gia[BTC][0][-1], coin={s: thay_doi(*c) for s, c in gia.items()})
+    return dict(luc=int(time.time()), gia_btc=gia[BTC][0][-1], duong=gia[BTC][0][-289:], coin={s: thay_doi(*c) for s, c in gia.items()})
 
 
 def do_sau(so_lenh, muc=(0.2, 0.5, 1.0, 2.0)):
@@ -124,8 +126,10 @@ def thanh_ly(db=DB):
     return {k: v for k, v in ra.items() if v and v[0] and v[1] > (time.time() - 6 * 3600) * 1000}
 
 
-def muc_dong_tien(gia, coin_xem, get=_get, db=DB):
-    """Cac dong ve long/short, OI, thanh khoan, ETF. Moi phan tu bat loi: thieu 1 phan van bao cac phan khac."""
+def muc_dong_tien(gia, coin_xem, get=_get, db=DB, kho=None):
+    """Cac dong ve long/short, OI, thanh khoan, ETF. Moi phan tu bat loi: thieu 1 phan van bao cac phan khac.
+    kho: dict (tuy chon) nhan so lieu tho cua tung phan lay duoc, cho bang tin HTML."""
+    kho = {} if kho is None else kho
     so = lambda v, n=2: '–' if v is None else ('%.*f' % (n, v)).replace('.', ',').replace('-', '−')
     pt = lambda v: '–' if v is None else ('%+.1f%%' % v).replace('.', ',').replace('-', '−')
     d = []
@@ -139,6 +143,7 @@ def muc_dong_tien(gia, coin_xem, get=_get, db=DB):
     def btc():
         p = phai_sinh(BTC, get)
         fu = float(get('/fapi/v1/premiumIndex?symbol=' + BTC)['lastFundingRate']) * 100
+        kho['btc'] = dict(p, funding=fu)
         return ['BTC OI: %s BTC (%s tỷ USD) | đổi 1h / 4h / 24h: %s / %s / %s | funding %s%%' % (
                     '{:,.0f}'.format(p['oi']).replace(',', '.'), so(p['oi'] * gia / 1e9), pt(p['oi_doi'][1]), pt(p['oi_doi'][4]), pt(p['oi_doi'][24]), so(fu, 4)),
                 'BTC long/short đám đông: %s (4h trước %s, 24h trước %s) | top trader theo vị thế: %s (4h trước %s, 24h trước %s)' % (
@@ -149,6 +154,7 @@ def muc_dong_tien(gia, coin_xem, get=_get, db=DB):
         ra = []
         for s in coin_xem[:SO_PHAI_SINH]:
             p = phai_sinh(s, get)
+            kho.setdefault('coin', {})[s] = p
             ra.append('%s: OI 24h %s, long/short %s (24h trước %s), taker 24h %s' % (s[:-4], pt(p['oi_doi'][24]), so(p['ls']), so(p['ls_cu'][24]), so(p['taker'][24])))
         return ['Phái sinh coin mạnh cả 5 khung: ' + '; '.join(ra)] if ra else []
 
@@ -156,9 +162,11 @@ def muc_dong_tien(gia, coin_xem, get=_get, db=DB):
         ra = []
         for ten, u in (('futures', '/fapi/v1/depth?symbol=BTCUSDT&limit=1000'), ('spot', SPOT + '/api/v3/depth?symbol=BTCUSDT&limit=5000')):
             m = do_sau(get(u))
+            kho.setdefault('so_lenh', {})[ten] = m
             ra.append('BTC sổ lệnh %s (mua / bán, triệu USD): %s' % (ten, '; '.join('±%s%% %s / %s' % (so(a, 1), so(b / 1e6, 1), so(c / 1e6, 1)) for a, b, c in m) or 'phạm vi quá hẹp'))
         t = thanh_ly(db)
         if len(t) == 2:
+            kho['thanh_ly'] = dict(long=t['liq_dn_peak_px'][0], short=t['liq_up_peak_px'][0])
             ra.append('Cụm thanh lý ƯỚC LƯỢNG (mô hình): long phía dưới %s, short phía trên %s' % tuple(
                 '{:,.0f}'.format(t[k][0]).replace(',', '.') for k in ('liq_dn_peak_px', 'liq_up_peak_px')))
         return ra
@@ -168,6 +176,7 @@ def muc_dong_tien(gia, coin_xem, get=_get, db=DB):
         if not e:
             return ['ETF BTC: chưa có số liệu']
         thang = [v for t, v in e if (t.tm_year, t.tm_mon) == (e[-1][0].tm_year, e[-1][0].tm_mon)]
+        kho['etf'] = dict(phien=[(time.strftime('%d/%m', t), v) for t, v in e[-3:]], thang=sum(thang), so_thang=e[-1][0].tm_mon)
         return ['ETF BTC giao ngay (triệu USD): %s | 5 phiên %s | tháng %d: %s' % (
             ', '.join('%s %s' % (time.strftime('%d/%m', t), so(v, 1)) for t, v in e[-3:]), so(sum(v for _, v in e[-5:]), 1), e[-1][0].tm_mon, so(sum(thang), 1))]
     for ten, ham in (('BTC phái sinh', btc), ('Phái sinh coin', coin), ('Thanh khoản', tk), ('ETF', quy)):
@@ -200,21 +209,43 @@ def bao_cao(x, truoc=None, n=8, dong_tien=None):
     return '\n'.join(d), moi
 
 
-def main(argv):
-    x = lay()
-    if '--json' in argv:
-        print(json.dumps(x, ensure_ascii=False))
-        return
+def _ghi(tep, d):
+    tam = '%s.%d.tam' % (tep, os.getpid())
+    with open(tam, 'w', encoding='utf-8') as f:
+        json.dump(d, f, ensure_ascii=False)
+    os.replace(tam, tep)
+
+
+def doc_bang_tin(tep=None):
+    try:
+        with open(tep or TEP_BANG, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def lam(x=None):
+    """Lay so lieu, luu trang thai + anh chup, tra van ban bao cao."""
+    x = x or lay()
     truoc = None
     try:
         with open(TEP, encoding='utf-8') as f:
             truoc = json.load(f)
     except (OSError, ValueError):
         pass
-    s, moi = bao_cao(x, truoc, dong_tien=muc_dong_tien(x['gia_btc'], xep_hang(x['coin'])[1]))
-    print(s)
-    with open(TEP, 'w', encoding='utf-8') as f:
-        json.dump(dict(luc=x['luc'], ca_5=moi), f)
+    kho = {}
+    s, moi = bao_cao(x, truoc, dong_tien=muc_dong_tien(x['gia_btc'], xep_hang(x['coin'])[1], kho=kho))
+    cu = (truoc or {}).get('ca_5', [])
+    _ghi(TEP_BANG, dict(x=x, dong_tien=kho, truoc=dict(luc=truoc['luc'], vao=[c for c in moi if c not in cu], roi=sorted(set(cu) - set(moi))) if truoc else None))
+    _ghi(TEP, dict(luc=x['luc'], ca_5=moi))
+    return s
+
+
+def main(argv):
+    if '--json' in argv:
+        print(json.dumps(lay(), ensure_ascii=False))
+        return
+    print(lam())
 
 
 if __name__ == '__main__':

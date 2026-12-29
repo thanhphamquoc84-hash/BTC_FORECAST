@@ -48,7 +48,7 @@ CAU_TRUC_MENU = [
         ('Trang chủ', 'nha', ['nhanh'])]),
     ('Thị trường', [
         ('Bảng giá', 'tt', ['coin', 'chi-tiet']),
-        ('Nhận định coin', 'tt', ['nhan-dinh']),
+        ('Nhận định coin', 'tt', ['nhan-dinh', 'manh-hon-btc']),
         ('Xu hướng', 'tt', ['xu-huong', 'boi-canh', 'adx']),
         ('Mốc giá', 'tt', ['vung-gia', 'khang-cu-ho-tro']),
         ('Nến & AI', 'nen', ['nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam'])]),
