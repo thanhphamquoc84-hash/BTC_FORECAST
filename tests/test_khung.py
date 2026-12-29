@@ -54,17 +54,17 @@ class TestKhung(unittest.TestCase):
         # moi muc menu theo ke hoach, dung thu tu; moi muc co <section id="p-...">
         menu = [m[1] for m in K.muc_menu()]
         self.assertEqual(menu, ['nhanh',
-                                'coin', 'chi-tiet', 'xu-huong', 'boi-canh', 'adx', 'vung-gia', 'khang-cu-ho-tro',
+                                'coin', 'chi-tiet', 'nhan-dinh', 'xu-huong', 'boi-canh', 'adx', 'vung-gia', 'khang-cu-ho-tro',
                                 'nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam',
                                 'quyet-dinh', 'tu-van-tn', 'tinh-huong', 'chien-luoc', 'cong-cu',
                                 'san-binance', 'chi-so-binance', 'ro-long-short', 'canh-bao-tm', 'canh-bao',
                                 'tai-pdf', 'bao-cao-tuan', 'y-nghia', 'tu-dien', 'hoi-dap', 'nghien-cuu',
                                 'cai-dat', 'van-hanh', 'suc-khoe', 'chi-so', 'nguoi-dung'])
-        # menu ben chi co 12 trang; trang nhieu the -> co dai the con; ma tab dien thoai deu ton tai
+        # menu ben chi co 13 trang; trang nhieu the -> co dai the con; ma tab dien thoai deu ton tai
         nav = d[d.index('<nav id="nav">'):d.index('</nav>')]
-        self.assertEqual([x[0] for x in K.TRANG_GOP], ['Trang chủ', 'Bảng giá', 'Xu hướng', 'Mốc giá', 'Nến & AI', 'Quyết định', 'Binance',
+        self.assertEqual([x[0] for x in K.TRANG_GOP], ['Trang chủ', 'Bảng giá', 'Nhận định coin', 'Xu hướng', 'Mốc giá', 'Nến & AI', 'Quyết định', 'Binance',
                                                        'Rổ Long/Short', 'Cảnh báo', 'Báo cáo', 'Hướng dẫn', 'Hệ thống'])
-        self.assertEqual(nav.count('<a data-g='), 12)
+        self.assertEqual(nav.count('<a data-g='), 13)
         self.assertEqual(d.count('class="the-ds"'), sum(1 for x in K.TRANG_GOP if len(x[2]) > 1))
         self.assertLessEqual({x[1] for x in K.TRANG_GOP} - {None}, {t[0] for t in K.TAB_DT})
         for ma in menu:

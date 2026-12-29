@@ -21,3 +21,27 @@ cpi: []
 other: []
   # - name: "Hạn chót luật Clarity Act"
   #   time: "2026-11-30 00:00"
+
+# Lịch chỉ để XEM ở trang "Nhận định coin" (giờ UTC), KHÔNG đưa vào mô hình dự báo.
+# Nguồn: federalreserve.gov (cập nhật 09/12/2026; họp tháng 10/2027 là họp chiến lược, không quyết lãi suất), lịch CPI 2027.
+lich_xem:
+  - name: "Biên bản họp Fed tháng 12"
+    time: "2026-12-30 19:00"
+  - name: "Lạm phát Mỹ tháng 12 (CPI)"
+    time: "2027-01-13 13:30"
+  - name: "Lạm phát Mỹ tháng 1 (CPI)"
+    time: "2027-02-11 13:30"
+  - name: "Fed công bố lãi suất (FOMC)"
+    time: "2027-01-27 19:00"
+  - name: "Fed công bố lãi suất (FOMC)"
+    time: "2027-03-17 18:00"
+  - name: "Fed công bố lãi suất (FOMC)"
+    time: "2027-04-28 18:00"
+  - name: "Fed công bố lãi suất (FOMC)"
+    time: "2027-06-09 18:00"
+  - name: "Fed công bố lãi suất (FOMC)"
+    time: "2027-07-28 18:00"
+  - name: "Fed công bố lãi suất (FOMC)"
+    time: "2027-09-15 18:00"
+  - name: "Fed công bố lãi suất (FOMC)"
+    time: "2027-11-17 19:00"

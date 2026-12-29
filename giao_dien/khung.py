@@ -40,7 +40,7 @@ KHE = {   # cho cam co dinh tren menu: neu module chua co -> trang "chua cai"
                      icon=SVG % '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
 }
 
-# CAU TRUC MENU DUY NHAT (29/12/2026): 12 trang; cac trang cu thanh THE CON trong trang moi. Dia chi cu (#adx, #canh-bao...) van mo dung the.
+# CAU TRUC MENU DUY NHAT (29/12/2026; 30/12 them 'Nhan dinh coin'): 13 trang; cac trang cu thanh THE CON trong trang moi. Dia chi cu (#adx, #canh-bao...) van mo dung the.
 # Menu ben (may tinh), 4 tab day + dai the (dien thoai) deu sinh tu bang nay.
 # (ten nhom, [(ten trang, ma tab dien thoai | None = nam trong 'Them', [ma cac the con; the dau = mac dinh])])
 CAU_TRUC_MENU = [
@@ -48,6 +48,7 @@ CAU_TRUC_MENU = [
         ('Trang chủ', 'nha', ['nhanh'])]),
     ('Thị trường', [
         ('Bảng giá', 'tt', ['coin', 'chi-tiet']),
+        ('Nhận định coin', 'tt', ['nhan-dinh']),
         ('Xu hướng', 'tt', ['xu-huong', 'boi-canh', 'adx']),
         ('Mốc giá', 'tt', ['vung-gia', 'khang-cu-ho-tro']),
         ('Nến & AI', 'nen', ['nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam'])]),
