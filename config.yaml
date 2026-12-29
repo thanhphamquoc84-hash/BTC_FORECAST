@@ -27,6 +27,7 @@ calib_days: {"1h": 60, "1d": 120, "1w": 365, "1m": 540}
 # Telegram (token và chat_id đặt trong file .env)
 daily_report_time: "07:00"      # giờ gửi báo cáo tổng hợp mỗi ngày
 notify_hourly: false            # true = gửi dự báo watchlist mỗi giờ (nhiều tin)
+notify_weekly: false            # true = gửi kết quả huấn luyện lại + kiểm định mỗi Chủ nhật
 alert_band: "90"                # "90" hoặc "70": phá vùng nào thì cảnh báo
 alert_horizons: ["1h", "1d"]    # khung dùng để canh phá vùng (chỉ coin trong watchlist)
 event_reminder_hours: [24, 1]   # nhắc trước sự kiện bao nhiêu giờ

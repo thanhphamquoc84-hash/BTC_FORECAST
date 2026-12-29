@@ -99,18 +99,64 @@ def fetch_etf_flows(cfg: Config, db: DB, symbol: str) -> int:
 
 
 ONCHAIN = {"hash-rate": "oc_hashrate", "n-transactions": "oc_tx", "n-unique-addresses": "oc_addr"}
+# Dự phòng khi blockchain.info ngừng cập nhật (từ 09/12/2026). Đối chiếu 1.070 ngày: hashrate lệch < 1%, số giao dịch lệch ~1%.
+# Số địa chỉ KHÔNG ghép: Coin Metrics đếm theo định nghĩa khác (cao hơn ~37%), nối vào sẽ tạo bước nhảy giả.
+DU_PHONG = {"HashRate": "oc_hashrate", "TxCnt": "oc_tx"}
+COINMETRICS = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics"
+KHOA_THU, THU_LAI_GIO = "onchain_lan_thu", 6
+
+
+def onchain_can_lay(db: DB, now: pd.Timestamp | None = None) -> bool:
+    """True nếu còn chuỗi thiếu ngày UTC vừa đóng và lần thử trước đã quá THU_LAI_GIO giờ."""
+    now = now or pd.Timestamp.now(tz="UTC")
+    can = int(now.normalize().timestamp() * 1000)
+    if all((db.last_series_time(f"BTCUSDT:{n}") or 0) >= can for n in DU_PHONG.values()):
+        return False
+    with db.conn() as c:
+        r = c.execute("SELECT value FROM meta WHERE key=?", (KHOA_THU,)).fetchone()
+    return not r or now.timestamp() - float(r[0]) >= THU_LAI_GIO * 3600
+
+
+def _du_phong(db: DB, cuoi: dict[str, int]) -> int:
+    """Điền các ngày SAU điểm cuối của blockchain.info bằng Coin Metrics (không ghi đè số gốc)."""
+    tu = pd.Timestamp(min(cuoi.values()), unit="ms") - pd.Timedelta(days=1)
+    res = get_json(COINMETRICS, {"assets": "btc", "metrics": ",".join(DU_PHONG), "frequency": "1d",
+                                 "start_time": tu.strftime("%Y-%m-%d"), "page_size": 10000}, retries=2)
+    n = 0
+    for ma, ten in DU_PHONG.items():
+        pts = []
+        for r in res.get("data", []):
+            t = int((pd.Timestamp(r["time"]) + pd.Timedelta(days=1)).timestamp() * 1000)
+            if r.get(ma) is not None and t > cuoi[ten]:
+                pts.append((t, float(r[ma])))
+        n += db.upsert_series(f"BTCUSDT:{ten}", pts)
+    return n
 
 
 def fetch_onchain(cfg: Config, db: DB) -> int:
-    """Chỉ cho BTC."""
-    total = 0
+    """Chỉ cho BTC. Nguồn chính blockchain.info; thiếu ngày mới nhất thì điền bằng Coin Metrics."""
+    with db.conn() as c:
+        c.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (KHOA_THU, str(pd.Timestamp.now(tz="UTC").timestamp())))
+    total, cuoi = 0, {}
     for chart, name in ONCHAIN.items():
         try:
             res = get_json(f"https://api.blockchain.info/charts/{chart}",
-                           {"timespan": "all", "format": "json", "sampled": "false"})
+                           {"timespan": "all", "format": "json", "sampled": "false"}, retries=2)
             pts = [(int((v["x"] + 86400) * 1000), float(v["y"])) for v in res.get("values", [])]
             total += db.upsert_series(f"BTCUSDT:{name}", pts)
+            if pts:
+                cuoi[name] = max(t for t, _ in pts)
         except Exception as e:
             log.warning("On-chain %s lỗi (%s) — bỏ qua", chart, e)
+    for name in DU_PHONG.values():                  # nguồn chính lỗi hẳn: nối tiếp từ điểm cuối đã lưu
+        cuoi.setdefault(name, db.last_series_time(f"BTCUSDT:{name}") or 0)
+    han = int(pd.Timestamp.now(tz="UTC").normalize().timestamp() * 1000)
+    if 0 < min(cuoi[n] for n in DU_PHONG.values()) < han:
+        try:
+            n = _du_phong(db, {k: cuoi[k] for k in DU_PHONG.values()})
+            total += n
+            log.info("On-chain: nguồn chính chậm, điền %d điểm từ Coin Metrics", n)
+        except Exception as e:
+            log.warning("On-chain dự phòng lỗi (%s) — bỏ qua", e)
     log.info("On-chain: +%d", total)
     return total

@@ -54,5 +54,35 @@ class TestETF(unittest.TestCase):
             self.assertFalse(E.etf_da_cu(db, 'BTCUSDT', U('2027-01-03 12:00')))        # chu nhat: phien thu 6 la moi nhat
 
 
+class TestOnchain(unittest.TestCase):
+    def test_nguon_chinh_dung_thi_dien_du_phong_khong_ghi_de(self):
+        hn = pd.Timestamp.now(tz='UTC').normalize()
+        ngay = lambda n: hn - pd.Timedelta(days=n)                 # n ngay truoc
+        moc = lambda n: int((ngay(n) + pd.Timedelta(days=1)).timestamp() * 1000)
+
+        def get(url, params=None, **k):
+            if 'coinmetrics' in url:
+                return {'data': [dict(time=ngay(n).strftime('%Y-%m-%dT00:00:00.000000000Z'), HashRate=str(1000 + n), TxCnt=str(500 + n)) for n in range(22, 0, -1)]}
+            if 'addresses' in url:
+                raise RuntimeError('503')
+            return {'values': [{'x': int(ngay(n).timestamp()), 'y': float(n)} for n in (21, 20)]}
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            db = DB(os.path.join(d, 't.sqlite'))
+            nay = hn + pd.Timedelta(hours=12)
+            self.assertTrue(E.onchain_can_lay(db, nay))
+            with mock.patch.object(E, 'get_json', side_effect=get):
+                E.fetch_onchain(None, db)
+            s = db.load_series('BTCUSDT:oc_hashrate')
+            self.assertEqual([len(s), s.iloc[0], s.iloc[1], s.iloc[2], s.iloc[-1]], [21, 21.0, 20.0, 1019.0, 1001.0])   # so goc giu nguyen
+            self.assertEqual(db.last_series_time('BTCUSDT:oc_tx'), moc(1))
+            self.assertIsNone(db.last_series_time('BTCUSDT:oc_addr'))
+            self.assertFalse(E.onchain_can_lay(db, nay))                        # da du ngay hom qua
+            mai = hn + pd.Timedelta(days=5)
+            with db.conn() as c:
+                c.execute('INSERT OR REPLACE INTO meta VALUES (?,?)', (E.KHOA_THU, str(mai.timestamp())))
+            self.assertFalse(E.onchain_can_lay(db, mai + pd.Timedelta(hours=1)))   # vua thu xong: cho
+            self.assertTrue(E.onchain_can_lay(db, mai + pd.Timedelta(hours=7)))
+
+
 if __name__ == '__main__':
     unittest.main()

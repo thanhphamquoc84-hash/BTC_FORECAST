@@ -50,7 +50,7 @@ def update_data(cfg: Config, db: DB, universe: list[dict], daily_sources: bool =
             _safe(etf_onchain.fetch_etf_flows, cfg, db, s)
         if daily_sources and cfg.use_liq_map and s in cfg.liq_set:
             _safe(binance_archive.fetch_metrics_archive, cfg, db, s)
-    if daily_sources and cfg.use_onchain:
+    if cfg.use_onchain and (daily_sources or etf_onchain.onchain_can_lay(db)):
         _safe(etf_onchain.fetch_onchain, cfg, db)
 
 
@@ -164,12 +164,14 @@ def weekly_job(cfg: Config, db: DB) -> None:
         parts = [f"{hz}:{m['bands_model']}" + ("+p" if m.get("k_up", 0) > 0 else "")
                  for hz, m in v.items() if "error" not in m]
         lines.append(f"• {coin(s)}: {' '.join(parts) or 'lỗi'}")
-    send_telegram(cfg, "\n".join(lines))
+    if cfg.notify_weekly:
+        send_telegram(cfg, "\n".join(lines))
     if cfg.rebound_alert:                        # làm mới kiểm định chọn coin khi BTC hồi (v1.5)
         try:
             from . import reboundstudy
             r = reboundstudy.run(cfg, db, [u["symbol"] for u in uni])
-            send_telegram(cfg, reboundstudy.telegram_summary(r))
+            if cfg.notify_weekly:
+                send_telegram(cfg, reboundstudy.telegram_summary(r))
         except Exception as e:
             log.warning("Kiểm định chọn coin khi BTC hồi lỗi: %s", e)
 

@@ -49,6 +49,7 @@ class Config:
     calib_days: dict = field(default_factory=lambda: {"1h": 60, "4h": 60, "8h": 90, "1d": 120, "1w": 365, "1m": 540})
     daily_report_time: str = "07:00"
     notify_hourly: bool = False
+    notify_weekly: bool = True       # gửi kết quả huấn luyện + kiểm định mỗi Chủ nhật
     alert_band: str = "90"           # phá vùng 70 hay 90 thì cảnh báo
     alert_horizons: list = field(default_factory=lambda: ["1h", "1d"])
     event_reminder_hours: list = field(default_factory=lambda: [24, 1])
