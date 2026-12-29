@@ -759,25 +759,28 @@ const cnGio=ms=>{const t=new Date(ms);return ('0'+t.getHours()).slice(-2)+'h '+c
 function cnTrucY(y,lo,hi,W,L,R){let s='';for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,yy=y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--bd)"/><text x="${L-4}" y="${yy+4}" text-anchor="end" font-size="10" fill="var(--mu)">${cnG(v)}</text>`}return s}
 let cnCoin=null,cnDL=null,cnKhoang='48g';
 // ---------- gia truc tiep (WebSocket du lieu thi truong cong khai Binance, chi doc gia) ----------
-let cnWs=null,cnWsOK=false,cnLive={},cnLS={},cnPhut=[],cnVe=null,cnHoiDL=null,cnDaBao={};
+let cnNhanArr=0,cnWs=null,cnWsOK=false,cnLive={},cnLS={},cnPhut=[],cnVe=null,cnHoiDL=null,cnDaBao={};
 function cnMuon(){const d=cnDL;return new Set([...(d?[...d.watch.map(w=>w.symbol),...d.top.map(t=>t.symbol)]:['BTCUSDT']),...cnCBCoins(),...(cnCT.sym?[cnCT.sym]:[])])}
 function cnKetNoi(){if(cnWs&&cnWs.readyState<2)return;
  try{cnWs=new WebSocket('wss://data-stream.binance.vision/stream?streams=!miniTicker@arr/btcusdt@kline_1m')}catch(e){cnTrangThaiLive();return}
  cnWs.onopen=()=>{cnWsOK=true;cnTrangThaiLive()};
  cnWs.onclose=()=>{cnWsOK=false;cnTrangThaiLive();if(cnMo())setTimeout(cnKetNoi,10000)};
  cnWs.onerror=()=>{cnWsOK=false;cnTrangThaiLive()};
- cnWs.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}
+ cnWs.onmessage=ev=>{if(nhe()&&ev.data.lastIndexOf('!miniTicker@arr',40)>=0){const t=Date.now();if(document.hidden||t-cnNhanArr<3000)return;cnNhanArr=t}
+ let m;try{m=JSON.parse(ev.data)}catch(e){return}
   if(m.stream=='!miniTicker@arr'){const muon=cnMuon();for(const x of m.data){if(!muon.has(x.s))continue;const c=+x.c;cnLive[x.s]={c,o:+x.o,t:x.E};
     const a=cnLS[x.s]||(cnLS[x.s]=[]);if(!a.length||x.E-a[a.length-1][0]>=5000)a.push([x.E,c]);else a[a.length-1][1]=c;if(a.length>5000)a.shift()}}
   else if(m.data&&m.data.k){const k=m.data.k,p=[k.t+60000,+k.h,+k.l,+k.c];if(cnPhut.length&&cnPhut[cnPhut.length-1][0]==p[0])cnPhut[cnPhut.length-1]=p;else cnPhut.push(p);if(cnPhut.length>600)cnPhut.shift();
    cnLive.BTCUSDT=Object.assign(cnLive.BTCUSDT||{},{c:+k.c,t:m.data.E})}
-  if(!cnVe)cnVe=setTimeout(cnVeLai,1500)}}
+  if(!cnVe)cnVe=setTimeout(cnVeLai,nhe()?4000:1500)}}
 function cnTrangThaiLive(){const e=$('#cnLiveTT');if(e)e.innerHTML=cnWsOK?'<span style="color:var(--ok)">● trực tiếp</span>':'<span class="mu">○ chưa kết nối giá trực tiếp</span>'}
-function cnVeLai(){cnVe=null;if(!cnMo()){if(cnWs){cnWs.onclose=null;cnWs.close();cnWs=null;cnWsOK=false}return}
+function cnVeLai(){cnVe=null;if(nhe()&&document.hidden)return;if(!cnMo()){if(cnWs){cnWs.onclose=null;cnWs.close();cnWs=null;cnWsOK=false}return}
  const q=$('#cnQuatO');if(q)q.innerHTML=cnQuat();const l=$('#cnLiveO');if(l)l.innerHTML=cnBangLive();
  if(cnHoiDL){const v=$('#cnHoiVe');if(v)v.innerHTML=cnVeHoi(cnHoiDL);cnCanhBaoHoi()}cnTrangThaiLive();cnVeTQ();cnCTBangVe();
  if(Date.now()-cnDGLuc>300000||(!cnDGLive&&Object.keys(cnLive).length)){cnDGLive=1;cnDienGiaiVe()}}
 let cnDGLive=0;
+// che do nhe: tat man hinh / chuyen ung dung -> ngat gia truc tiep; mo lai -> noi lai va ve ngay
+document.addEventListener('visibilitychange',()=>{if(!nhe())return;if(document.hidden){if(cnWs){cnWs.onclose=null;cnWs.close();cnWs=null;cnWsOK=false}}else{cnKetNoi();cnVeLai()}});
 function cnViTri(c,v){if(!v||c==null)return null;return c<v.q05?-2:c<v.q15?-1:c>v.q95?2:c>v.q85?1:0}
 const cnTenViTri={'-2':'dưới vùng 90%','-1':'dưới vùng 70%','0':'trong vùng 70%','1':'trên vùng 70%','2':'trên vùng 90%'};
 function cnBangLive(){const d=cnDL;if(!d)return '';if(!Object.keys(cnLive).length)return '<div class="mu">Chưa nhận được giá trực tiếp.</div>';

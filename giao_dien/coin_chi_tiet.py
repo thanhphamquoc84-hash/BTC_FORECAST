@@ -157,7 +157,7 @@ function cnCTWs(){const key=cnCT.sym+'@'+cnCT.khung;if(cnCTws&&cnCTwsKey==key&&c
  cnCTws.onmessage=ev=>{if(!cnMo()){cnCTws.onclose=null;cnCTws.close();cnCTws=null;return}let m;try{m=JSON.parse(ev.data)}catch(e){return}const k=m.k,d=cnCT.dl;
   if(!k||!d||!d.co||cnCTwsKey!=key)return;const p=[k.t,+k.o,+k.h,+k.l,+k.c,+k.q],a=d.nen;
   if(a.length&&a[a.length-1][0]==p[0])a[a.length-1]=p;else if(!a.length||p[0]>a[a.length-1][0])a.push(p);
-  cnLive[cnCT.sym]=Object.assign(cnLive[cnCT.sym]||{},{c:p[4],t:m.E});if(!cnCTve)cnCTve=setTimeout(()=>{cnCTve=null;cnCTVe()},1500)}}
+  cnLive[cnCT.sym]=Object.assign(cnLive[cnCT.sym]||{},{c:p[4],t:m.E});if(!cnCTve)cnCTve=setTimeout(()=>{cnCTve=null;if(!(nhe()&&document.hidden))cnCTVe()},nhe()?4000:1500)}}
 // ---- bieu do nen SVG ----
 function cnCTVe(){const d=cnCT.dl,e=$('#cnCTNen');if(!d||!d.co||!e)return;const a=d.nen,span=d.gio*3600000,W=760,H=330,L=64,R=150,T=12,B=26;
  if(!a.length){e.innerHTML='<span class="mu">Chưa có nến.</span>';return}

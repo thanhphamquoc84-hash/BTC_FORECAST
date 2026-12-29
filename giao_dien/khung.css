@@ -197,3 +197,10 @@ body.thu-gon .nv-ar{display:none}body.thu-gon .nav-grp.dong .nav-ds{display:bloc
 .tv-lenh.loss{border-left:3px solid var(--er)}.tv-lenh.win{border-left:3px solid var(--ok)}
 .tv-lenh-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .tv-ld{margin-top:6px;padding:7px 10px;border-radius:8px;background:var(--erbg);color:var(--er);font-size:12.5px;line-height:1.45}
+/* ---------- Che do nhe (29/12/2026): may yeu – bo hieu ung mo, bong, chuyen dong ---------- */
+.nhe *,.nhe *::before,.nhe *::after{transition:none!important;scroll-behavior:auto!important}
+.nhe .dot.pulse,.nhe .toast div{animation:none}
+.nhe{--sh:none}
+.nhe .save{backdrop-filter:none;background:var(--bg)}
+.nhe .toast div,.nhe .modal .box,.nhe body.menu-mo aside,.nhe #tabbar{box-shadow:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation-duration:.01s!important}}

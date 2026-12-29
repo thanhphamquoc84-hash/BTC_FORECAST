@@ -19,7 +19,7 @@ Hop dong 1 module trang (bien TRANG, giong v47):
 Chi nghe 127.0.0.1, kiem Host + header X-Lavita. Tuy chon mang noi bo (mat khau, chi xem) TAT mac dinh: xem mang_noi_bo.py.
 Chay: CHAY_GIAO_DIEN.bat  (hoac python giao_dien\khung.py [--cong 8766] [--khong_mo])
 """
-import glob, html, importlib, json, os, sys, threading, traceback, webbrowser
+import glob, gzip, html, importlib, json, os, sys, threading, traceback, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -128,6 +128,7 @@ async function taiTep(p,ten){const r=await fetch(p,{headers:{'X-Lavita':'1'}});i
 function toast(m,er){const d=document.createElement('div');d.textContent=m;if(er)d.className='er';$('#toast').append(d);setTimeout(()=>d.remove(),er?7000:3500)}
 function hoi(t,p,ok){$('#mT').textContent=t;$('#mP').textContent=p;$('#modal').classList.add('on');$('#mOk').onclick=()=>{$('#modal').classList.remove('on');ok()};$('#mNo').onclick=()=>$('#modal').classList.remove('on')}
 let trang='';const KHI_MO={};
+const nhe=()=>document.documentElement.classList.contains('nhe');
 '''
 
 JS_DIEU_HUONG = r'''
@@ -163,12 +164,23 @@ const TEN_NEN={'':'Nền: theo máy','sang':'Nền: sáng','toi':'Nền: tối'}
 function datNen(v){if(v)document.documentElement.dataset.theme=v;else delete document.documentElement.dataset.theme;$('#nutNen span').textContent=TEN_NEN[v||''];try{localStorage.setItem('nen',v||'')}catch(e){}}
 $('#nutNen').onclick=()=>{const v=document.documentElement.dataset.theme||'';datNen(v==''?'sang':v=='sang'?'toi':'')};
 datNen(document.documentElement.dataset.theme||'');
+const TEN_NHE={'':'Chế độ nhẹ: tự động','1':'Chế độ nhẹ: bật','0':'Chế độ nhẹ: tắt'};
+function nheTT(){let v='';try{v=localStorage.getItem('nhe')||''}catch(e){}$('#nutNhe span').textContent=TEN_NHE[v]+(nhe()?' ✓':'')}
+$('#nutNhe').onclick=()=>{let v='';try{v=localStorage.getItem('nhe')||''}catch(e){}v=v==''?'1':v=='1'?'0':'';try{localStorage.setItem('nhe',v)}catch(e){}
+ const bat=v=='1'||(v!='0'&&(matchMedia('(pointer:coarse)').matches||innerWidth<=760));document.documentElement.classList.toggle('nhe',bat);nheTT();
+ toast(bat?'Đã bật chế độ nhẹ: bớt hiệu ứng, giá trực tiếp cập nhật thưa hơn':'Đã tắt chế độ nhẹ')};
+nheTT();
 '''
 
-NEN_SOM = ("<script>try{const v=localStorage.getItem('nen');if(v)document.documentElement.dataset.theme=v}catch(e){}</script>")
+# Che do nhe (29/12/2026, may yeu): tu bat khi man hinh cam ung / hep; localStorage 'nhe' = '1' bat, '0' tat, '' tu dong.
+# Tat hieu ung mo/bong, ve lai gia truc tiep thua hon, ngat gia truc tiep khi tat man hinh / chuyen ung dung.
+NEN_SOM = ("<script>try{const v=localStorage.getItem('nen');if(v)document.documentElement.dataset.theme=v}catch(e){}"
+           "try{const n=localStorage.getItem('nhe')||'';if(n=='1'||(n!='0'&&(matchMedia('(pointer:coarse)').matches||innerWidth<=760)))"
+           "document.documentElement.classList.add('nhe')}catch(e){}</script>")
 ICON_MENU = SVG % '<path d="M3 6h18M3 12h18M3 18h18"/>'
 ICON_GON = SVG % '<path d="M15 18l-6-6 6-6"/>'
 ICON_NEN = SVG % '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
+ICON_NHE = SVG % '<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>'
 ICON_LOGO = SVG % '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>'
 MANIFEST_JSON = json.dumps({
     'name': 'Dự báo coin – LAVITA',
@@ -281,6 +293,7 @@ def trang_html():
             '<button class="side-tg" id="nutGon" title="Thu gọn / mở rộng menu">' + ICON_GON + '</button></div>\n'
             '<nav id="nav">' + nav + '</nav>\n'
             '<div class="side-foot"><div id="sideViec"></div>' + MANG_TT + the_tren +
+            '<a id="nutNhe" title="Chế độ nhẹ cho điện thoại yếu">' + ICON_NHE + '<span>Chế độ nhẹ</span></a>'
             '<a id="nutNen" title="Đổi nền sáng / tối">' + ICON_NEN + '<span>Nền: theo máy</span></a></div></aside>\n'
             '<div id="phu"></div>\n<main>\n<div id="dau"><button class="btn ghost" id="nutMenu" title="Menu">' + ICON_MENU + '</button><b id="dauTen"></b>'
             '<div class="tim">' + ICON_TIM + '<input id="timNhanh" type="search" placeholder="Tìm chức năng, vd: nến, cảnh báo…" autocomplete="off"><div id="timKq"></div></div>'
@@ -313,6 +326,12 @@ class H(BaseHTTPRequestHandler):
     def _gui(self, code, body, ctype='application/json; charset=utf-8', them=None):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode('utf-8')
+        them = dict(them or {})
+        if (len(body) > 1400 and ctype.split(';')[0] in ('text/html', 'application/json')
+                and 'Content-Encoding' not in them and 'gzip' in (self.headers.get('Accept-Encoding') or '')):
+            body = gzip.compress(body, 5)
+            them['Content-Encoding'] = 'gzip'
+            them['Vary'] = 'Accept-Encoding'
         try:
             self.send_response(code)
             self.send_header('Content-Type', ctype)

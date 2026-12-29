@@ -840,7 +840,7 @@ async function ntMo(){
   ntTai();
   ntTtCapNhat();
   if(ntTimer)clearInterval(ntTimer);
-  ntTimer=setInterval(()=>{if(trang==='nen-truc-tiep'&&ntTabChon==='bieudo')ntTai(true)},10000);
+  ntTimer=setInterval(()=>{if(!document.hidden&&trang==='nen-truc-tiep'&&ntTabChon==='bieudo')ntTai(true)},10000);
 }
 function ntChonKhung(k){
   ntKhungChon=k;
