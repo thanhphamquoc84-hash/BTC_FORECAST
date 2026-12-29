@@ -10,6 +10,7 @@ Phan B - Chi so dong pha / nguoc pha voi BTC:
   phai sinh BTC (phan mem tu luu): OI, funding, taker mua/ban, long/short dam dong + top trader, DVOL, dong tien ETF.
   Do: he so tuong quan cung ky (ngay / tuan / gio), % so ky cung chieu, on dinh qua tung nam, 90 ngay gan nhat,
   dan dat (chi so ky truoc -> BTC ky sau va nguoc lai). Nguong y nghia ~ 2/sqrt(n).
+Phan C - Dem nen ngay / tuan / thang + kiem dinh quy luat nen: quy_luat_nen.py (nen giao ngay Binance tu 08/2017).
 Tuong quan khong phai nhan qua. Chay: .venv\Scripts\python.exe giao_dien\thong_ke_dong_pha.py [ra.pdf]
 """
 import json, math, os, sqlite3, sys, time, urllib.parse, urllib.request
@@ -288,7 +289,7 @@ def on_dinh(k):
 
 
 # ------------------------------------------------------------------ PDF
-def tao_pdf(dl, A, ket, duong):
+def tao_pdf(dl, A, ket, duong, nen=None):
     import matplotlib
     matplotlib.use('Agg')
     from matplotlib.backends.backend_pdf import PdfPages
@@ -401,6 +402,14 @@ def tao_pdf(dl, A, ket, duong):
                 '; '.join('%s r = %s' % (k['ten'], rr(k['theo'])) for k in theo) or 'không có'), MO),
             ('Gần như không liên quan (|r| < 0,1): %s.' % ', '.join(k['ten'] for k in khong), MO),
         ]
+        if nen:
+            d3 = [nen['dem'][k] for k in ('1d', '1w', '1M')]
+            dat = [k for k in nen['ql']['ds'] if k['loai'] == 'dat']
+            kl.insert(2, ('Đếm nến từ 08/2017: %s. Quy luật rõ nhất: biến động mạnh kéo theo biến động mạnh (tương quan biên độ nến ngày %s). Về hướng, %s.' % (
+                '; '.join('%s nến %s (%s%% xanh)' % ('{:,}'.format(d['n']).replace(',', '.'), t, so(d['xanh'] / d['n'] * 100, 1)) for d, t in zip(d3, ('ngày', 'tuần', 'tháng'))),
+                so(nen['ql']['cum'][0]['r']),
+                ('chỉ %d/%d giả thuyết đạt kiểm định: ' % (len(dat), len(nen['ql']['ds'])) + '; '.join('%s → nến sau xanh %s%%' % (k['ten'].lower(), so(k['xanh'], 1)) for k in dat[:3]))
+                if dat else 'không giả thuyết nào đạt kiểm định'), NHAN))
         T.ket_luan(kl)
         T.ke()
 
@@ -446,12 +455,19 @@ def tao_pdf(dl, A, ket, duong):
                [0.2, 0.11, 0.11, 0.11, 0.1, 0.11, 0.11, 0.15], co=6.9, mau_hang=mau)
         T.ke()
 
-        # 4) dong pha
-        T.chu('4) CHỈ SỐ ĐỒNG PHA / NGƯỢC PHA VỚI BTC', co=9.6, dam=True, mau=NHAN)
+        # 4) dem nen + 5) quy luat nen (thieu mang -> ghi ro, phan khac van lap)
+        if nen:
+            phan_nen(T, nen, so, pt, (XANH, DO, NHAN, MO))
+        else:
+            T.chu('4–5) ĐẾM NẾN VÀ QUY LUẬT NẾN: không lấy được nến giao ngay Binance lúc lập báo cáo.', co=8, mau=MO)
+            T.ke()
+
+        # 6) dong pha
+        T.chu('6) CHỈ SỐ ĐỒNG PHA / NGƯỢC PHA VỚI BTC', co=9.6, dam=True, mau=NHAN)
         T.chu('r = hệ số tương quan (−1 → +1) giữa thay đổi của chỉ số và thay đổi giá BTC CÙNG KỲ. |r| ≥ 0,5 mạnh; 0,3–0,5 vừa; 0,1–0,3 yếu. '
               '"Cùng chiều" = % số kỳ hai bên cùng tăng hoặc cùng giảm (50% = ngẫu nhiên). Vĩ mô so theo ngày giao dịch Mỹ (BTC lúc 21:00 UTC ≈ giờ đóng cửa).',
               co=7, mau=MO)
-        hinh(T, ve_tuong_quan, 2.9)
+        hinh(T, ve_tuong_quan, 2.45)
         hang, mau = [], []
         for k in ket:
             nh, m = xep_loai(k)
@@ -466,8 +482,8 @@ def tao_pdf(dl, A, ket, duong):
         hinh(T, ve_nam, 1.9)
         T.ke()
 
-        # 5) dan dat
-        T.chu('5) AI DẪN DẮT AI? (tương quan lệch 1 kỳ)', co=9.6, dam=True, mau=NHAN)
+        # 7) dan dat
+        T.chu('7) AI DẪN DẮT AI? (tương quan lệch 1 kỳ)', co=9.6, dam=True, mau=NHAN)
         hang, mau = [], []
         for k in ket:
             ng = 2 / math.sqrt(k['n'])
@@ -482,14 +498,89 @@ def tao_pdf(dl, A, ket, duong):
               co=6.8, mau=MO)
         T.ke()
 
-        # 6) doc
-        T.chu('6) ĐỌC KẾT QUẢ', co=9.6, dam=True, mau=NHAN)
+        # 8) doc
+        T.chu('8) ĐỌC KẾT QUẢ', co=9.6, dam=True, mau=NHAN)
         for s in doc_ket_qua(A, ket):
             T.chu('• ' + s, co=7.6)
         T.chu('• Hạn chế: tương quan ≠ nhân quả; tương quan thay đổi theo giai đoạn (xem biểu đồ theo năm); vĩ mô chỉ có ngày giao dịch Mỹ (bỏ cuối tuần); '
               'số liệu OI / long-short / taker trước 09/2020 không có; ETF từ 01/2024.', co=7.6, mau=MO)
         T.xong()
     return duong
+
+
+def phan_nen(T, N, so, pt, mau_):
+    """Muc 4 (dem nen) + 5 (quy luat) - so lieu tu quy_luat_nen.lap()."""
+    from quy_luat_nen import KHUNG
+    XANH, DO, NHAN, MO = mau_
+    ng_ = lambda n: '{:,}'.format(n).replace(',', '.')
+    D = [N['dem'][iv] for iv, _ in KHUNG]
+    kieu = ['%d/%m/%Y', '%d/%m/%Y', '%m/%Y']
+    T.can(2.6)
+    T.chu('4) ĐẾM NẾN NGÀY – TUẦN – THÁNG (BTCUSDT giao ngay Binance, từ %s, chỉ nến đã đóng)' % D[0]['tu'].strftime('%d/%m/%Y'), co=9.6, dam=True, mau=NHAN)
+    hang = [
+        ['Tổng số nến đã đóng'] + [ng_(d['n']) for d in D],
+        ['Nến xanh (tăng)'] + ['%s (%s%%)' % (ng_(d['xanh']), so(d['xanh'] / d['n'] * 100, 1)) for d in D],
+        ['Nến đỏ (giảm)'] + ['%s (%s%%)' % (ng_(d['do']), so(d['do'] / d['n'] * 100, 1)) for d in D],
+        ['TB nến xanh / nến đỏ'] + ['%s / %s' % (pt(d['tb_xanh']), pt(d['tb_do'])) for d in D],
+        ['Tăng mạnh nhất'] + ['%s (%s)' % (pt(d['max_tang'][0], 1), d['max_tang'][1].strftime(k)) for d, k in zip(D, kieu)],
+        ['Giảm mạnh nhất'] + ['%s (%s)' % (pt(d['max_giam'][0], 1), d['max_giam'][1].strftime(k)) for d, k in zip(D, kieu)],
+        ['Chuỗi dài nhất xanh / đỏ'] + ['%d / %d %s' % (d['chuoi_xanh'], d['chuoi_do'], t) for d, (_, t) in zip(D, KHUNG)],
+        ['Chuỗi hiện tại'] + ['%d %s %s' % (d['hien_tai'][1], t, 'xanh' if d['hien_tai'][0] else 'đỏ') for d, (_, t) in zip(D, KHUNG)],
+    ]
+    T.bang(['', 'Nến ngày', 'Nến tuần', 'Nến tháng'], hang, [0.25, 0.25, 0.25, 0.25], co=7, mau_hang=[None, XANH, DO, None, XANH, DO, None, NHAN])
+    T.cach(0.06)
+    T.can(1.8)
+    nam = sorted(D[0]['nam'])
+    hang = [[str(y)] + ['%d / %d' % d['nam'].get(y, (0, 0)) for d in D] for y in nam]
+    T.bang(['Năm (xanh / đỏ)', 'Nến ngày', 'Nến tuần', 'Nến tháng'], hang, [0.25, 0.25, 0.25, 0.25], co=6.8)
+    T.chu('Nến mở / đóng 07:00 giờ VN; tuần từ thứ 2, xếp vào năm của ngày mở nến; tuần và tháng đầu tiên không trọn kỳ; năm nay tính đến nến đã đóng.', co=6.8, mau=MO)
+    T.ke()
+
+    Q = N['ql']
+    dat = [k for k in Q['ds'] if k['loai'] == 'dat']
+    td = [k for k in Q['ds'] if k['loai'] == 'theo_doi']
+    T.can(2.4)
+    T.chu('5) QUY LUẬT NẾN – ĐÃ THỬ %d GIẢ THUYẾT VỀ HƯỚNG' % len(Q['ds']), co=9.6, dam=True, mau=NHAN)
+    T.chu('a) Biến động mạnh kéo theo biến động mạnh (không cho biết hướng)', co=8, dam=True)
+    T.bang(['Khung', 'Số nến', 'Tương quan biên độ kỳ này → kỳ sau', 'Biên độ TB sau kỳ thuộc 20% mạnh nhất', 'Biên độ TB các kỳ khác'],
+           [[c['khung'].capitalize(), ng_(c['n']), so(c['r']), so(c['sau_manh'], 1) + '%', so(c['con_lai'], 1) + '%'] for c in Q['cum']],
+           [0.1, 0.1, 0.28, 0.3, 0.22], co=6.8)
+    kem = [c['khung'] for c in Q['cum'] if c['sau_manh'] <= c['con_lai']]
+    if kem:
+        T.chu('Khung %s: tương quan vẫn dương nhưng nhóm sau kỳ biến động mạnh không rộng hơn → hiệu ứng chưa rõ (ít nến).' % ', '.join(kem), co=6.8, mau=MO)
+    T.cach(0.05)
+    T.chu('b) Hướng nến: giả thuyết đạt kiểm định hoặc đáng theo dõi', co=8, dam=True)
+    if dat or td:
+        T.bang(['Khi nào', 'Số lần', '% xanh', 'Còn lại', 'TB nhóm', 'TB còn lại', 'q', 'Hai nửa cùng chiều', 'Kết luận'],
+               [[k['ten'], ng_(k['n']), so(k['xanh'], 1) + '%', so(k['con_lai'], 1) + '%', pt(k['tb']), pt(k['tb_con_lai']), so(k['q'], 3),
+                 'có' if k['on_dinh'] else 'không', 'ĐẠT' if k['loai'] == 'dat' else 'chưa đủ'] for k in dat + td],
+               [0.27, 0.07, 0.08, 0.08, 0.09, 0.09, 0.07, 0.14, 0.11], co=6.6, mau_hang=[NHAN if k['loai'] == 'dat' else None for k in dat + td])
+    else:
+        T.chu('Không giả thuyết nào vượt ngưỡng.', co=7.4)
+    T.chu('% xanh là của nến KẾ TIẾP (với "Nến ngày / tháng …" là của chính nến đó). q = tỷ lệ phát hiện nhầm ước tính, đã hiệu chỉnh vì thử nhiều giả thuyết; ĐẠT = q < 0,05 và hai nửa '
+          'giai đoạn cùng chiều. "Chưa đủ" = trông có vẻ có, nhưng thử nhiều giả thuyết thì tự nhiên cũng gặp vài kết quả như vậy.', co=6.8, mau=MO)
+    for k in dat:
+        T.chu('• %s: chênh lợi nhuận TB chỉ %s mỗi nến so với phần còn lại, chưa trừ phí giao dịch.' % (k['ten'], pt(k['tb'] - k['tb_con_lai'])), co=7.4)
+    T.chu('• %d giả thuyết còn lại (màu nến tuần / tháng trước, chuỗi, nến lớn, MA dài, tháng trong năm…): không thấy khác ngẫu nhiên.' % (len(Q['ds']) - len(dat) - len(td)), co=7.4)
+    W = Q['tuan']
+    if W:
+        T.cach(0.05)
+        T.can(1.5)
+        T.chu('c) Đáy / đỉnh tuần rơi vào thứ mấy (%d tuần đủ 7 ngày)' % W['n'], co=8, dam=True)
+        T.bang(['% số tuần'] + THU,
+               [['Đáy tuần'] + [so(v, 1) for v in W['day']], ['  nếu ngẫu nhiên'] + [so(v, 1) for v in W['day_nn']],
+                ['Đỉnh tuần'] + [so(v, 1) for v in W['dinh']], ['  nếu ngẫu nhiên'] + [so(v, 1) for v in W['dinh_nn']]],
+               [0.2] + [0.114] * 7, co=6.8, mau_hang=[None, MO, None, MO])
+        ra = ['%s %s %s%% (ngẫu nhiên %s%%)' % (ten, THU[i].lower(), so(a[i], 1), so(b[i], 1))
+              for ten, a, b, z in (('đáy tuần', W['day'], W['day_nn'], W['z_day']), ('đỉnh tuần', W['dinh'], W['dinh_nn'], W['z_dinh'])) for i in range(7) if abs(z[i]) >= 3]
+        T.chu('Lệch rõ so với ngẫu nhiên: %s. Phải hết tuần mới biết ngày nào là đáy / đỉnh; một phần do cuối tuần giá đi hẹp.' % ('; '.join(ra) or 'không có'), co=6.8, mau=MO)
+    if N['dang']:
+        T.cach(0.03)
+        for t, xanh, n, k in N['dang']:
+            T.chu('• Đang có %d nến %s %s liên tiếp – "%s": nến sau xanh %s%% (%s lần), còn lại %s%% → %s.' % (
+                n, t, 'xanh' if xanh else 'đỏ', k['ten'].lower(), so(k['xanh'], 1), ng_(k['n']), so(k['con_lai'], 1),
+                {'dat': 'đạt kiểm định nhưng mức chênh nhỏ', 'theo_doi': 'chưa đủ bằng chứng', 'khong': 'không khác ngẫu nhiên'}[k['loai']]), co=7.4, mau=NHAN)
+    T.ke()
 
 
 def doc_ket_qua(A, ket):
@@ -553,8 +644,15 @@ def main(argv):
     A = bien_dong_thoi_gian(dl)
     print('BUOC Tính đồng pha / ngược pha…', flush=True)
     ket = dong_pha(dl)
+    print('BUOC Đếm nến và kiểm định quy luật…', flush=True)
+    try:
+        import quy_luat_nen
+        nen = quy_luat_nen.lap()
+    except Exception as e:      # noqa: BLE001 - mat mang -> bo muc nay, phan khac van lap
+        print('BO QUA dem nen', e, flush=True)
+        nen = None
     print('BUOC Dựng PDF…', flush=True)
-    tao_pdf(dl, A, ket, ra)
+    tao_pdf(dl, A, ket, ra, nen)
     print('XONG ' + ra, flush=True)
     return dl, A, ket
 

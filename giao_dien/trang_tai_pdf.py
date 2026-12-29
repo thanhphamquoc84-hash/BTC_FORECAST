@@ -153,7 +153,7 @@ HTML = r'''
         <span class="mu sm" id="pdfLapTT"></span>
       </div>
       <div style="font-weight:600;margin-top:14px">Thống kê biến động &amp; chỉ số đồng pha</div>
-      <div class="mu sm">BTC theo giờ trong ngày, thứ trong tuần, 12 tuần gần nhất; tương quan với ETH/altcoin, chứng khoán Mỹ, DXY, vàng, dầu, lợi suất, VIX,
+      <div class="mu sm">BTC theo giờ trong ngày, thứ trong tuần, 12 tuần gần nhất; đếm nến ngày / tuần / tháng và quy luật nến đã kiểm định; tương quan với ETH/altcoin, chứng khoán Mỹ, DXY, vàng, dầu, lợi suất, VIX,
         OI, funding, long/short, DVOL, ETF – chỉ số nào cùng chiều / ngược chiều / đi trước. Khoảng 1 phút.</div>
       <div class="row" style="gap:10px;margin-top:8px">
         <button class="btn sm" id="pdfLapDp" onclick="pdfLap('dong_pha')">Lập thống kê</button>
