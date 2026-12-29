@@ -34,6 +34,24 @@ STRIDE = {"1h": 1, "4h": 1, "8h": 1, "1d": 2, "1w": 6, "1m": 24}
 KHUNG_CHI_NEN = ("1w",)
 
 
+def so_luong() -> int:
+    """So luong OpenMP cho gradient boosting (bien moi truong BTCF_SO_LUONG, mac dinh 1).
+
+    29/12/2026: khi may ban (OCR, prevhost... chiem het CPU), sklearn chay da luong mac dinh bi cac luong cho nhau:
+    tu kiem kiem dinh lui 1 luong mat 92 giay, 2 luong va mac dinh (6 luong) qua 10-15 phut. Mac dinh 1 luong de on dinh;
+    may ranh muon nhanh hon thi dat BTCF_SO_LUONG=2..6."""
+    try:
+        return max(1, int(os.environ.get("BTCF_SO_LUONG", "1")))
+    except ValueError:
+        return 1
+
+
+def gioi_han_luong():
+    """Ngu canh gioi han luong OpenMP cua sklearn trong khoi lenh (khong anh huong BLAS cua numpy)."""
+    from threadpoolctl import threadpool_limits
+    return threadpool_limits(limits=so_luong(), user_api="openmp")
+
+
 def chon_vung_hoc_may(horizon: str, s_ml: float, s_base: float) -> bool:
     """Dùng vùng học máy khi interval score tốt hơn vùng nền ít nhất 1% và khung không nằm trong KHUNG_CHI_NEN."""
     return horizon not in KHUNG_CHI_NEN and s_ml < s_base * 0.99
@@ -174,7 +192,8 @@ class HorizonModel:
     # ---------- dự báo ----------
     def z_quantiles(self, X: pd.DataFrame) -> np.ndarray:
         if self.use_ml_bands:
-            raw = np.column_stack([self.qmodels[q].predict(X[self.features]) for q in QS])
+            with gioi_han_luong():
+                raw = np.column_stack([self.qmodels[q].predict(X[self.features]) for q in QS])
             a = self.adj["ml"]
         else:
             raw = np.tile(self.base_q, (len(X), 1))
@@ -190,12 +209,18 @@ class HorizonModel:
     def p_up(self, X: pd.DataFrame) -> np.ndarray:
         if self.clf is None or self.k_up == 0:
             return np.full(len(X), self.base_rate)
-        p = self.clf.predict_proba(X[self.features])[:, 1]
+        with gioi_han_luong():
+            p = self.clf.predict_proba(X[self.features])[:, 1]
         return np.clip(self.base_rate + self.k_up * (p - self.base_rate), 0.01, 0.99)
 
 
 # ======================= huấn luyện =======================
 def train_horizon(feat: pd.DataFrame, horizon: str, cfg: Config) -> HorizonModel:
+    with gioi_han_luong():
+        return _train_horizon(feat, horizon, cfg)
+
+
+def _train_horizon(feat: pd.DataFrame, horizon: str, cfg: Config) -> HorizonModel:
     h = HORIZONS[horizon]
     cols = feature_columns(feat)
     t0 = time.time()
