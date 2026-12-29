@@ -40,25 +40,25 @@ KHE = {   # cho cam co dinh tren menu: neu module chua co -> trang "chua cai"
                      icon=SVG % '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
 }
 
-NHOM_MENU = [   # Phan lai chuc nang gon gang: nhom 'Chinh' mo san, cac nhom nang cao dong gon (bam ten nhom de mo)
-    ('Chính', ['nhanh', 'nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam', 'ro-long-short', 'san-binance', 'khang-cu-ho-tro', 'tu-van-tn', 'coin', 'chi-so-binance', 'xu-huong', 'tai-pdf']),
-    ('Phân tích sâu', ['chien-luoc', 'chi-tiet', 'vung-gia', 'boi-canh', 'adx', 'chi-so', 'tinh-huong', 'bao-cao-tuan']),
-    ('Cảnh báo – Quyết định', ['canh-bao-tm', 'canh-bao', 'quyet-dinh', 'cong-cu']),
-    ('Hệ thống', ['nguoi-dung', 'suc-khoe', 'van-hanh', 'cai-dat']),
-    ('Nghiên cứu – Giải thích', ['nghien-cuu', 'tu-dien', 'y-nghia', 'hoi-dap']),
+# CAU TRUC MENU DUY NHAT (29/12/2026): menu ben tren may tinh va 4 tab day tren dien thoai dung chung 1 bang.
+# (ten nhom, ma tab dien thoai | None = nam trong 'Them', ten tab, icon tab, cac trang theo thu tu)
+CAU_TRUC_MENU = [
+    ('Tổng quan', 'nha', 'Trang chủ', '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>',
+     ['nhanh', 'tu-van-tn', 'canh-bao-tm', 'bao-cao-tuan', 'tai-pdf']),
+    ('Thị trường', 'tt', 'Thị trường', '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+     ['coin', 'chi-so-binance', 'xu-huong', 'chi-tiet', 'vung-gia', 'boi-canh', 'adx', 'chi-so']),
+    ('Nến & AI', 'nen', 'Nến & AI', '<path d="M7 4v16"/><rect x="5" y="8" width="4" height="6" rx="1"/><path d="M17 4v16"/><rect x="15" y="10" width="4" height="7" rx="1"/>',
+     ['nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam', 'khang-cu-ho-tro']),
+    ('Giao dịch', 'gd', 'Giao dịch', '<path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>',
+     ['san-binance', 'ro-long-short', 'chien-luoc', 'quyet-dinh', 'tinh-huong', 'canh-bao', 'cong-cu']),
+    ('Nghiên cứu – Giải thích', None, '', '', ['nghien-cuu', 'tu-dien', 'y-nghia', 'hoi-dap']),
+    ('Hệ thống', None, '', '', ['nguoi-dung', 'suc-khoe', 'van-hanh', 'cai-dat']),
 ]
+NHOM_MENU = [(ten, ds) for ten, _, _, _, ds in CAU_TRUC_MENU]
+SO_NHOM_MO = 4          # menu ben: 4 nhom dau mo san, nhom sau dong gon (bam ten nhom de mo; tu mo khi vao trang trong nhom)
 TEN_MENU = {'coin': 'Bảng giá & Dự báo', 'canh-bao': 'Cảnh báo tự đặt', 'y-nghia': 'Đọc bảng dự báo'}
 # Dien thoai: thanh day 4 tab + 'Them'; moi tab co dai tab con cuon ngang o tren (trang khong thuoc tab nao -> nam trong 'Them')
-TAB_DT = [
-    ('nha', 'Trang chủ', '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>',
-     ['nhanh', 'tu-van-tn', 'canh-bao-tm', 'bao-cao-tuan', 'tai-pdf']),
-    ('tt', 'Thị trường', '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
-     ['coin', 'chi-so-binance', 'xu-huong', 'chi-tiet', 'vung-gia', 'boi-canh', 'adx', 'chi-so']),
-    ('nen', 'Nến & AI', '<path d="M7 4v16"/><rect x="5" y="8" width="4" height="6" rx="1"/><path d="M17 4v16"/><rect x="15" y="10" width="4" height="7" rx="1"/>',
-     ['nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam', 'khang-cu-ho-tro']),
-    ('gd', 'Giao dịch', '<path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>',
-     ['san-binance', 'ro-long-short', 'chien-luoc', 'quyet-dinh', 'tinh-huong', 'canh-bao', 'cong-cu']),
-]
+TAB_DT = [(ma_tab, ten_tab, ic, ds) for _, ma_tab, ten_tab, ic, ds in CAU_TRUC_MENU if ma_tab]
 TEN_NGAN = {'nhanh': 'Tổng quan', 'tu-van-tn': 'Tư vấn 15m', 'canh-bao-tm': 'Cảnh báo', 'tai-pdf': 'Báo cáo PDF',
             'coin': 'Bảng giá', 'nen-truc-tiep': 'Trực tiếp & AI', 'mau-nen-tang': 'Nến tăng', 'mau-nen-giam': 'Nến giảm',
             'khang-cu-ho-tro': 'Kháng cự – Hỗ trợ', 'ro-long-short': 'Rổ Long/Short', 'san-binance': 'Tài khoản', 'chi-so-binance': 'Chỉ số Binance', 'canh-bao': 'Cảnh báo tự đặt'}
@@ -239,7 +239,7 @@ def trang_html():
         if nh != nhom_truoc:
             if nhom_truoc is not None:
                 nav += '</div></div>'
-            cls_g = 'nav-grp luon-mo' if idx_nhom == 0 else 'nav-grp dong'
+            cls_g = 'nav-grp' if idx_nhom < SO_NHOM_MO else 'nav-grp dong'
             nav += '<div class="%s"><div class="nav-nhom"><span>%s</span><i class="nv-ar">▾</i></div><div class="nav-ds">' % (cls_g, html.escape(nh))
             nhom_truoc = nh
             idx_nhom += 1

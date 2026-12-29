@@ -53,7 +53,14 @@ class TestKhung(unittest.TestCase):
             self.assertIn(s, d)
         # moi muc menu theo ke hoach, dung thu tu; moi muc co <section id="p-...">
         menu = [m[1] for m in K.muc_menu()]
-        self.assertEqual(menu, ['nhanh', 'nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam', 'ro-long-short', 'san-binance', 'khang-cu-ho-tro', 'tu-van-tn', 'coin', 'chi-so-binance', 'xu-huong', 'tai-pdf', 'chien-luoc', 'chi-tiet', 'vung-gia', 'boi-canh', 'adx', 'chi-so', 'tinh-huong', 'bao-cao-tuan', 'canh-bao-tm', 'canh-bao', 'quyet-dinh', 'cong-cu', 'nguoi-dung', 'suc-khoe', 'van-hanh', 'cai-dat', 'nghien-cuu', 'tu-dien', 'y-nghia', 'hoi-dap'])
+        self.assertEqual(menu, ['nhanh', 'tu-van-tn', 'canh-bao-tm', 'bao-cao-tuan', 'tai-pdf',
+                                'coin', 'chi-so-binance', 'xu-huong', 'chi-tiet', 'vung-gia', 'boi-canh', 'adx', 'chi-so',
+                                'nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam', 'khang-cu-ho-tro',
+                                'san-binance', 'ro-long-short', 'chien-luoc', 'quyet-dinh', 'tinh-huong', 'canh-bao', 'cong-cu',
+                                'nghien-cuu', 'tu-dien', 'y-nghia', 'hoi-dap',
+                                'nguoi-dung', 'suc-khoe', 'van-hanh', 'cai-dat'])
+        # menu may tinh va 4 tab dien thoai dung chung 1 cau truc
+        self.assertEqual([ds for _, ds in K.NHOM_MENU[:4]], [ds for _, _, _, ds in K.TAB_DT])
         for ma in menu:
             self.assertIn('data-p="%s"' % ma, d)
             self.assertEqual(d.count('id="p-%s"' % ma), 1, ma)

@@ -1,6 +1,6 @@
 # Mục lục – việc gì nằm ở đâu (bản 21/11/2026)
 
-Tham khảo, không phải khuyến nghị đầu tư. Phần mềm chỉ đọc dữ liệu thị trường công khai, không nối sàn, không đặt lệnh.
+Tham khảo, không phải khuyến nghị đầu tư. Phần mềm đọc dữ liệu thị trường công khai; riêng trang **Giao dịch › Tài khoản Binance** nối tài khoản Binance Futures của anh (mặc định testnet, tắt đặt lệnh – bật trong `.env`).
 
 ## 1. Tôi muốn… thì xem ở đâu
 
@@ -22,18 +22,21 @@ Tham khảo, không phải khuyến nghị đầu tư. Phần mềm chỉ đọc
 | Biết máy có chạy đều không | Hệ thống › Vận hành | `/suckhoe` |
 | Hiểu một chỉ số đo gì, đọc thế nào | Giải thích › Từ điển chỉ số | `/giaithich rsi` |
 
-## 2. Menu giao diện (6 nhóm)
+## 2. Menu giao diện (6 nhóm – cập nhật 29/12/2026)
 
-| Nhóm | Trang |
+Máy tính (menu bên) và điện thoại (4 tab dưới + "Thêm") dùng **chung một cấu trúc**, khai báo một lần ở `CAU_TRUC_MENU` trong `giao_dien\khung.py`.
+
+| Nhóm (tab điện thoại) | Trang |
 |---|---|
-| Tổng quan | Tổng quan · Chi tiết coin · Báo cáo tuần |
-| Tín hiệu | Xu hướng · Bối cảnh · Chỉ số & xác suất đúng · Tình huống & đáy / đỉnh · Chiến lược theo coin |
-| Cảnh báo | Cảnh báo tự động · Cảnh báo tự đặt |
-| Quyết định | Ra quyết định · Công cụ rủi ro |
-| Hệ thống | Sức khỏe mô hình · Vận hành · Cài đặt / Chạy |
-| Giải thích | Từ điển chỉ số · Đọc bảng dự báo · Hỏi – đáp |
+| Tổng quan (Trang chủ) | Trang chủ · Tư vấn trong ngày · Cảnh báo tự động · Báo cáo tuần · Tải báo cáo PDF |
+| Thị trường | Bảng giá & Dự báo · Chỉ số Binance · Xu hướng · Chi tiết coin · Vùng giá · Bối cảnh · ADX · Chỉ số & xác suất đúng |
+| Nến & AI | Nến trực tiếp & AI · Mẫu hình nến tăng · Mẫu hình nến giảm · Kháng cự & Hỗ trợ |
+| Giao dịch | Tài khoản Binance · Rổ Long / Short · Chiến lược theo coin · Ra quyết định · Tình huống & đáy / đỉnh · Cảnh báo tự đặt · Công cụ rủi ro |
+| Nghiên cứu – Giải thích (trong "Thêm") | Nghiên cứu · Từ điển chỉ số · Đọc bảng dự báo · Hỏi – đáp |
+| Hệ thống (trong "Thêm") | Người dùng · Sức khỏe mô hình · Vận hành · Cài đặt / Chạy |
 
-Thứ tự nhóm khai báo ở `NHOM_MENU` trong `giao_dien\khung.py`. Trang mới chưa xếp nhóm sẽ hiện ở nhóm "Khác" cuối menu.
+Trên máy tính 4 nhóm đầu mở sẵn, 2 nhóm cuối thu gọn. Trang mới chưa xếp nhóm sẽ hiện ở nhóm "Khác" cuối menu.
+Hai trang Mẫu hình nến tăng / giảm dùng chung `giao_dien\mau_nen_chung.py` (tính toán + khuôn giao diện); mỗi trang chỉ giữ nội dung riêng.
 
 ## 3. Mã nguồn theo thư mục
 

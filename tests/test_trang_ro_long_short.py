@@ -12,7 +12,7 @@ import trang_ro_long_short as RLS  # noqa: E402
 class TestTrangRoLongShort(unittest.TestCase):
     def test_hop_dong_va_menu(self):
         K.chuan_bi()
-        self.assertEqual(K.nhom_cua('ro-long-short')[2], 'Chính')
+        self.assertEqual(K.nhom_cua('ro-long-short')[2], 'Giao dịch')
         self.assertIn('id="p-ro-long-short"', K.HTML)
         self.assertIn('data-p="ro-long-short"', K.HTML)
         self.assertIn('khoi_tao', RLS.TRANG['get'])

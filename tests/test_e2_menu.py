@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """E2 - menu theo nhom, trang 'Tinh huong & day / dinh', tro giup bot theo nhom. Chi thu vien chuan (giao dien chay khong co pandas)."""
+import html
 import os, sqlite3, sys, tempfile, unittest
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,11 +22,11 @@ class Menu(unittest.TestCase):
 
     def test_menu_co_tieu_de_nhom_dung_thu_tu(self):
         h = K.HTML
-        vt = [h.index('<div class="nav-nhom"><span>%s</span>' % ten) for ten, _ in K.NHOM_MENU]
+        vt = [h.index('<div class="nav-nhom"><span>%s</span>' % html.escape(ten)) for ten, _ in K.NHOM_MENU]
         self.assertEqual(vt, sorted(vt))
         self.assertEqual(h.count('class="nav-nhom"'), len(K.NHOM_MENU))        # khong co nhom 'Khac' khi moi trang da xep
         self.assertLess(h.index('data-p="xu-huong"'), h.index('data-p="tinh-huong"'))
-        self.assertLess(h.index('data-p="tinh-huong"'), h.index('data-p="canh-bao-tm"'))
+        self.assertLess(h.index('data-p="canh-bao-tm"'), h.index('data-p="xu-huong"'))       # Tong quan truoc Thi truong
         self.assertIn('Cảnh báo tự đặt', h)                                    # ten ro nghia hon de khong lan voi 'Canh bao tu dong'
         with open(os.path.join(GOC, 'giao_dien', 'khung.css'), encoding='utf-8') as f:
             self.assertIn('.nav-nhom{', f.read())

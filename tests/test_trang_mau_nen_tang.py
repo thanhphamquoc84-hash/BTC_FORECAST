@@ -13,7 +13,7 @@ import trang_mau_nen_tang as MNT  # noqa: E402
 class TestTrangMauNenTang(unittest.TestCase):
     def test_hop_dong_va_menu(self):
         K.chuan_bi()
-        self.assertEqual(K.nhom_cua('mau-nen-tang')[2], 'Chính')
+        self.assertEqual(K.nhom_cua('mau-nen-tang')[2], 'Nến & AI')
         self.assertIn('id="p-mau-nen-tang"', K.HTML)
         self.assertIn('data-p="mau-nen-tang"', K.HTML)
         self.assertEqual(MNT.TRANG['ma'], 'mau-nen-tang')

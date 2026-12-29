@@ -261,7 +261,7 @@ class TestTrangVaKhung(unittest.TestCase):
         K.chuan_bi()
         self.assertTrue(T.TRANG['chi_admin'])
         self.assertIn('id="p-san-binance"', K.HTML)
-        self.assertEqual(K.nhom_cua('san-binance')[2], 'Chính')
+        self.assertEqual(K.nhom_cua('san-binance')[2], 'Giao dịch')
         self.assertNotIn('BINANCE_API_SECRET=' + 'x', K.HTML)
 
     def test_chua_co_key_khong_goi_mang(self):
