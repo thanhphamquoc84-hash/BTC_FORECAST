@@ -4,7 +4,9 @@ BTC_FORECAST - TRANG "NHAN DINH COIN" (30/12/2026): bam 1 nut -> nhan dinh 1 coi
 """
 import threading, time
 
+import ho_so_coin as HS
 import mau_infographic as MI
+import nguyen_nhan as NN
 import nhan_dinh_coin as N
 
 SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">%s</svg>'
@@ -25,32 +27,38 @@ def api_chay(d):
 _AI = {}                    # id -> 'dang' | loi (Google AI chay nen: 10 - 90 giay)
 
 
-def _chay_ai(i):
+def _chay_ai(khoa, viec):
     try:
-        N.lam_ai(i)
-        _AI.pop(i, None)
+        viec(khoa[1])
+        _AI.pop(khoa, None)
+        HS.tu_luu(khoa[1])
     except Exception as e:      # noqa: BLE001 - bao loi ra giao dien
-        _AI[i] = 'Google AI lỗi: %s' % e
+        _AI[khoa] = 'Google AI lỗi: %s' % e
 
 
-def api_ai(d):
+def api_ai(d, ten='ai', viec=None):
     i = int(d.get('id') or 0)
+    khoa = (ten, i)
     N.xem(i)
     with _KHOA:
         if 'dang' in _AI.values():
             raise RuntimeError('Google AI đang viết một bản khác – đợi xong rồi thử lại.')
-        _AI[i] = 'dang'
-    threading.Thread(target=_chay_ai, args=(i,), daemon=True).start()
+        _AI[khoa] = 'dang'
+    threading.Thread(target=_chay_ai, args=(khoa, viec or N.lam_ai), daemon=True).start()
     return dict(ok=True)
+
+
+def api_nguyen_nhan(d):
+    return api_ai(d, 'nn', NN.lam)
 
 
 def api_ai_tt(q):
     i = int(q.get('id') or 0)
-    v = _AI.get(i)
+    v = _AI.get(('nn' if q.get('viec') == 'nn' else 'ai', i))
     if v:
         return dict(dang=v == 'dang', loi='' if v == 'dang' else v)
     k = N.xem(i)
-    return dict(dang=False, loi='', ai=k['ai'], doi_chieu=k['doi_chieu'])
+    return dict(dang=False, loi='', ai=k['ai'], doi_chieu=k['doi_chieu'], nguyen_nhan=k['nguyen_nhan'])
 
 
 def api_ds_coin(q=None):
@@ -67,6 +75,11 @@ def api_nhat_ky(q):
         ma = next((x['sym'] for x in kq['ds'] if x['ten'] == c), c + 'USDT')
         kq = dict(N.nhat_ky(ma), coin=kq['coin'])
     return kq
+
+
+def api_drive(d):
+    r = HS.luu(N.xem(d.get('id') or 0)['sym'])
+    return dict(ten=r['ten'], thu_muc=r['thu_muc'])
 
 
 def api_infographic(q):
@@ -151,8 +164,22 @@ async function ndGoiAi(i){
  try{await api('/api/mr/nhan-dinh',{lenh:'ai',id:i})}catch(e){if(ndCur==i)ndVeAi({id:i,ai_loi:e.message});return}
  for(let g=0;g<400;g+=3){tt('<span class="mu sm">Google AI đang viết bản độc lập… '+g+' giây</span>');await new Promise(r=>setTimeout(r,3000));
   let v;try{v=await api('/api/mr/nhan-dinh?lenh=ai_tt&id='+i)}catch(e){continue}
-  if(v.dang)continue;if(ndCur==i)ndVeAi({id:i,ai:v.ai,doi_chieu:v.doi_chieu,ai_loi:v.loi});ndNhatKy();return}
+  if(v.dang)continue;if(ndCur==i)ndVeAi({id:i,ai:v.ai,doi_chieu:v.doi_chieu,ai_loi:v.loi});ndNhatKy();if(!v.nguyen_nhan)ndTraNn(i);return}
  if(ndCur==i)ndVeAi({id:i,ai_loi:'Google AI chưa trả lời, hãy thử lại.'})}
+const ndNnTT=(i,t)=>{const e=$('#ndNn');if(e&&ndCur==i)e.innerHTML='<div class="row"><span class="mu sm" style="flex:1">'+esc(t)+'</span><button class="btn sm" onclick="ndTraNn('+i+')">Nhờ Google AI tra</button></div>'};
+function ndVeNn(i,n){const e=$('#ndNn');if(!e||ndCur!=i)return;if(!n){ndNnTT(i,'Chưa tra nguyên nhân.');return}
+ e.innerHTML='<p class="nd-p"><b>'+(n.ket_luan=='co'?'Có nguyên nhân được báo nêu ('+n.so_nguon+' nguồn)':'Chưa rõ nguyên nhân')+'.</b> '+esc(n.tom_tat)+'</p>'
+ +(n.kiem_lai?ndH3('Claude kiểm lại')+ndDoan(n.kiem_lai):'<p class="nd-p er sm">Chưa được kiểm lại, chỉ nên coi là gợi ý.</p>')
+ +(n.ha_bac?'<p class="nd-p er sm">Google AI nói có nguyên nhân, nhưng không có sự kiện gần đây nào có câu trích khớp bài gốc nên phần mềm hạ xuống "chưa rõ".</p>':'')
+ +(n.y.length?'<ul class="nd-ds">'+n.y.map(y=>'<li>'+(y.loai=='su_kien'?'<b>Sự kiện:</b> ':'Mô tả: ')+esc(y.noi_dung)+(y.cu?' <span class="er sm">(sự kiện cũ, không tính)</span>':'')+' <span class="'+(y.khop?'mu':'er')+' sm">('+(y.bai?'bài '+y.bai+', ':'')+(y.khop?'câu trích khớp bài gốc':'câu trích KHÔNG khớp')+')</span></li>').join('')+'</ul>':'')
+ +(n.bai.length?'<ol class="nd-ds sm">'+n.bai.map(b=>'<li><a href="'+esc(/^https:/.test(b.url)?b.url:'#')+'" target="_blank" rel="noopener noreferrer">'+esc(b.tieu_de)+'</a> <span class="mu">('+esc(b.nguon)+', '+ndGio(b.t)+')</span></li>').join('')+'</ol>':'')
+ +'<div class="row"><span class="mu sm" style="flex:1">'+esc(n.nguon||'Không gọi Google AI')+' · tra lúc '+ndGio(n.luc)+'</span><button class="btn sm" onclick="ndTraNn('+i+')">Tra lại</button></div>'}
+async function ndTraNn(i){
+ try{await api('/api/mr/nhan-dinh',{lenh:'nguyen_nhan',id:i})}catch(e){ndNnTT(i,e.message);return}
+ for(let g=0;g<300;g+=3){const e=$('#ndNn');if(e&&ndCur==i)e.innerHTML='<span class="mu sm">Đang tìm bài báo và nhờ Google AI đọc… '+g+' giây</span>';await new Promise(r=>setTimeout(r,3000));
+  let v;try{v=await api('/api/mr/nhan-dinh?lenh=ai_tt&viec=nn&id='+i)}catch(e){continue}
+  if(v.dang)continue;if(v.loi)ndNnTT(i,v.loi);else ndVeNn(i,v.nguyen_nhan);return}
+ ndNnTT(i,'Google AI chưa trả lời, hãy thử lại.')}
 const ndH3=t=>'<div class="nd-h3">'+t+'</div>';
 const ndKhong=t=>'<div class="mu sm">'+t+'</div>';
 const ND_K=[['1d','Ngày'],['4h','4 giờ'],['1h','1 giờ'],['15m','15 phút']],ND_D=[['1h','1 giờ'],['4h','4 giờ'],['24h','24 giờ'],['7d','7 ngày'],['30d','30 ngày']];
@@ -191,8 +218,11 @@ function ndSuKien(k){const sk=k.su_kien,b=!!k.hon;
 function ndVe(k){ndCur=k.id;const t=k.thong_tin,p=k.phai_sinh,tq=k.tq,sl=k.so_lenh&&k.so_lenh.length?k.so_lenh[k.so_lenh.length-1]:null,nho=x=>' <small class="mu">'+x+'</small>';
  $('#ndMa').value=k.ten;
  let h='<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="mu sm">'+esc(k.sym)+' · '+ndGio(k.luc)+'</span>'+ndNg(k.nghieng)+'</div><p class="nd-kl">'+esc(k.ket_luan[0])+'</p><ul class="nd-ds">'+k.ket_luan.slice(1).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';
+ if((k.canh_bao||[]).length)h+='<div class="card" style="border-left:4px solid var(--wa)"><b>Cần thận trọng</b><ul class="nd-ds">'+k.canh_bao.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';
  h+='<div class="card"><div class="row"><b>Infographic</b><span class="mu sm" style="flex:1;min-width:140px">Một trang gọn để xem hoặc gửi trên điện thoại.</span><button class="btn sm" onclick="ndInfo('+k.id+')">Xem</button><button class="btn sm" onclick="ndInfo('+k.id+',\''+esc(k.ten)+'\')">Tải về</button></div></div>';
+ h+='<div class="card"><div class="row"><b>NotebookLM</b><span class="mu sm" id="ndDrTT" style="flex:1;min-width:140px">Lưu hồ sơ '+esc(k.ten)+' lên Google Drive để NotebookLM đọc.</span><button class="btn sm" id="ndDrNut" onclick="ndDrive('+k.id+')">Lưu lên Drive</button></div></div>';
  h+=ndThe('Google AI và tổng hợp','<div id="ndAi"></div>');
+ h+=ndThe('Nguyên nhân biến động','<div id="ndNn"></div>');
  h+=ndThe('1. Thông tin','<div class="nd-o">'+ndO('Giá (USD)',ndGia(t.gia))+ndO('Cao / thấp 24 giờ',ndGia(t.cao24)+' / '+ndGia(t.thap24))+ndO('Khối lượng 24 giờ (USD)',ndUsd(t.kl24))+ndO('Cao nhất '+(t.so_ngay>=1500?'4 năm':t.so_ngay+' ngày'),ndGia(t.dinh)+nho(new Date(t.dinh_t).toLocaleDateString('vi-VN')+' · '+ndPt((t.gia/t.dinh-1)*100,0)))+ndO('Thấp nhất 90 ngày',ndGia(t.day90)+nho(ndGio(t.day90_t,1)))+ndO('Giá trị OI (USD)',ndUsd(t.oi_usd))+ndO('Funding',t.funding==null?'–':ndSo(t.funding,4)+'%')+'</div>');
  h+=ndThe('2. Xu hướng',ndBang(['Khung','SuperTrend','Mốc đổi chiều','Từ lúc','RSI6 / RSI14','MA25','Biên độ 1 nến'],ND_K.map(([m,n])=>{const x=k.xu_huong[m];return x?'<tr><td>'+n+'</td><td><b>'+ndHuong(x.huong)+'</b></td><td>'+ndGia(x.st)+'</td><td>'+(x.doi?ndGio(x.doi,m=='1d'):'–')+'</td><td>'+ndSo(x.rsi6,0)+' / '+ndSo(x.rsi14,0)+'</td><td>'+ndGia(x.ma25)+'</td><td>'+ndSo(x.atr_pt,1)+'%</td></tr>':'<tr><td>'+n+'</td><td colspan="6" class="tr mu">Chưa đủ lịch sử</td></tr>'}))
   +ndH3('Cách tính điểm: '+(k.diem>0?'+':'')+ndSo(k.diem,1)+' trên thang ±'+ndSo(k.toi_da,1))+'<div class="sm">'+k.yeu_to.map(y=>esc(y.ten)+' <b class="'+ndMau(y.huong)+'">'+(y.huong>0?'+':'')+ndSo(y.huong*y.w,1)+'</b>').join(' · ')+'</div>');
@@ -207,7 +237,9 @@ function ndVe(k){ndCur=k.id;const t=k.thong_tin,p=k.phai_sinh,tq=k.tq,sl=k.so_le
   +(k.kich_ban.length?ndH3('Kịch bản')+'<div class="nd-chu">'+ndBang(['Kịch bản','Điều kiện','Vùng kế tiếp','Hết hiệu lực'],k.kich_ban.map(x=>'<tr><td><b class="'+(x.ma=='tang'?'ok':x.ma=='giam'?'er':'')+'">'+esc(x.ten)+'</b></td><td class="xd">'+esc(x.dk)+'</td><td class="xd">'+esc(x.toi)+'</td><td class="xd">'+esc(x.huy)+'</td></tr>'))+'</div>':''));
  h+=ndThe('7. Sự kiện trọng yếu',ndSuKien(k));
  h+='<div class="card"><h2>Ghi chú của bạn</h2><textarea id="ndGc" rows="2" maxlength="1000" aria-label="Ghi chú" style="width:100%;box-sizing:border-box" placeholder="Ví dụ: lý do theo dõi coin này"></textarea><div class="row" style="margin-top:8px"><button class="btn sm" onclick="ndLuuGc('+k.id+')">Lưu ghi chú</button><button class="btn sm" onclick="ndXoa('+k.id+')">Xóa bản này</button></div><div class="mu sm" style="margin-top:10px">'+esc(k.mien_tru)+'</div></div>';
- $('#ndKq').innerHTML=h;ndVeAi(k);$('#ndGc').value=k.ghi_chu||'';$$('.nd-nk').forEach(r=>r.classList.toggle('on',r.dataset.i==k.id))}
+ $('#ndKq').innerHTML=h;ndVeAi(k);ndVeNn(k.id,k.nguyen_nhan);$('#ndGc').value=k.ghi_chu||'';$$('.nd-nk').forEach(r=>r.classList.toggle('on',r.dataset.i==k.id))}
+async function ndDrive(i){const n=$('#ndDrNut'),t=$('#ndDrTT');n.disabled=true;t.textContent='Đang lưu…';
+ try{const r=await api('/api/mr/nhan-dinh',{lenh:'drive',id:i});t.textContent='Đã lưu '+r.ten+' vào '+r.thu_muc}catch(e){t.textContent=e.message}finally{n.disabled=false}}
 async function ndInfo(i,tai){const u='/api/mr/nhan-dinh?lenh=infographic&id='+i,w=tai?null:window.open('','_blank');
  try{if(tai)return await taiTep(u,'nhan_dinh_'+tai.toLowerCase()+'_'+i+'.html');
   const r=await fetch(u,{headers:{'X-Lavita':'1'}});if(!r.ok)throw new Error((await r.json()).loi||'Lỗi '+r.status);
@@ -228,4 +260,4 @@ function ndXoa(i){hoi('Xóa bản nhận định?','Dòng này sẽ mất khỏi
 
 TRANG = dict(ma='nhan-dinh', ten='Nhận định coin', icon=ICON, thu_tu=12, html=HTML, js=JS, khi_mo='ndMo()',
              get={'ds_coin': api_ds_coin, 'nhat_ky': api_nhat_ky, 'xem': lambda q: N.xem(q.get('id') or 0), 'ai_tt': api_ai_tt, 'infographic': api_infographic},
-             post={'chay': api_chay, 'ai': api_ai, 'ghi_chu': api_ghi_chu, 'xoa': api_xoa}, post_admin=True)
+             post={'chay': api_chay, 'ai': lambda d: api_ai(d), 'nguyen_nhan': api_nguyen_nhan, 'drive': api_drive, 'ghi_chu': api_ghi_chu, 'xoa': api_xoa}, post_admin=True)

@@ -4,7 +4,10 @@ import json, os, sys, tempfile, unittest
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(GOC, 'giao_dien'))
+import ho_so_coin as HS  # noqa: E402
 import mau_infographic as MI  # noqa: E402
+import top_100 as T1  # noqa: E402
+import nguyen_nhan as NN  # noqa: E402
 import nhan_dinh_coin as N  # noqa: E402
 
 NOW = 1798570800000          # 29/12/2026 19:00 UTC
@@ -122,6 +125,139 @@ class TestAI(unittest.TestCase):
         self.assertEqual(N.tach_huong('HƯỚNG: LẪN LỘN\nabc'), ('lan', 'abc'))
         self.assertEqual(N.tach_huong('abc'), (None, 'abc'))
         self.assertIn('cùng', N.doi_chieu('tang', dict(huong='tang')))
+
+
+class TestCanhBao(unittest.TestCase):
+    def _k(self, **sua):
+        ngay = NOW // (24 * N.GIO) * 24 * N.GIO
+        x = lambda **a: dict(dict(huong=1, st=90, doi=NOW - 90 * 24 * N.GIO, rsi6=60, atr_pt=2.0), **a)
+        k = dict(gia=100.0, luc=NOW, doi={'24h': 5.0}, xu_huong={'1d': x(), '4h': x(), '1h': x()}, so_lenh=[(0.2, 1e6, 1e6), (1.0, 5e6, 5e6)],
+                 phai_sinh=dict(oi_doi={24: 10.0}, ls=1.5, ls_cu={24: 1.5}, top=1.5, top_cu={24: 1.5}), moc=dict(ht=[dict(tu=90, den=95)], kc=[dict(tu=105, den=110)]))
+        k.update(sua)
+        return k, x, ngay
+
+    def test_binh_thuong_khong_canh_bao(self):
+        self.assertEqual(N.canh_bao(self._k()[0]), [])
+        self.assertEqual(N.canh_bao(self._k(phai_sinh=None, so_lenh=None, moc=dict(ht=[], kc=[]))[0]), [])
+
+    def test_tung_canh_bao_va_doc_lai_tu_json(self):
+        k, x, ngay = self._k(so_lenh=[(1.0, 31e3, 28e3)], moc=dict(ht=[dict(tu=99.5, den=99.5)], kc=[]),
+                             phai_sinh=dict(oi_doi={24: 68.0}, ls=0.7, ls_cu={24: 1.24}, top=1.34, top_cu={24: 1.68}))
+        k['xu_huong']['1d'] = x(doi=ngay, moc_doi=97.0, rsi6=92)
+        r = N.canh_bao(k)
+        self.assertEqual(len(r), 6)
+        for s in ('dưới khoảng 97', '31 nghìn USD', 'chưa chắc là long mới', 'short đông hơn long', 'quá mua nặng', 'Mốc gần nhất chỉ cách giá 0,5%'):
+            self.assertIn(s, ' '.join(r))
+        self.assertEqual(N.canh_bao(json.loads(json.dumps(k))), r)
+
+    def test_moc_doi_dung_nguong(self):
+        ds = [dict(t=i, o=0, h=200 - i + 1.0, l=200 - i - 1.0, c=200.0 - i, dong=i) for i in range(60)]
+        ds[-1].update(h=175.0, c=174.0)
+        r = N.xu_huong_khung(ds)
+        self.assertEqual((r['huong'], r['doi']), (1, 59))
+        for lech, huong in ((0.01, 1), (-0.01, -1)):
+            ds[-1]['c'] = r['moc_doi'] + lech
+            self.assertEqual(N.xu_huong_khung(ds)['huong'], huong)
+
+
+class TestNguyenNhan(unittest.TestCase):
+    BAI = [dict(nguon='en.a.com', tieu_de='Zcash jumps', chu='Zcash rose after the Hinoki upgrade was announced on Tuesday.'), dict(nguon='a.com', tieu_de='b', chu='Zcash volume doubled in a single day of trade.')]
+
+    def test_kiem_cau_trich(self):
+        y = lambda **a: dict(dict(loai='su_kien', noi_dung='x', bai=1, trich='after the Hinoki upgrade was “announced”'), **a)
+        r = NN.kiem(dict(ket_luan='co', y=[y()]), self.BAI, NOW)
+        self.assertEqual((r['ket_luan'], r['y'][0]['khop'], r['so_nguon']), ('co', True, 1))
+        for z in (y(trich='after a big partnership with Google'), y(bai=2), y(bai=9), y(bai=0), y(bai='x'), y(trich='upgrade'), y(loai='mo_ta'), y(ngay='25/08/2026')):
+            r = NN.kiem(dict(ket_luan='co', y=[z]), self.BAI, NOW)     # khong co su kien trich khop -> khong duoc noi 'co'
+            self.assertEqual((r['ket_luan'], r['ha_bac']), ('chua_ro', True), z)
+        self.assertEqual(NN.kiem(dict(ket_luan='chua_ro', y=[y()]), self.BAI, NOW)['ket_luan'], 'chua_ro')
+
+    def test_chi_mo_dia_chi_cong_khai(self):
+        for u in ('http://example.com/', 'https://127.0.0.1/', 'https://localhost/', 'https://192.168.1.1/', 'file:///c:/x', 'https://[::1]/', 'https://8.8.8.8:8766/'):
+            self.assertFalse(NN._cong_khai(u), u)
+
+    def test_ten_coin_phai_khop_gia(self):
+        mo = lambda u: json.dumps([dict(name='Banana Gun', current_price=3.9, market_cap=1), dict(name='Banana', current_price=0.01, market_cap=9)]).encode()
+        self.assertEqual(NN.ten_coin('BANANAUSDT', 3.896, mo), 'Banana Gun')
+        self.assertEqual(NN.ten_coin('BANANAUSDT', 50.0, mo), '')
+        self.assertEqual(NN.ten_coin('1000BANANAUSDT', 10.0, mo), 'Banana')
+
+    def test_luu_kiem_lai_va_khong_co_bai(self):
+        with tempfile.TemporaryDirectory() as t:
+            db = os.path.join(t, 'a.sqlite')
+            i = N.chay('zec', get=get, tin=lambda s: [], db=db)['id']
+            with self.assertRaises(ValueError):
+                NN.ghi_kiem_lai(i, 'x', db)
+            r = NN.lam(i, db, mo=lambda u: b'<rss><channel></channel></rss>', goi=lambda p: 1 / 0)      # khong co bai -> khong goi AI
+            self.assertEqual((r['ket_luan'], r['y']), ('chua_ro', []))
+            NN.ghi_kiem_lai(i, 'Đã kiểm <b>', db)
+            self.assertIn('Đã kiểm &lt;b&gt;', MI.lap(i, db, get)[1])
+
+
+class TestHoSo(unittest.TestCase):
+    def test_luu_ho_so(self):
+        with tempfile.TemporaryDirectory() as t:
+            db, muc = os.path.join(t, 'a.sqlite'), os.path.join(t, 'drive')
+            i = N.chay('zec', get=get, tin=lambda s: [], db=db)['id']
+            N.sua_ghi_chu(i, 'BI MAT vi the cua toi', db)
+            N._ghi(i, 'tong_hop', '# Kết luận\nNghiêng tăng.', db)
+            r = HS.luu('ZECUSDT', db, get, muc)
+            self.assertEqual((r['ten'], sorted(os.listdir(muc))), ('HO_SO_ZEC.md', ['CAU_HOI_NGHIEN_CUU.md', 'HO_SO_ZEC.md']))
+            with open(os.path.join(muc, r['ten']), encoding='utf-8') as f:
+                s = f.read()
+            self.assertNotIn('BI MAT', s)                     # ghi chu rieng khong len Drive
+            self.assertNotIn('None', s)
+            self.assertNotIn('\n# Kết luận', s)
+            for x in ('# Hồ sơ nghiên cứu ZEC', 'Nghiêng tăng.', 'Chưa tra lần nào.', 'sau 24 giờ chưa đến hạn', N.MIEN_TRU):
+                self.assertIn(x, s)
+            with self.assertRaises(ValueError):
+                HS.luu('BTCUSDT', db, get, muc)
+            with self.assertRaises(RuntimeError):
+                HS.luu('ZECUSDT', db, get, os.path.join(t, 'khong_co', 'x'))
+
+
+class TestTop100(unittest.TestCase):
+    """BTC: gia +2, OI +10 -> vao_tang; AAA: gia -5, OI -20 -> dong_giam; BBB: khong lay duoc."""
+    def _get(self, u):
+        if 'exchangeInfo' in u:
+            return dict(symbols=[dict(symbol=s, quoteAsset='USDT', contractType='PERPETUAL', status='TRADING', underlyingType='COIN') for s in ('BTCUSDT', 'AAAUSDT', 'BBBUSDT')])
+        if 'ticker' in u:
+            return [dict(symbol=s, lastPrice='10', priceChangePercent=p, quoteVolume=v) for s, p, v in (('BTCUSDT', '2', '9'), ('AAAUSDT', '-5', '8'), ('BBBUSDT', '1', '7'))]
+        if 'premiumIndex' in u:
+            return [dict(symbol='BTCUSDT', lastFundingRate='0.0001')]
+        if 'BBB' in u:
+            raise RuntimeError('mat mang')
+        cuoi = 110.0 if 'BTC' in u else 80.0
+        return [dict(timestamp=1798500000000 + i * 300000, sumOpenInterest=100.0 if i < 289 else cuoi, sumOpenInterestValue=cuoi * 10, longShortRatio=1.5 if 'BTC' in u else 0.5) for i in range(290)]
+
+    def test_song_song_va_doi_chieu(self):
+        nhan = []
+
+        def goi(p):
+            nhan.append(p)
+            return ('{"dam_dong":"long","tom_tat":"OI tăng.","coin":[{"ma":"BTC","nhom":"vao_tang","ly_do":"OI 24 giờ +10,0%"},'
+                    '{"ma":"AAAUSDT","nhom":"vao_giam","ly_do":"OI giảm 33,3%"},{"ma":"MA","nhom":"vao_tang","ly_do":""}]}', 'Gemini thử')
+        with tempfile.TemporaryDirectory() as t:
+            tep, db, muc = (os.path.join(t, x) for x in ('a.json', 'a.sqlite', 'drive'))
+            k = T1.lam(True, self._get, goi, tep, db)
+            self.assertEqual(([(x['ten'], x['nhom']) for x in k['coin']], k['thieu']), ([('BTC', 'vao_tang'), ('AAA', 'dong_giam')], ['BBB']))
+            for x in T1.NHOM.values():
+                self.assertNotIn(x, nhan[0])                  # Google AI khong thay nhom cua phan mem
+            a = k['ai']
+            self.assertEqual([(c['ten'], c['khop'], c['so_sai'], c['sai_chieu']) for c in a['coin']], [('BTC', True, [], False), ('AAA', False, [33.3], True)])
+            self.assertAlmostEqual(k['tong']['oi_24h'], (1900 / 2000 - 1) * 100)
+            self.assertEqual(len(T1.lich_su_ngay('BTCUSDT', db)), 1)
+
+            def hong(p):
+                raise RuntimeError('het luot')
+            k = T1.lam(True, self._get, hong, tep, db)        # AI loi: so lieu van luu, ban AI cu con nguyen kem gio cu
+            self.assertEqual((k['ai_loi'], T1.doc(tep)['ai']['luc']), ('het luot', a['luc']))
+            s = T1.van_ban(T1.ghi_kiem_lai('Đã xem.', tep))
+            for x in ('Không lấy được số liệu: BBB', 'Trùng nhóm với phần mềm 1/2', 'Có số không khớp', 'Claude kiểm lại: Đã xem.', N.MIEN_TRU):
+                self.assertIn(x, s)
+            self.assertNotIn('None', s)
+            self.assertTrue(HS.luu_tep('BANG_100_COIN.md', lambda: s, muc))
+            self.assertIsNone(HS.luu_tep('X.md', lambda: s, os.path.join(t, 'khong', 'co')))
 
 
 class TestInfographic(unittest.TestCase):

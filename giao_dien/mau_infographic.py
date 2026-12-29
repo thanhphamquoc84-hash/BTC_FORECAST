@@ -161,14 +161,26 @@ def _su_kien(k):
         x['khung'].lower(), N.gio(x['t'], '%d/%m' if ng(x) else '%H:%M %d/%m'), _pt(x['doi']), '' if x['btc'] is None else ' (BTC %s)' % N.pt(x['btc']), N.so(x['kl'], 1)) for x in s['bien_co'][:5]) if s['bien_co'] else ''
     if s['tin']:
         h += '<h3>Tin gần đây</h3><ul>%s</ul><p class="mu" style="font-size:13px">Tiêu đề tự động từ Google News, chưa kiểm chứng.</p>' % ''.join('<li>%s <span class="mu">(%s, %s)</span></li>' % (e(x['tieu_de']), e(x['nguon']), N.gio(x['t'], '%d/%m')) for x in s['tin'][:5])
+    h = _nguyen_nhan(k) + h
     st = [x for x in s['sap_toi'] if 'funding' not in x['ten']][:4]
     return h + ('<h3>Sắp tới</h3><ul>%s</ul>' % ''.join('<li><b>%s</b>: %s</li>' % (e(x['ten']), N.gio(x['t'])) for x in st) if st else '')
+
+
+def _nguyen_nhan(k):
+    n = k.get('nguyen_nhan')
+    if not n:
+        return ''
+    h = '<h3>Nguyên nhân biến động</h3><p><b>%s.</b> %s</p>' % ('Có nguyên nhân được báo nêu (%d nguồn)' % n['so_nguon'] if n['ket_luan'] == 'co' else 'Chưa rõ nguyên nhân', e(n['kiem_lai'] or n['tom_tat']))
+    ng = sorted({x['nguon'] for x in n['bai']})
+    return h + '<p class="mu" style="font-size:13px">%s%s</p>' % ('Google AI đọc báo, Claude kiểm lại.' if n['kiem_lai'] else 'Google AI đọc báo, chưa được kiểm lại.', ' Nguồn: %s.' % e(', '.join(ng)) if ng else '')
 
 
 def _tong_hop(k):
     a = k.get('ai')
     ds = [x.strip() for x in (k.get('tong_hop') or '').splitlines() if x.strip()]
     h = '<ul>%s</ul>' % ''.join('<li>%s</li>' % e(x) for x in k['ket_luan'][1:])
+    if k.get('canh_bao'):
+        h += '<div class="note"><b>Cần thận trọng</b><ul>%s</ul></div>' % ''.join('<li>%s</li>' % e(x) for x in k['canh_bao'])
     if ds:                                            # dong ngan khong dau cau = tieu de doan
         h += '<h3>Tổng hợp</h3>' + ''.join('<p><b>%s</b></p>' % e(x) if len(x) < 45 and x[-1] not in '.:;' else '<p>%s</p>' % e(x) for x in ds)
     if a:

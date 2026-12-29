@@ -11,6 +11,7 @@ Google Gemini (tuy chon) viet doc lap tren cung so lieu, khong duoc biet ket lua
 Chay: python giao_dien\nhan_dinh_coin.py ZEC [--khong_luu] [--ai] [--gon]
       python giao_dien\nhan_dinh_coin.py --ai_cho ID            (goi Google AI cho ban da luu)
       python giao_dien\nhan_dinh_coin.py --tong_hop ID tep.txt  (luu ban tong hop vao nhat ky)
+      python giao_dien\nhan_dinh_coin.py --nguyen_nhan ID  (Google AI tra nguyen nhan) | --kiem_nguyen_nhan ID tep.txt  (luu ket qua kiem lai)
 """
 import json, math, os, re, sqlite3, statistics, sys, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
@@ -163,10 +164,13 @@ def xu_huong_khung(ds):
     i = len(ds) - 1
     while i > 0 and hg[i - 1] == hg[-1]:
         i -= 1
+    moc_doi = None
+    if i == len(ds) - 1 and hg[-2] is not None:         # vua doi chieu trong nen dang chay: dong nen lui qua moc nay thi mat tin hieu
+        moc_doi = B.supertrend(h, l, c[:-1] + [0.0 if hg[-1] > 0 else 1e18])[0][-1]
     tb = lambda n: sum(c[-n:]) / n if len(c) >= n else None
     r6, r14 = B.rsi(c, 6), B.rsi(c, 14)
     cuoi = lambda v: v[-1] if isinstance(v, (list, tuple)) else v
-    return dict(huong=hg[-1], st=st[-1], doi=ds[i]['t'] if i > 0 and hg[i - 1] is not None else None, atr=atr[-1], atr_pt=atr[-1] / c[-1] * 100,
+    return dict(huong=hg[-1], st=st[-1], moc_doi=moc_doi, doi=ds[i]['t'] if i > 0 and hg[i - 1] is not None else None, atr=atr[-1], atr_pt=atr[-1] / c[-1] * 100,
                 rsi6=cuoi(r6), rsi14=cuoi(r14), ma7=tb(7), ma25=tb(25), ma99=tb(99))
 
 
@@ -436,6 +440,7 @@ def nhan_dinh(D):
     kq['su_kien'] = dict(bien_co=bien_co(D, now), sap_toi=sap_toi(now, funding=int(pr['nextFundingTime']) if pr.get('nextFundingTime') else None), tin=D.get('tin') or [])
     kq['thieu'] = D['thieu']
     kq['ket_luan'] = ket_luan(kq)
+    kq['canh_bao'] = canh_bao(kq)
     kq['mien_tru'] = MIEN_TRU
     return kq
 
@@ -460,6 +465,46 @@ def ket_luan(k):
         ra.append('Đã tăng %s trong 7 ngày: mức tăng sốc, rủi ro đảo chiều mạnh.' % pt(k['doi']['7d'], 0))
     if k['thieu']:
         ra.append('Không lấy được: ' + ', '.join(k['thieu']) + '.')
+    return ra
+
+
+MONG = 100e3        # USD moi ben trong +-1%: do 30/12/2026 tren 60 coin, 25 coin duoi muc nay
+
+
+def canh_bao(k):
+    """Dieu lam ket luan kem chac: tin hieu tam trong nen chua dong, thanh khoan mong, OI tang ca hai phia, moc qua sat...
+    Dung duoc cho ca ban vua tinh lan ban doc lai tu nhat ky (khoa so thanh chuoi)."""
+    ra, g, xh, d24 = [], k['gia'], k['xu_huong'], k['doi']['24h']
+    n = lambda v, h: v.get(str(h), v.get(h))
+    for iv, ten, so_gio in KHUNG[:2]:
+        x, b = xh.get(iv), so_gio * GIO
+        if x and x['doi'] and x['doi'] >= k['luc'] // b * b:
+            ra.append('Khung %s mới chuyển sang %s trong nến chưa đóng (đóng lúc %s)%s.' % (ten.lower(), 'tăng' if x['huong'] > 0 else 'giảm', gio(k['luc'] // b * b + b),
+                      ': nếu đóng %s khoảng %s thì tín hiệu này mất' % ('dưới' if x['huong'] > 0 else 'trên', gia(x['moc_doi'])) if x.get('moc_doi') else ', tín hiệu còn có thể mất'))
+    m = [z for z in k.get('so_lenh') or [] if z[0] == 1.0]
+    if m and min(m[0][1:3]) < MONG:
+        ra.append('Thanh khoản rất mỏng: sổ lệnh futures trong ±1%% chỉ có %s nghìn USD bên mua, %s nghìn USD bên bán. Lệnh không lớn cũng đẩy giá đi xa.' % (so(m[0][1] / 1e3, 0), so(m[0][2] / 1e3, 0)))
+    p = k['phai_sinh']
+    if p and d24 is not None:
+        o, a, b, ta, tb = n(p['oi_doi'], 24), p['ls'], n(p['ls_cu'], 24), p['top'], n(p['top_cu'], 24)
+        if None not in (o, a, b, ta, tb) and o >= 3 and abs(d24) >= 1:
+            if d24 > 0 and a < b * 0.95 and ta < tb * 0.95:
+                ra.append('OI tăng chưa chắc là long mới: long/short đám đông giảm từ %s xuống %s, top trader từ %s xuống %s trong 24 giờ, nên bên short cũng vào thêm.' % (so(b), so(a), so(tb), so(ta)))
+            elif d24 < 0 and a > b * 1.05 and ta > tb * 1.05:
+                ra.append('OI tăng chưa chắc là short mới: long/short đám đông tăng từ %s lên %s, top trader từ %s lên %s trong 24 giờ, nên bên long cũng vào thêm.' % (so(b), so(a), so(tb), so(ta)))
+        if a is not None and a < 0.8 and d24 > 1:
+            ra.append('Tài khoản short đông hơn long (%s) khi giá đang tăng: giá tăng tiếp thì nhóm này chịu áp lực trước.' % so(a))
+        elif a is not None and a > 2 and d24 < -1:
+            ra.append('Tài khoản long đông gấp %s lần short khi giá đang giảm: giá giảm tiếp thì nhóm này chịu áp lực trước.' % so(a))
+    r = [(t.lower(), xh[iv]['rsi6']) for iv, t, _ in KHUNG[:2] if xh.get(iv) and xh[iv]['rsi6'] is not None]
+    for dk, chu in ((lambda v: v > 85, 'quá mua nặng'), (lambda v: v < 15, 'quá bán nặng')):
+        v = ['khung %s %s' % (t, so(z, 0)) for t, z in r if dk(z)]
+        if v:
+            ra.append('RSI6 %s: %s.' % (', '.join(v), chu))
+    atr = (xh.get('1h') or {}).get('atr_pt')
+    gan = [abs(z / g - 1) * 100 for z in [z['den'] for z in k['moc']['ht'][:1]] + [z['tu'] for z in k['moc']['kc'][:1]]]
+    if atr and gan and min(gan) < atr / 2:
+        ra.append('Mốc gần nhất chỉ cách giá %s%%, trong khi một nến 1 giờ thường dao động %s%%: giá chạm mốc chưa nói lên nhiều.' % (so(min(gan), 1), so(atr, 1)))
     return ra
 
 
@@ -592,7 +637,7 @@ def _mo(db=None):
     c.execute('CREATE TABLE IF NOT EXISTS nhan_dinh(id INTEGER PRIMARY KEY AUTOINCREMENT, luc INTEGER, sym TEXT, gia REAL, gia_btc REAL, nghieng TEXT, diem REAL, toi_da REAL, '
               "kq TEXT, ghi_chu TEXT DEFAULT '', gia_24h REAL, gia_7d REAL)")
     cot = {r['name'] for r in c.execute('PRAGMA table_info(nhan_dinh)')}
-    for x in ('ai', 'tong_hop'):
+    for x in ('ai', 'tong_hop', 'nguyen_nhan'):
         if x not in cot:
             c.execute('ALTER TABLE nhan_dinh ADD COLUMN %s TEXT' % x)
     return c
@@ -671,13 +716,16 @@ def nhat_ky(sym=None, db=None, gioi_han=100):
 def xem(i, db=None):
     c = _mo(db)
     try:
-        r = c.execute('SELECT id,kq,ghi_chu,ai,tong_hop FROM nhan_dinh WHERE id=?', (int(i),)).fetchone()
+        r = c.execute('SELECT id,kq,ghi_chu,ai,tong_hop,nguyen_nhan FROM nhan_dinh WHERE id=?', (int(i),)).fetchone()
     finally:
         c.close()
     if not r:
         raise ValueError('Không còn bản nhận định này')
     k, a = json.loads(r['kq']), json.loads(r['ai']) if r['ai'] else None
-    return dict(k, id=r['id'], ghi_chu=r['ghi_chu'] or '', ai=a, doi_chieu=doi_chieu(k['nghieng'], a) if a else None, tong_hop=r['tong_hop'] or '')
+    if 'canh_bao' not in k:                          # ban luu truoc 30/12/2026 04:40
+        k['canh_bao'] = canh_bao(k)
+    return dict(k, id=r['id'], ghi_chu=r['ghi_chu'] or '', ai=a, doi_chieu=doi_chieu(k['nghieng'], a) if a else None, tong_hop=r['tong_hop'] or '',
+                nguyen_nhan=json.loads(r['nguyen_nhan']) if r['nguyen_nhan'] else None)
 
 
 def sua_ghi_chu(i, chu, db=None):
@@ -685,7 +733,7 @@ def sua_ghi_chu(i, chu, db=None):
 
 
 def _ghi(i, cot, gt, db=None):
-    assert cot in ('ghi_chu', 'ai', 'tong_hop')
+    assert cot in ('ghi_chu', 'ai', 'tong_hop', 'nguyen_nhan')
     c = _mo(db)
     try:
         with c:
@@ -721,8 +769,25 @@ if __name__ == '__main__':
         with open(a[1], encoding='utf-8') as f:
             _ghi(a[0], 'tong_hop', f.read().strip()[:8000])
         kq = dict(ok=True)
+    elif '--nguyen_nhan' in sys.argv:
+        import nguyen_nhan as NN
+        kq = NN.lam(a[0])
+    elif '--kiem_nguyen_nhan' in sys.argv:
+        import nguyen_nhan as NN
+        with open(a[1], encoding='utf-8') as f:
+            NN.ghi_kiem_lai(a[0], f.read())
+        kq = dict(ok=True)
     else:
         kq = chay(a[0] if a else 'BTC', '--khong_luu' not in sys.argv)
         if '--ai' in sys.argv and kq.get('id'):
             kq['ai'] = lam_ai(kq['id'])
+            import nguyen_nhan as NN
+            try:
+                kq['nguyen_nhan'] = NN.lam(kq['id'])
+            except Exception as e:      # noqa: BLE001 - thieu nguyen nhan van giu ban nhan dinh
+                kq['nguyen_nhan'] = dict(loi=str(e))
+    i = kq.get('id') or (a[0] if a and a[0].isdigit() else None)
+    if i:                                             # ho so cho NotebookLM (tat neu chua dat thu muc Drive)
+        import ho_so_coin as HS
+        HS.tu_luu(i)
     print(json.dumps(kq, ensure_ascii=False, indent=None if '--gon' in sys.argv else 1))
