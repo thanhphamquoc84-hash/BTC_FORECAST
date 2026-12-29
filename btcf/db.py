@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS forecasts (
 CREATE TABLE IF NOT EXISTS alerts_log (
     key TEXT PRIMARY KEY, ts INTEGER, kind TEXT, message TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_forecasts_sym_hz_ts ON forecasts(symbol, horizon, created_ts);
 """
 
 FC_COLS = ["symbol", "created_ts", "horizon", "target_ts", "price_now", "q05", "q15", "q50",
@@ -51,6 +52,8 @@ class DB:
     def __init__(self, path: str | Path):
         self.path = str(path)
         with self.conn() as c:
+            c.execute("PRAGMA journal_mode=WAL")
+            c.execute("PRAGMA synchronous=NORMAL")
             self._migrate(c)
             c.executescript(SCHEMA)
             c.execute("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))

@@ -111,6 +111,16 @@ def fetch_futures_stats(cfg: Config, db: DB, symbol: str) -> int:
     ls = get_json(cfg.binance_futures + "/futures/data/globalLongShortAccountRatio",
                   {"symbol": symbol, "period": "1h", "limit": 500})
     total += db.upsert_series(f"{symbol}:ls_ratio", [(d["timestamp"], float(d["longShortRatio"])) for d in ls or []])
+    # Them (29/12/2026): ty le Long/Short cua top trader + luc mua/ban chu dong - cung chi giu 30 ngay tren Binance
+    them = (("topLongShortPositionRatio", "ls_top_vt", "longShortRatio"),
+            ("topLongShortAccountRatio", "ls_top_tk", "longShortRatio"),
+            ("takerlongshortRatio", "taker_ratio", "buySellRatio"))
+    for duong, ten, truong in them:
+        try:
+            ds = get_json(cfg.binance_futures + "/futures/data/" + duong, {"symbol": symbol, "period": "1h", "limit": 500})
+            total += db.upsert_series(f"{symbol}:{ten}", [(d["timestamp"], float(d[truong])) for d in ds or []])
+        except Exception:      # 1 chuoi loi khong lam hong ca lan cap nhat
+            pass
     return total
 
 

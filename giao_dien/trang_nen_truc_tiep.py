@@ -72,6 +72,30 @@ def api_ds_coin(q):
 
 _AI_LOCK = threading.Lock()
 _AI_LAST = {}   # (sym, khung) -> (ts, result_dict)
+_AI_RATE = {}   # khach -> [ts, ...]
+AI_GIOI_HAN_PHUT = 6
+AI_GIOI_HAN_GIO = 30
+AI_GIOI_HAN_ADMIN_PHUT = 30
+
+
+def _kiem_gioi_han_ai(khach, la_admin=False, now=None):
+    """Gioi han tan suat goi AI theo nguoi dung / IP de tranh spam ton quota API."""
+    now = time.time() if now is None else float(now)
+    khoa = (khach or 'local').strip().lower()
+    with _AI_LOCK:
+        ds = [t for t in _AI_RATE.get(khoa, []) if now - t < 3600]
+        trong_phut = [t for t in ds if now - t < 60]
+        han_phut = AI_GIOI_HAN_ADMIN_PHUT if la_admin else AI_GIOI_HAN_PHUT
+        if len(trong_phut) >= han_phut:
+            cho = max(1, int(60 - (now - trong_phut[0])))
+            _AI_RATE[khoa] = ds
+            raise RuntimeError('Bạn đang hỏi AI quá nhanh (tối đa %d lượt/phút). Vui lòng chờ %d giây.' % (han_phut, cho))
+        if not la_admin and len(ds) >= AI_GIOI_HAN_GIO:
+            cho_p = max(1, int((3600 - (now - ds[0])) / 60) + 1)
+            _AI_RATE[khoa] = ds
+            raise RuntimeError('Bạn đã đạt giới hạn %d lượt hỏi AI/giờ. Vui lòng thử lại sau khoảng %d phút.' % (AI_GIOI_HAN_GIO, cho_p))
+        ds.append(now)
+        _AI_RATE[khoa] = ds
 
 
 def _doc_env():
@@ -334,7 +358,7 @@ def _goi_gemini(api_key, prompt):
             method='POST',
         )
         try:
-            with urllib.request.urlopen(req, timeout=25) as r:
+            with urllib.request.urlopen(req, timeout=35) as r:
                 j = json.loads(r.read().decode('utf-8'))
             cands = j.get('candidates') or []
             if not cands:
@@ -345,7 +369,10 @@ def _goi_gemini(api_key, prompt):
             loi = 'HTTP %d' % e.code
             if e.code != 404:
                 raise RuntimeError('Lỗi Google Gemini (%s)' % loi)
-    raise RuntimeError('Không gọi được model Google Gemini (%s)' % loi)
+        except (TimeoutError, urllib.error.URLError) as e:
+            loi = 'quá thời gian phản hồi (%s)' % type(e).__name__
+            continue
+    raise RuntimeError('Không gọi được Google Gemini (%s) – vui lòng thử lại sau vài giây.' % loi)
 
 
 def _goi_claude(api_key, prompt):
@@ -456,6 +483,8 @@ def api_tu_van_ai(q):
         cu = _AI_LAST.get(key_cache)
         if cu and now - cu[0] < 12:
             return cu[1]
+
+    _kiem_gioi_han_ai(q.get('_khach'), bool(q.get('_la_admin')), now=now)
 
     nen = _tai_nen_binance(sym, khung, limit=85)
     pt = phan_tich_nen(nen, khung)

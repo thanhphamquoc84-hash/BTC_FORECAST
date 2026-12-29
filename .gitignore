@@ -1,9 +1,12 @@
 __pycache__/
 *.pyc
 *.log
+desktop.ini
 # du lieu / moi truong rieng tren may (khong vao Git)
 _python/
 .venv/
+.claude/
+BTC_FORECAST_I1/
 .env
 data/
 logs/

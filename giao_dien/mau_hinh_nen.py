@@ -286,10 +286,44 @@ def thong_ke(nen, giu=GIU, phi=PHI):
     ra = {}
     for ma, ds in gop.items():
         n = len(ds)
-        ra[ma] = dict(n=n, dung=sum(1 for v in ds if v > 0) / n, tb_truoc=sum(ds) / n, tb_sau=sum(ds) / n - phi)
+        ra[ma] = dict(n=n, dung=sum(1 for v in ds if v > 0) / n, dung_sau_phi=sum(1 for v in ds if v - phi > 0) / n,
+                      tb_truoc=sum(ds) / n, tb_sau=sum(ds) / n - phi)
     if moi:
-        ra['_moi_nen'] = dict(n=len(moi), tang=sum(1 for v in moi if v > 0) / len(moi), tb=sum(moi) / len(moi))
+        m = len(moi)
+        ra['_moi_nen'] = dict(n=m, tang=sum(1 for v in moi if v > 0) / m, tb=sum(moi) / m,
+                              tang_sau_phi=sum(1 for v in moi if v - phi > 0) / m, giam_sau_phi=sum(1 for v in moi if -v - phi > 0) / m)
     return ra
+
+
+def moc_moi_nen(nen, giu=GIU, phi=PHI, huong=1, loc=None):
+    """Moc so sanh cho 1 chieu: vao lenh o MOI nen (cung cach vao / ra voi mau: mo nen sau -> dong sau `giu` nen).
+    loc(t) -> chi tinh nen thoa dieu kien (vd theo nam). -> dict(n, win %, raw %, net %) hoac None. Win tinh SAU phi."""
+    n = w = 0
+    s = 0.0
+    for i in range(1, len(nen) - giu - 1):
+        if loc is not None and not loc(nen[i]['t']):
+            continue
+        vao = nen[i + 1]['o']
+        if vao <= 0:
+            continue
+        r = huong * (nen[i + giu]['c'] - vao) / vao
+        n += 1
+        s += r
+        if r - phi > 0:
+            w += 1
+    if not n:
+        return None
+    return dict(n=n, win=round(w / n * 100.0, 1), raw=round(s / n * 100.0, 3), net=round((s / n - phi) * 100.0, 3))
+
+
+def moc_tu_thong_ke(moi, huong=1, phi=PHI):
+    """Doi '_moi_nen' (trong JSON do_lich_su) sang dict(n, win, raw, net) theo chieu. win=None neu JSON cu chua co so sau phi."""
+    if not moi or not moi.get('n'):
+        return None
+    tb = huong * float(moi.get('tb', 0.0))
+    w = moi.get('tang_sau_phi' if huong == 1 else 'giam_sau_phi')
+    return dict(n=int(moi['n']), win=round(w * 100.0, 1) if w is not None else None,
+                raw=round(tb * 100.0, 3), net=round((tb - phi) * 100.0, 3))
 
 
 def _doc_db(p, khung, sym='BTCUSDT'):

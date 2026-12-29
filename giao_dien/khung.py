@@ -41,13 +41,28 @@ KHE = {   # cho cam co dinh tren menu: neu module chua co -> trang "chua cai"
 }
 
 NHOM_MENU = [   # Phan lai chuc nang gon gang: nhom 'Chinh' mo san, cac nhom nang cao dong gon (bam ten nhom de mo)
-    ('Chính', ['nhanh', 'nen-truc-tiep', 'tu-van-tn', 'coin', 'xu-huong', 'tai-pdf']),
+    ('Chính', ['nhanh', 'nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam', 'ro-long-short', 'san-binance', 'khang-cu-ho-tro', 'tu-van-tn', 'coin', 'chi-so-binance', 'xu-huong', 'tai-pdf']),
     ('Phân tích sâu', ['chien-luoc', 'chi-tiet', 'vung-gia', 'boi-canh', 'adx', 'chi-so', 'tinh-huong', 'bao-cao-tuan']),
     ('Cảnh báo – Quyết định', ['canh-bao-tm', 'canh-bao', 'quyet-dinh', 'cong-cu']),
     ('Hệ thống', ['nguoi-dung', 'suc-khoe', 'van-hanh', 'cai-dat']),
     ('Nghiên cứu – Giải thích', ['nghien-cuu', 'tu-dien', 'y-nghia', 'hoi-dap']),
 ]
 TEN_MENU = {'coin': 'Bảng giá & Dự báo', 'canh-bao': 'Cảnh báo tự đặt', 'y-nghia': 'Đọc bảng dự báo'}
+# Dien thoai: thanh day 4 tab + 'Them'; moi tab co dai tab con cuon ngang o tren (trang khong thuoc tab nao -> nam trong 'Them')
+TAB_DT = [
+    ('nha', 'Trang chủ', '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>',
+     ['nhanh', 'tu-van-tn', 'canh-bao-tm', 'bao-cao-tuan', 'tai-pdf']),
+    ('tt', 'Thị trường', '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+     ['coin', 'chi-so-binance', 'xu-huong', 'chi-tiet', 'vung-gia', 'boi-canh', 'adx', 'chi-so']),
+    ('nen', 'Nến & AI', '<path d="M7 4v16"/><rect x="5" y="8" width="4" height="6" rx="1"/><path d="M17 4v16"/><rect x="15" y="10" width="4" height="7" rx="1"/>',
+     ['nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam', 'khang-cu-ho-tro']),
+    ('gd', 'Giao dịch', '<path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>',
+     ['san-binance', 'ro-long-short', 'chien-luoc', 'quyet-dinh', 'tinh-huong', 'canh-bao', 'cong-cu']),
+]
+TEN_NGAN = {'nhanh': 'Tổng quan', 'tu-van-tn': 'Tư vấn 15m', 'canh-bao-tm': 'Cảnh báo', 'tai-pdf': 'Báo cáo PDF',
+            'coin': 'Bảng giá', 'nen-truc-tiep': 'Trực tiếp & AI', 'mau-nen-tang': 'Nến tăng', 'mau-nen-giam': 'Nến giảm',
+            'khang-cu-ho-tro': 'Kháng cự – Hỗ trợ', 'ro-long-short': 'Rổ Long/Short', 'san-binance': 'Tài khoản', 'chi-so-binance': 'Chỉ số Binance', 'canh-bao': 'Cảnh báo tự đặt'}
+ICON_TIM = SVG % '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'
 NHOM_KHAC = 'Khác'
 
 
@@ -118,7 +133,9 @@ let trang='';const KHI_MO={};
 JS_DIEU_HUONG = r'''
 function di(p){if(!p||!document.getElementById('p-'+p))p=TRANG_DAU;trang=p;
  $$('.page').forEach(s=>s.classList.toggle('on',s.id=='p-'+p));$$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p==p));
- $$('#tabbar button[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p==p));
+ const tb=TAB_CUA[p];$$('#tabbar button[data-tab]').forEach(b=>{const on=b.dataset.tab===tb;b.classList.toggle('on',on);if(on)b.dataset.p=p});
+ $('#tbThem').classList.toggle('on',!tb);$$('#dai .dai-tab').forEach(d=>d.classList.toggle('on',d.dataset.tab===tb));
+ $$('#dai button').forEach(b=>b.classList.toggle('on',b.dataset.p==p));const cb=$('#dai .dai-tab.on button.on');if(cb){const d=cb.parentElement;d.scrollLeft=cb.offsetLeft-(d.clientWidth-cb.offsetWidth)/2}
  const a=$('#nav a[data-p="'+p+'"]');if(a){const g=a.closest('.nav-grp');if(g)g.classList.remove('dong')}
  $('#dauTen').textContent=a?a.textContent.trim():'';document.title=(a?a.textContent.trim()+' – ':'')+'Dự báo coin';
  document.body.classList.remove('menu-mo');if(location.hash!='#'+p)history.replaceState(null,'','#'+p);$('main').scrollTop=0;
@@ -128,6 +145,16 @@ $('#nav').addEventListener('click',e=>{const h=e.target.closest('.nav-nhom');if(
  const a=e.target.closest('a[data-p]');if(!a)return;e.preventDefault();di(a.dataset.p);history.pushState(null,'','#'+a.dataset.p)});
 $('#tabbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='tbThem'){document.body.classList.toggle('menu-mo');return}
  if(b.dataset.p){di(b.dataset.p);history.pushState(null,'','#'+b.dataset.p)}});
+$('#dai').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;di(b.dataset.p);history.pushState(null,'','#'+b.dataset.p)});
+const boDau=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
+const timKq=$('#timKq');
+$('#timNhanh').addEventListener('input',e=>{const t=boDau(e.target.value.trim());if(!t){timKq.classList.remove('on');timKq.innerHTML='';return}
+ const kq=$$('#nav a[data-p]').filter(a=>{const g=a.closest('.nav-grp');return boDau(a.textContent+' '+(g?g.querySelector('.nav-nhom span').textContent:'')).includes(t)}).slice(0,10);
+ timKq.innerHTML=kq.length?kq.map(a=>{const g=a.closest('.nav-grp'),ic=a.querySelector('svg');return '<a data-p="'+a.dataset.p+'">'+(ic?ic.outerHTML:'')+'<span>'+esc(a.textContent.trim())+'</span><small>'+esc(g?g.querySelector('.nav-nhom span').textContent.trim():'')+'</small></a>'}).join(''):'<div class="kq-rong">Không thấy chức năng phù hợp</div>';
+ timKq.classList.add('on')});
+timKq.addEventListener('click',e=>{const a=e.target.closest('a[data-p]');if(!a)return;$('#timNhanh').value='';timKq.classList.remove('on');$('#timNhanh').blur();di(a.dataset.p);history.pushState(null,'','#'+a.dataset.p)});
+document.addEventListener('click',e=>{if(!e.target.closest('.tim'))timKq.classList.remove('on')});
+$('#timNhanh').addEventListener('keydown',e=>{if(e.key==='Escape'){e.target.value='';timKq.classList.remove('on')}if(e.key==='Enter'){const a=timKq.querySelector('a[data-p]');if(a)a.click()}});
 $('#nutMenu').onclick=()=>document.body.classList.toggle('menu-mo');$('#phu').onclick=()=>document.body.classList.remove('menu-mo');
 const datGon=v=>{document.body.classList.toggle('thu-gon',v);try{localStorage.setItem('menuGon',v?'1':'')}catch(e){}};
 $('#nutGon').onclick=()=>datGon(!document.body.classList.contains('thu-gon'));
@@ -219,20 +246,25 @@ def trang_html():
         nav += '<a data-p="%s" href="#%s" title="%s">%s<span>%s</span></a>' % (ma, ma, html.escape(ten), icon or ICON_LOGO, html.escape(ten))
     if nhom_truoc is not None:
         nav += '</div></div>'
-    tabbar = (
-        '<div id="tabbar">'
-        '<button data-p="nhanh">' + (SVG % '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>') + '<span>Trang chủ</span></button>'
-        '<button data-p="nen-truc-tiep">' + (SVG % '<path d="M7 4v16"/><rect x="5" y="8" width="4" height="6" rx="1"/><path d="M17 4v16"/><rect x="15" y="10" width="4" height="7" rx="1"/>') + '<span>Nến &amp; AI</span></button>'
-        '<button data-p="tu-van-tn">' + (SVG % '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>') + '<span>Tư vấn 15m</span></button>'
-        '<button data-p="tai-pdf">' + (SVG % '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/>') + '<span>Báo cáo PDF</span></button>'
-        '<button id="tbThem">' + ICON_MENU + '<span>Thêm</span></button>'
-        '</div>'
-    )
+    co_menu = {x[1] for x in menu}
+    ten_cua = {x[1]: x[2] for x in menu}
+    tabbar, dai, tab_cua = '<div id="tabbar">', '<div id="dai">', {}
+    for id_t, ten_t, ic, ds in TAB_DT:
+        ds = [m for m in ds if m in co_menu]
+        if not ds:
+            continue
+        for m in ds:
+            tab_cua[m] = id_t
+        tabbar += '<button data-tab="%s" data-p="%s">%s<span>%s</span></button>' % (id_t, ds[0], SVG % ic, html.escape(ten_t))
+        dai += '<div class="dai-tab" data-tab="%s">%s</div>' % (id_t, ''.join(
+            '<button data-p="%s">%s</button>' % (m, html.escape(TEN_NGAN.get(m, ten_cua[m]))) for m in ds))
+    tabbar += '<button id="tbThem">' + ICON_MENU + '<span>Thêm</span></button></div>'
+    dai += '</div>'
     dau = menu[0][1] if menu else ''
     js_mo = ''.join('KHI_MO[%s]=()=>{%s};\n' % (json.dumps(ma), km) for _, ma, _, _, km in menu if km)
     kd = ''.join('try{%s}catch(e){console.error(e)}\n' % tr['khoi_dong'] for tr in TRANGS if tr.get('khoi_dong'))
     the_tren = ''.join(tr.get('thanh_ben', '') for tr in TRANGS)
-    scripts = '<script>' + JS_CHUNG + 'const TRANG_DAU=%s;</script>\n' % json.dumps(dau)
+    scripts = '<script>' + JS_CHUNG + 'const TRANG_DAU=%s,TAB_CUA=%s;</script>\n' % (json.dumps(dau), json.dumps(tab_cua))
     for tr in TRANGS:
         if tr.get('js'):
             scripts += '<script>/* %s */\n%s\n</script>\n' % (tr['_module'], tr['js'])
@@ -250,7 +282,9 @@ def trang_html():
             '<nav id="nav">' + nav + '</nav>\n'
             '<div class="side-foot"><div id="sideViec"></div>' + MANG_TT + the_tren +
             '<a id="nutNen" title="Đổi nền sáng / tối">' + ICON_NEN + '<span>Nền: theo máy</span></a></div></aside>\n'
-            '<div id="phu"></div>\n<main>\n<div id="dau"><button class="btn ghost" id="nutMenu" title="Menu">' + ICON_MENU + '</button><b id="dauTen"></b></div>\n'
+            '<div id="phu"></div>\n<main>\n<div id="dau"><button class="btn ghost" id="nutMenu" title="Menu">' + ICON_MENU + '</button><b id="dauTen"></b>'
+            '<div class="tim">' + ICON_TIM + '<input id="timNhanh" type="search" placeholder="Tìm chức năng, vd: nến, cảnh báo…" autocomplete="off"><div id="timKq"></div></div>'
+            + dai + '</div>\n'
             + '\n'.join(sec) + '\n</main>\n' + tabbar + '\n'
             '<div class="modal" id="modal"><div class="box"><h3 id="mT"></h3><p id="mP"></p><div class="row" style="justify-content:flex-end">'
             '<button class="btn" id="mNo">Hủy</button><button class="btn pri" id="mOk">Đồng ý</button></div></div></div>\n'
@@ -400,7 +434,12 @@ class H(BaseHTTPRequestHandler):
             return self._gui(404, {'loi': 'Không có'})
         if tr.get('chi_admin') and not self._la_admin():
             return self._gui(403, {'loi': 'Chỉ quản trị viên mới có quyền truy cập mục này'})
-        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        q = {k: v[0] for k, v in parse_qs(u.query).items() if not k.startswith('_')}
+        q['_tu_may_nay'] = self._tu_may_nay()          # co do may chu gan, trinh duyet khong gia duoc
+        if (tr['ma'] == 'nen-truc-tiep' and q.get('lenh') == 'tu_van_ai') or (tr['ma'] in ('mau-nen-tang', 'mau-nen-giam') and q.get('lenh') == 'ai_nhan_dinh'):
+            u_g = self._user_google() if self.che_do_public else None
+            q['_khach'] = (u_g.get('email') if u_g else None) or (self.headers.get('CF-Connecting-IP') or '').strip() or self._ip()
+            q['_la_admin'] = self._la_admin()
         h = (tr.get('get') or {}).get(q.get('lenh', ''))
         if not h:
             return self._gui(404, {'loi': 'Không có lệnh này'})
@@ -442,6 +481,10 @@ class H(BaseHTTPRequestHandler):
             d = json.loads(raw or b'{}')
         except ValueError:
             d = {}
+        if not isinstance(d, dict):
+            d = {}
+        d = {k: v for k, v in d.items() if not str(k).startswith('_')}   # bo moi truong '_...' do trinh duyet gui
+        d['_tu_may_nay'] = self._tu_may_nay()
         if self.che_do_public and self._la_admin() and not self._tu_may_nay():
             u = self._user_google()
             if u:

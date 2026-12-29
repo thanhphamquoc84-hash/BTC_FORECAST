@@ -5,7 +5,7 @@ BTC_FORECAST - XAC THUC GOOGLE + DUYET NGUOI DUNG CHO WEB APP PUBLIC (chi thu vi
 Dung khi chay: python giao_dien\khung.py --public [--cong 8768] [--domain ten.mien]
 Cau hinh (bien moi truong, file .env hoac data\google_auth.json - ngoai Git):
   GOOGLE_CLIENT_ID : OAuth 2.0 Web Client ID tao tren Google Cloud Console
-  ADMIN_EMAILS     : danh sach email Admin cach nhau dau phay (vd: thanhphamquoc84@gmail.com)
+  ADMIN_EMAILS     : danh sach email Admin cach nhau dau phay (vd: email_cua_ban@gmail.com)
                      Admin tu dong duoc duyet va co quyen duyet / tu choi / thu hoi nguoi dung khac.
 Danh sach nguoi dung luu tai data\nguoi_dung.json (ngoai Git):
   - Nguoi moi dang nhap Google -> trang_thai = 'cho_duyet' -> hien trang cho Admin duyet.
