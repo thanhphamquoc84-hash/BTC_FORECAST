@@ -697,7 +697,7 @@ def tom_tat(dl):
         d.append('Quyền chọn Deribit kỳ đáo hạn lớn %s: max pain %s, put/call %s; put/call toàn thị trường %s; DVOL %s.' % (
             gio(x['major_expiry_ts'], '%d/%m/%Y'), g(x['major_maxpain']), so(x['major_pcr']), so(x.get('pcr_all', 0)), so(x.get('dvol', 0), 1)))
     if x.get('etf_flow') is not None:
-        d.append('Dòng tiền ETF BTC giao ngay gần nhất (%s): %s triệu USD.' % (gio(x['etf_flow_luc'], '%d/%m'), so(x['etf_flow'], 1)))
+        d.append('Dòng tiền ETF BTC giao ngay, phiên Mỹ gần nhất đủ số (%s): %s triệu USD.' % (gio(x['etf_flow_luc'] - 86400000, '%d/%m'), so(x['etf_flow'], 1)))
     for ma, ten in (('vp_30_ngay', '30 ngày nến 1h'), ('vp_3_ngay', '3 ngày nến 15m')):
         v = dl[ma]
         d.append('Hồ sơ khối lượng %s: POC %s, VAL %s, VAH %s, nút dày %s, vùng mỏng %s.' % (
@@ -1034,7 +1034,7 @@ def tao_pdf(dl, kq, duong_dan, ai=None):
                 gio(x['major_expiry_ts'], '%d/%m/%Y'), g(x['major_maxpain']), so(x['major_pcr']), g(x.get('major_oi', 0)),
                 so(x.get('pcr_all', 0)), so(x.get('dvol', 0), 1)), co=7.6)
         if x.get('etf_flow') is not None:
-            T.chu('• Dòng tiền ETF BTC giao ngay gần nhất (%s): %s triệu USD.' % (gio(x['etf_flow_luc'], '%d/%m'), so(x['etf_flow'], 1)), co=7.6)
+            T.chu('• Dòng tiền ETF BTC giao ngay, phiên Mỹ gần nhất đủ số (%s): %s triệu USD.' % (gio(x['etf_flow_luc'] - 86400000, '%d/%m'), so(x['etf_flow'], 1)), co=7.6)
         T.ke()
 
         # 6) moc gia

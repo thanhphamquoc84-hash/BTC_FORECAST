@@ -45,7 +45,8 @@ def update_data(cfg: Config, db: DB, universe: list[dict], daily_sources: bool =
         if cfg.use_deribit and s in deribit.SUPPORTED:
             _safe(deribit.fetch_dvol, cfg, db, s)
             _safe(deribit.fetch_options_snapshot, cfg, db, s)
-        if daily_sources and cfg.use_etf:
+        # mỗi giờ: chỉ gọi khi thiếu phiên gần nhất (hiện chỉ BTC có chuỗi ETF)
+        if cfg.use_etf and (daily_sources or (s == MARKET and etf_onchain.etf_da_cu(db, s))):
             _safe(etf_onchain.fetch_etf_flows, cfg, db, s)
         if daily_sources and cfg.use_liq_map and s in cfg.liq_set:
             _safe(binance_archive.fetch_metrics_archive, cfg, db, s)
