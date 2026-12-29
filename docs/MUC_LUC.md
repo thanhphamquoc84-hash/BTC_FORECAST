@@ -1,41 +1,47 @@
 # Mục lục – việc gì nằm ở đâu (bản 21/11/2026)
 
-Tham khảo, không phải khuyến nghị đầu tư. Phần mềm đọc dữ liệu thị trường công khai; riêng trang **Giao dịch › Tài khoản Binance** nối tài khoản Binance Futures của anh (mặc định testnet, tắt đặt lệnh – bật trong `.env`).
+Tham khảo, không phải khuyến nghị đầu tư. Phần mềm đọc dữ liệu thị trường công khai; riêng trang **Binance › Tài khoản** nối tài khoản Binance Futures của anh (mặc định testnet, tắt đặt lệnh – bật trong `.env`).
 
 ## 1. Tôi muốn… thì xem ở đâu
 
 | Tôi muốn | Trang (menu) | Lệnh bot |
 |---|---|---|
-| Xem nhanh tình hình lúc này | Tổng quan | `/bantin`, `/btc` |
-| Xem vùng giá dự báo của một coin | Chi tiết coin | `/btc 4h`, `/bieudo btc` |
-| Biết giá đang đi hướng nào | Tín hiệu › Xu hướng | `/xuhuong` |
-| Biết đám đông, dòng tiền đang thế nào | Tín hiệu › Bối cảnh | `/boicanh` |
-| Biết chỉ số nào đáng tin | Tín hiệu › Chỉ số & xác suất đúng | `/chiso`, `/chiso eth 4h` |
-| Biết tình huống nào đã qua kiểm chứng | Tín hiệu › Tình huống & đáy / đỉnh | `/tinhhuong` |
-| Biết BTC cách đáy / đỉnh bao xa | Tín hiệu › Tình huống & đáy / đỉnh | `/daydinh` |
-| Xem quy tắc theo từng coin đã kiểm thử | Tín hiệu › Chiến lược theo coin | `/chienluoc` |
-| Xem tín hiệu đã ghi có đúng về sau không | Tín hiệu › Chỉ số & xác suất đúng (cuối trang) | `/theodoi` |
-| Bật / tắt cảnh báo, giờ yên lặng, bản tin sáng | Cảnh báo › Cảnh báo tự động | `/canhbao` |
-| Tự đặt cảnh báo theo mức giá | Cảnh báo › Cảnh báo tự đặt | – |
+| Xem nhanh tình hình lúc này | Trang chủ | `/bantin`, `/btc` |
+| Xem vùng giá dự báo của một coin | Bảng giá › Chi tiết coin | `/btc 4h`, `/bieudo btc` |
+| Biết giá đang đi hướng nào | Xu hướng › Đa khung | `/xuhuong` |
+| Biết đám đông, dòng tiền đang thế nào | Xu hướng › Bối cảnh | `/boicanh` |
+| Biết chỉ số nào đáng tin | Hệ thống › Chỉ số & xác suất đúng | `/chiso`, `/chiso eth 4h` |
+| Biết tình huống nào đã qua kiểm chứng | Quyết định › Tình huống & đáy / đỉnh | `/tinhhuong` |
+| Biết BTC cách đáy / đỉnh bao xa | Quyết định › Tình huống & đáy / đỉnh | `/daydinh` |
+| Xem quy tắc theo từng coin đã kiểm thử | Quyết định › Chiến lược theo coin | `/chienluoc` |
+| Xem tín hiệu đã ghi có đúng về sau không | Hệ thống › Chỉ số & xác suất đúng (cuối trang) | `/theodoi` |
+| Bật / tắt cảnh báo, giờ yên lặng, bản tin sáng | Cảnh báo › Tự động | `/canhbao` |
+| Tự đặt cảnh báo theo mức giá | Cảnh báo › Tự đặt | – |
 | Tính rủi ro danh mục, cỡ lệnh | Quyết định › Ra quyết định, Công cụ rủi ro | `/danhmuc` |
 | Biết mô hình còn đáng tin không | Hệ thống › Sức khỏe mô hình | `/suckhoe` |
 | Biết máy có chạy đều không | Hệ thống › Vận hành | `/suckhoe` |
-| Hiểu một chỉ số đo gì, đọc thế nào | Giải thích › Từ điển chỉ số | `/giaithich rsi` |
+| Hiểu một chỉ số đo gì, đọc thế nào | Hướng dẫn › Từ điển chỉ số | `/giaithich rsi` |
 
-## 2. Menu giao diện (6 nhóm – cập nhật 29/12/2026)
+## 2. Menu giao diện (12 trang – cập nhật 29/12/2026)
 
 Máy tính (menu bên) và điện thoại (4 tab dưới + "Thêm") dùng **chung một cấu trúc**, khai báo một lần ở `CAU_TRUC_MENU` trong `giao_dien\khung.py`.
 
-| Nhóm (tab điện thoại) | Trang |
-|---|---|
-| Tổng quan (Trang chủ) | Trang chủ · Tư vấn trong ngày · Cảnh báo tự động · Báo cáo tuần · Tải báo cáo PDF |
-| Thị trường | Bảng giá & Dự báo · Chỉ số Binance · Xu hướng · Chi tiết coin · Vùng giá · Bối cảnh · ADX · Chỉ số & xác suất đúng |
-| Nến & AI | Nến trực tiếp & AI · Mẫu hình nến tăng · Mẫu hình nến giảm · Kháng cự & Hỗ trợ |
-| Giao dịch | Tài khoản Binance · Rổ Long / Short · Chiến lược theo coin · Ra quyết định · Tình huống & đáy / đỉnh · Cảnh báo tự đặt · Công cụ rủi ro |
-| Nghiên cứu – Giải thích (trong "Thêm") | Nghiên cứu · Từ điển chỉ số · Đọc bảng dự báo · Hỏi – đáp |
-| Hệ thống (trong "Thêm") | Người dùng · Sức khỏe mô hình · Vận hành · Cài đặt / Chạy |
+| Nhóm | Trang | Thẻ con (trang cũ) |
+|---|---|---|
+| Tổng quan | **Trang chủ** | – |
+| Thị trường | **Bảng giá** | Bảng dự báo · Chi tiết coin |
+| | **Xu hướng** | Đa khung · Bối cảnh · ADX |
+| | **Mốc giá** | Vùng giá & mốc · Kháng cự & Hỗ trợ |
+| | **Nến & AI** | Trực tiếp & AI · Mẫu nến tăng · Mẫu nến giảm |
+| Giao dịch | **Quyết định** | Ra quyết định · Tư vấn trong ngày · Tình huống & đáy / đỉnh · Chiến lược theo coin · Công cụ rủi ro |
+| | **Binance** | Tài khoản · Chỉ số |
+| | **Rổ Long/Short** | – |
+| | **Cảnh báo** | Tự động · Tự đặt |
+| Tiện ích | **Báo cáo** | Báo cáo PDF · Báo cáo tuần |
+| | **Hướng dẫn** | Đọc bảng dự báo · Từ điển chỉ số · Hỏi – đáp · Nghiên cứu |
+| | **Hệ thống** | Cài đặt / Chạy · Vận hành · Sức khỏe mô hình · Chỉ số & xác suất đúng · Người dùng |
 
-Trên máy tính 4 nhóm đầu mở sẵn, 2 nhóm cuối thu gọn. Trang mới chưa xếp nhóm sẽ hiện ở nhóm "Khác" cuối menu.
+Địa chỉ cũ (`#adx`, `#canh-bao`…) vẫn mở đúng thẻ. Điện thoại: 4 tab dưới là Trang chủ, Thị trường, Nến & AI, Giao dịch; Cảnh báo và nhóm Tiện ích nằm trong "Thêm". Trang mới chưa xếp nhóm sẽ hiện ở nhóm "Khác" cuối menu.
 Hai trang Mẫu hình nến tăng / giảm dùng chung `giao_dien\mau_nen_chung.py` (tính toán + khuôn giao diện); mỗi trang chỉ giữ nội dung riêng.
 
 ## 3. Mã nguồn theo thư mục

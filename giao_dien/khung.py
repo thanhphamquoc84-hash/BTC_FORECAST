@@ -40,30 +40,47 @@ KHE = {   # cho cam co dinh tren menu: neu module chua co -> trang "chua cai"
                      icon=SVG % '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
 }
 
-# CAU TRUC MENU DUY NHAT (29/12/2026): menu ben tren may tinh va 4 tab day tren dien thoai dung chung 1 bang.
-# (ten nhom, ma tab dien thoai | None = nam trong 'Them', ten tab, icon tab, cac trang theo thu tu)
+# CAU TRUC MENU DUY NHAT (29/12/2026): 12 trang; cac trang cu thanh THE CON trong trang moi. Dia chi cu (#adx, #canh-bao...) van mo dung the.
+# Menu ben (may tinh), 4 tab day + dai the (dien thoai) deu sinh tu bang nay.
+# (ten nhom, [(ten trang, ma tab dien thoai | None = nam trong 'Them', [ma cac the con; the dau = mac dinh])])
 CAU_TRUC_MENU = [
-    ('Tổng quan', 'nha', 'Trang chủ', '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>',
-     ['nhanh', 'tu-van-tn', 'canh-bao-tm', 'bao-cao-tuan', 'tai-pdf']),
-    ('Thị trường', 'tt', 'Thị trường', '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
-     ['coin', 'chi-so-binance', 'xu-huong', 'chi-tiet', 'vung-gia', 'boi-canh', 'adx', 'chi-so']),
-    ('Nến & AI', 'nen', 'Nến & AI', '<path d="M7 4v16"/><rect x="5" y="8" width="4" height="6" rx="1"/><path d="M17 4v16"/><rect x="15" y="10" width="4" height="7" rx="1"/>',
-     ['nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam', 'khang-cu-ho-tro']),
-    ('Giao dịch', 'gd', 'Giao dịch', '<path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>',
-     ['san-binance', 'ro-long-short', 'chien-luoc', 'quyet-dinh', 'tinh-huong', 'canh-bao', 'cong-cu']),
-    ('Nghiên cứu – Giải thích', None, '', '', ['nghien-cuu', 'tu-dien', 'y-nghia', 'hoi-dap']),
-    ('Hệ thống', None, '', '', ['nguoi-dung', 'suc-khoe', 'van-hanh', 'cai-dat']),
+    ('Tổng quan', [
+        ('Trang chủ', 'nha', ['nhanh'])]),
+    ('Thị trường', [
+        ('Bảng giá', 'tt', ['coin', 'chi-tiet']),
+        ('Xu hướng', 'tt', ['xu-huong', 'boi-canh', 'adx']),
+        ('Mốc giá', 'tt', ['vung-gia', 'khang-cu-ho-tro']),
+        ('Nến & AI', 'nen', ['nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam'])]),
+    ('Giao dịch', [
+        ('Quyết định', 'gd', ['quyet-dinh', 'tu-van-tn', 'tinh-huong', 'chien-luoc', 'cong-cu']),
+        ('Binance', 'gd', ['san-binance', 'chi-so-binance']),
+        ('Rổ Long/Short', 'gd', ['ro-long-short']),
+        ('Cảnh báo', None, ['canh-bao-tm', 'canh-bao'])]),
+    ('Tiện ích', [
+        ('Báo cáo', None, ['tai-pdf', 'bao-cao-tuan']),
+        ('Hướng dẫn', None, ['y-nghia', 'tu-dien', 'hoi-dap', 'nghien-cuu']),
+        ('Hệ thống', None, ['cai-dat', 'van-hanh', 'suc-khoe', 'chi-so', 'nguoi-dung'])]),
 ]
-NHOM_MENU = [(ten, ds) for ten, _, _, _, ds in CAU_TRUC_MENU]
-SO_NHOM_MO = 4          # menu ben: 4 nhom dau mo san, nhom sau dong gon (bam ten nhom de mo; tu mo khi vao trang trong nhom)
+NHOM_MENU = [(ten, [m for _, _, ds in trs for m in ds]) for ten, trs in CAU_TRUC_MENU]
+TRANG_GOP = [(ten, tab, ds, nhom) for nhom, trs in CAU_TRUC_MENU for ten, tab, ds in trs]
 TEN_MENU = {'coin': 'Bảng giá & Dự báo', 'canh-bao': 'Cảnh báo tự đặt', 'y-nghia': 'Đọc bảng dự báo'}
-# Dien thoai: thanh day 4 tab + 'Them'; moi tab co dai tab con cuon ngang o tren (trang khong thuoc tab nao -> nam trong 'Them')
-TAB_DT = [(ma_tab, ten_tab, ic, ds) for _, ma_tab, ten_tab, ic, ds in CAU_TRUC_MENU if ma_tab]
-TEN_NGAN = {'nhanh': 'Tổng quan', 'tu-van-tn': 'Tư vấn 15m', 'canh-bao-tm': 'Cảnh báo', 'tai-pdf': 'Báo cáo PDF',
-            'coin': 'Bảng giá', 'nen-truc-tiep': 'Trực tiếp & AI', 'mau-nen-tang': 'Nến tăng', 'mau-nen-giam': 'Nến giảm',
-            'khang-cu-ho-tro': 'Kháng cự – Hỗ trợ', 'ro-long-short': 'Rổ Long/Short', 'san-binance': 'Tài khoản', 'chi-so-binance': 'Chỉ số Binance', 'canh-bao': 'Cảnh báo tự đặt'}
+# Dien thoai: thanh day 4 tab + 'Them' (ma tab, ten, icon)
+TAB_DT = [('nha', 'Trang chủ', '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>'),
+          ('tt', 'Thị trường', '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>'),
+          ('nen', 'Nến & AI', '<path d="M7 4v16"/><rect x="5" y="8" width="4" height="6" rx="1"/><path d="M17 4v16"/><rect x="15" y="10" width="4" height="7" rx="1"/>'),
+          ('gd', 'Giao dịch', '<path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>')]
+# Ten ngan tren the con (ten trang da noi ro chu de)
+TEN_NGAN = {'coin': 'Bảng dự báo', 'xu-huong': 'Đa khung', 'nen-truc-tiep': 'Trực tiếp & AI', 'mau-nen-tang': 'Mẫu nến tăng', 'mau-nen-giam': 'Mẫu nến giảm',
+            'san-binance': 'Tài khoản', 'chi-so-binance': 'Chỉ số', 'canh-bao-tm': 'Tự động', 'canh-bao': 'Tự đặt', 'tai-pdf': 'Báo cáo PDF'}
 ICON_TIM = SVG % '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'
 NHOM_KHAC = 'Khác'
+
+
+def trang_gop(co_menu, ten_cua):
+    """[(ten, tab, [ma the con], nhom)] - chi giu the dang co; trang chua xep cho -> 1 trang rieng o nhom 'Khac'."""
+    ds = [(ten, tab, [m for m in con if m in co_menu], nhom) for ten, tab, con, nhom in TRANG_GOP]
+    da_xep = {m for x in TRANG_GOP for m in x[2]}
+    return [x for x in ds if x[2]] + [(ten_cua[m], None, [m], NHOM_KHAC) for m in co_menu if m not in da_xep]
 
 
 def nhom_cua(ma):
@@ -133,12 +150,15 @@ const nhe=()=>document.documentElement.classList.contains('nhe');
 
 JS_DIEU_HUONG = r'''
 function di(p){if(!p||!document.getElementById('p-'+p))p=TRANG_DAU;trang=p;
- $$('.page').forEach(s=>s.classList.toggle('on',s.id=='p-'+p));$$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p==p));
+ $$('.page').forEach(s=>s.classList.toggle('on',s.id=='p-'+p));const g=GOP_CUA[p];$$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.g==g));
  const tb=TAB_CUA[p];$$('#tabbar button[data-tab]').forEach(b=>{const on=b.dataset.tab===tb;b.classList.toggle('on',on);if(on)b.dataset.p=p});
  $('#tbThem').classList.toggle('on',!tb);$$('#dai .dai-tab').forEach(d=>d.classList.toggle('on',d.dataset.tab===tb));
- $$('#dai button').forEach(b=>b.classList.toggle('on',b.dataset.p==p));const cb=$('#dai .dai-tab.on button.on');if(cb){const d=cb.parentElement;d.scrollLeft=cb.offsetLeft-(d.clientWidth-cb.offsetWidth)/2}
- const a=$('#nav a[data-p="'+p+'"]');if(a){const g=a.closest('.nav-grp');if(g)g.classList.remove('dong')}
- $('#dauTen').textContent=a?a.textContent.trim():'';document.title=(a?a.textContent.trim()+' – ':'')+'Dự báo coin';
+ $$('#dai button').forEach(b=>b.classList.toggle('on',b.dataset.g==g));
+ const nhieu=(TRANG_GOP[g]||{con:[]}).con.length>1;document.body.classList.toggle('co-the',nhieu);
+ $$('#the .the-ds').forEach(d=>d.classList.toggle('on',nhieu&&d.dataset.g==g));$$('#the button').forEach(b=>b.classList.toggle('on',b.dataset.p==p));
+ for(const cb of [$('#dai .dai-tab.on button.on'),$('#the .the-ds.on button.on')])if(cb){const d=cb.parentElement;d.scrollLeft=cb.offsetLeft-(d.clientWidth-cb.offsetWidth)/2}
+ const a=$('#nav a.on');if(a){const n=a.closest('.nav-grp');if(n)n.classList.remove('dong')}
+ const m=MUC.find(x=>x.ma==p),ten=m?m.ten:'';$('#dauTen').textContent=ten;document.title=(ten?ten+' – ':'')+'Dự báo coin';
  document.body.classList.remove('menu-mo');if(location.hash!='#'+p)history.replaceState(null,'','#'+p);$('main').scrollTop=0;
  if(KHI_MO[p])try{KHI_MO[p]()}catch(e){console.error(e);toast('Lỗi khi mở trang: '+e.message,1)}}
 window.addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(p&&p!=trang)di(p)});
@@ -147,11 +167,12 @@ $('#nav').addEventListener('click',e=>{const h=e.target.closest('.nav-nhom');if(
 $('#tabbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='tbThem'){document.body.classList.toggle('menu-mo');return}
  if(b.dataset.p){di(b.dataset.p);history.pushState(null,'','#'+b.dataset.p)}});
 $('#dai').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;di(b.dataset.p);history.pushState(null,'','#'+b.dataset.p)});
+$('#the').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;di(b.dataset.p);history.pushState(null,'','#'+b.dataset.p)});
 const boDau=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
 const timKq=$('#timKq');
 $('#timNhanh').addEventListener('input',e=>{const t=boDau(e.target.value.trim());if(!t){timKq.classList.remove('on');timKq.innerHTML='';return}
- const kq=$$('#nav a[data-p]').filter(a=>{const g=a.closest('.nav-grp');return boDau(a.textContent+' '+(g?g.querySelector('.nav-nhom span').textContent:'')).includes(t)}).slice(0,10);
- timKq.innerHTML=kq.length?kq.map(a=>{const g=a.closest('.nav-grp'),ic=a.querySelector('svg');return '<a data-p="'+a.dataset.p+'">'+(ic?ic.outerHTML:'')+'<span>'+esc(a.textContent.trim())+'</span><small>'+esc(g?g.querySelector('.nav-nhom span').textContent.trim():'')+'</small></a>'}).join(''):'<div class="kq-rong">Không thấy chức năng phù hợp</div>';
+ const kq=MUC.filter(m=>boDau(m.ten+' '+m.gop).includes(t)).slice(0,10);
+ timKq.innerHTML=kq.length?kq.map(m=>{const ic=$('#nav a[data-g="'+GOP_CUA[m.ma]+'"] svg');return '<a data-p="'+m.ma+'">'+(ic?ic.outerHTML:'')+'<span>'+esc(m.ten)+'</span><small>'+esc(m.gop)+'</small></a>'}).join(''):'<div class="kq-rong">Không thấy chức năng phù hợp</div>';
  timKq.classList.add('on')});
 timKq.addEventListener('click',e=>{const a=e.target.closest('a[data-p]');if(!a)return;$('#timNhanh').value='';timKq.classList.remove('on');$('#timNhanh').blur();di(a.dataset.p);history.pushState(null,'','#'+a.dataset.p)});
 document.addEventListener('click',e=>{if(!e.target.closest('.tim'))timKq.classList.remove('on')});
@@ -245,38 +266,51 @@ def trang_html():
         if ten not in [k['module'] for k in KHE.values()]:
             menu.append((999, ten, ten + ' (lỗi)', '', ''))
             sec.append(_trang_tam(ten, ten, '<b style="color:var(--er)">Module %s lỗi khi nạp</b>%s' % (html.escape(ten), html.escape(e))))
-    nav, nhom_truoc, idx_nhom = '', None, 0
-    for _, ma, ten, icon, _ in menu:
-        nh = nhom_cua(ma)[2] if ma in co_html or ma in KHE or any(ma in ds for _, ds in NHOM_MENU) else NHOM_KHAC
+    co_menu = [x[1] for x in menu]
+    ten_cua, icon_cua = {x[1]: x[2] for x in menu}, {x[1]: x[3] for x in menu}
+    gop = trang_gop(co_menu, ten_cua)
+
+    def ten_the(m):
+        return TEN_NGAN.get(m, ten_cua[m])
+    nav, nhom_truoc = '', None
+    the, tab_cua, gop_cua, muc = '<div id="the">', {}, {}, []
+    for g, (ten, tab, con, nh) in enumerate(gop):
         if nh != nhom_truoc:
-            if nhom_truoc is not None:
-                nav += '</div></div>'
-            cls_g = 'nav-grp' if idx_nhom < SO_NHOM_MO else 'nav-grp dong'
-            nav += '<div class="%s"><div class="nav-nhom"><span>%s</span><i class="nv-ar">▾</i></div><div class="nav-ds">' % (cls_g, html.escape(nh))
+            nav += ('</div></div>' if nhom_truoc is not None else '') + (
+                '<div class="nav-grp"><div class="nav-nhom"><span>%s</span><i class="nv-ar">▾</i></div><div class="nav-ds">' % html.escape(nh))
             nhom_truoc = nh
-            idx_nhom += 1
-        nav += '<a data-p="%s" href="#%s" title="%s">%s<span>%s</span></a>' % (ma, ma, html.escape(ten), icon or ICON_LOGO, html.escape(ten))
+        goi_y = ten + (': ' + ' · '.join(ten_the(m) for m in con) if len(con) > 1 else '')
+        nav += '<a data-g="%d" data-p="%s" href="#%s" title="%s">%s<span>%s</span></a>' % (
+            g, con[0], con[0], html.escape(goi_y), icon_cua[con[0]] or ICON_LOGO, html.escape(ten))
+        if len(con) > 1:
+            the += '<div class="the-ds" data-g="%d">%s</div>' % (g, ''.join(
+                '<button data-p="%s">%s</button>' % (m, html.escape(ten_the(m))) for m in con))
+        for m in con:
+            gop_cua[m] = g
+            muc.append(dict(ma=m, ten=ten_cua[m], gop=ten))
+            if tab:
+                tab_cua[m] = tab
     if nhom_truoc is not None:
         nav += '</div></div>'
-    co_menu = {x[1] for x in menu}
-    ten_cua = {x[1]: x[2] for x in menu}
-    tabbar, dai, tab_cua = '<div id="tabbar">', '<div id="dai">', {}
-    for id_t, ten_t, ic, ds in TAB_DT:
-        ds = [m for m in ds if m in co_menu]
+    the += '</div>'
+    tabbar, dai = '<div id="tabbar">', '<div id="dai">'
+    for id_t, ten_t, ic in TAB_DT:
+        ds = [(g, x[0], x[2][0]) for g, x in enumerate(gop) if x[1] == id_t]
         if not ds:
             continue
-        for m in ds:
-            tab_cua[m] = id_t
-        tabbar += '<button data-tab="%s" data-p="%s">%s<span>%s</span></button>' % (id_t, ds[0], SVG % ic, html.escape(ten_t))
-        dai += '<div class="dai-tab" data-tab="%s">%s</div>' % (id_t, ''.join(
-            '<button data-p="%s">%s</button>' % (m, html.escape(TEN_NGAN.get(m, ten_cua[m]))) for m in ds))
+        tabbar += '<button data-tab="%s" data-p="%s">%s<span>%s</span></button>' % (id_t, ds[0][2], SVG % ic, html.escape(ten_t))
+        if len(ds) > 1:                                      # tab chi co 1 trang -> khong can dai trang
+            dai += '<div class="dai-tab" data-tab="%s">%s</div>' % (id_t, ''.join(
+                '<button data-g="%d" data-p="%s">%s</button>' % (g, m, html.escape(t)) for g, t, m in ds))
     tabbar += '<button id="tbThem">' + ICON_MENU + '<span>Thêm</span></button></div>'
     dai += '</div>'
     dau = menu[0][1] if menu else ''
     js_mo = ''.join('KHI_MO[%s]=()=>{%s};\n' % (json.dumps(ma), km) for _, ma, _, _, km in menu if km)
     kd = ''.join('try{%s}catch(e){console.error(e)}\n' % tr['khoi_dong'] for tr in TRANGS if tr.get('khoi_dong'))
     the_tren = ''.join(tr.get('thanh_ben', '') for tr in TRANGS)
-    scripts = '<script>' + JS_CHUNG + 'const TRANG_DAU=%s,TAB_CUA=%s;</script>\n' % (json.dumps(dau), json.dumps(tab_cua))
+    scripts = '<script>' + JS_CHUNG + 'const TRANG_DAU=%s,TAB_CUA=%s,GOP_CUA=%s,TRANG_GOP=%s,MUC=%s;</script>\n' % tuple(
+        json.dumps(x, ensure_ascii=False).replace('<', '\\u003c')
+        for x in (dau, tab_cua, gop_cua, [dict(ten=x[0], con=x[2]) for x in gop], muc))
     for tr in TRANGS:
         if tr.get('js'):
             scripts += '<script>/* %s */\n%s\n</script>\n' % (tr['_module'], tr['js'])
@@ -297,7 +331,7 @@ def trang_html():
             '<a id="nutNen" title="Đổi nền sáng / tối">' + ICON_NEN + '<span>Nền: theo máy</span></a></div></aside>\n'
             '<div id="phu"></div>\n<main>\n<div id="dau"><button class="btn ghost" id="nutMenu" title="Menu">' + ICON_MENU + '</button><b id="dauTen"></b>'
             '<div class="tim">' + ICON_TIM + '<input id="timNhanh" type="search" placeholder="Tìm chức năng, vd: nến, cảnh báo…" autocomplete="off"><div id="timKq"></div></div>'
-            + dai + '</div>\n'
+            + dai + the + '</div>\n'
             + '\n'.join(sec) + '\n</main>\n' + tabbar + '\n'
             '<div class="modal" id="modal"><div class="box"><h3 id="mT"></h3><p id="mP"></p><div class="row" style="justify-content:flex-end">'
             '<button class="btn" id="mNo">Hủy</button><button class="btn pri" id="mOk">Đồng ý</button></div></div></div>\n'

@@ -625,11 +625,11 @@ def _top(ten, sub, nut=''):
 
 # P4 (20/11/2026): trang coin chia thanh cac trang con tren menu ben - giu nguyen moi id phan tu + API /api/mr/coin.
 HTML_TONG_QUAN = r'''<section class="page" id="p-coin">
- ''' + _top('Tổng quan', 'btc_forecast <span id="cnPB"></span> · vùng giá theo xác suất BTC / ETH / SOL / BNB + top 50 · chọn coin khi BTC hồi. '
+ ''' + _top('Bảng giá &amp; Dự báo', 'btc_forecast <span id="cnPB"></span> · vùng giá theo xác suất BTC / ETH / SOL / BNB + top 50 · chọn coin khi BTC hồi. '
             '<b>Chỉ là số liệu tham khảo, không phải khuyến nghị đầu tư.</b>', '<button class="btn sm" id="cnLamMoi">Làm mới</button>') + r'''
  <style>#cnTQ .cn-o{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:10px}#cnTQ .cn-o>div{border:1px solid var(--bd);border-radius:8px;padding:6px 8px}</style>
  <div class="wrap">
-  <div class="card"><h2>Tổng quan</h2>
+  <div class="card"><h2>Coin theo dõi</h2>
    <div id="cnTD" class="sm" style="margin-bottom:8px"></div>
    <div id="cnTQ" class="sm"><span class="mu">…</span></div>
    <div id="cnDGN" class="sm" style="margin-top:8px;border-top:1px solid var(--bd);padding-top:6px"></div></div>

@@ -25,8 +25,9 @@ class Menu(unittest.TestCase):
         vt = [h.index('<div class="nav-nhom"><span>%s</span>' % html.escape(ten)) for ten, _ in K.NHOM_MENU]
         self.assertEqual(vt, sorted(vt))
         self.assertEqual(h.count('class="nav-nhom"'), len(K.NHOM_MENU))        # khong co nhom 'Khac' khi moi trang da xep
-        self.assertLess(h.index('data-p="xu-huong"'), h.index('data-p="tinh-huong"'))
-        self.assertLess(h.index('data-p="canh-bao-tm"'), h.index('data-p="xu-huong"'))       # Tong quan truoc Thi truong
+        self.assertLess(h.index('data-p="xu-huong"'), h.index('data-p="quyet-dinh"'))
+        self.assertLess(h.index('data-p="nhanh"'), h.index('data-p="xu-huong"'))             # Tong quan truoc Thi truong
+        self.assertLess(h.index('data-p="xu-huong"'), h.index('data-p="canh-bao-tm"'))       # Thi truong truoc Giao dich
         self.assertIn('Cảnh báo tự đặt', h)                                    # ten ro nghia hon de khong lan voi 'Canh bao tu dong'
         with open(os.path.join(GOC, 'giao_dien', 'khung.css'), encoding='utf-8') as f:
             self.assertIn('.nav-nhom{', f.read())

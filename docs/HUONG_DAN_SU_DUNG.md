@@ -13,12 +13,13 @@ Bản 20/11/2026 (P1 xu hướng, P3 vận hành, P4 giao diện nhiều trang, 
 4. Xem trên điện thoại (cùng Wi-Fi nhà, **chỉ xem**): chạy thêm `XEM_TREN_DIEN_THOAI.bat` (cổng 8767, có mật khẩu) –
    chi tiết và rủi ro ở [P4_GIAO_DIEN.md](P4_GIAO_DIEN.md).
 
-## 2. Các trang (menu bên trái, 6 nhóm)
+## 2. Các trang (menu bên trái, 12 trang)
 
-Menu thu gọn bằng nút `‹`; màn hình hẹp dùng nút ☰. Mỗi trang có địa chỉ riêng (`#chi-tiet`, `#suc-khoe`…), nút Lùi dùng được.
+Menu có 12 trang; trang gộp nhiều chức năng có dải thẻ ở đầu trang (bảng trang › thẻ: [MUC_LUC.md](MUC_LUC.md) mục 2).
+Menu thu gọn bằng nút `‹`; màn hình hẹp dùng nút ☰. Mỗi thẻ có địa chỉ riêng (`#chi-tiet`, `#suc-khoe`…), nút Lùi dùng được.
 Nền sáng/tối theo máy hoặc chọn ở cuối menu. Bảng "tôi muốn… thì xem ở đâu": [MUC_LUC.md](MUC_LUC.md).
 
-| Nhóm | Trang | Dùng để |
+| Chủ đề | Chức năng (thẻ) | Dùng để |
 |---|---|---|
 | **Tổng quan** | Tổng quan | Thẻ coin theo dõi + bảng top 50: giá, vùng 70% và 90% cho 6 khung; xác suất tăng (chỉ hiện khi đã qua kiểm định lùi). |
 | | Chi tiết coin | Biểu đồ nến, vùng dự báo mới nhất, diễn giải, mạnh/yếu so với BTC. |

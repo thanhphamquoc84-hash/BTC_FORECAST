@@ -145,6 +145,22 @@ body.thu-gon .nv-ar{display:none}body.thu-gon .nav-grp.dong .nav-ds{display:bloc
  .top h1{font-size:17px}
 }
 
+/* ---------- The con trong 1 trang (12 trang, 29/12/2026) ---------- */
+#the{display:none}.the-ds{display:none;overflow-x:auto;scrollbar-width:none;white-space:nowrap}.the-ds.on{display:flex}.the-ds::-webkit-scrollbar{display:none}
+.the-ds button{flex:none;border:0;background:none;color:var(--mu);font:500 14px/1 inherit;cursor:pointer}
+.the-ds button:hover{color:var(--fg)}.the-ds button:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
+@media (min-width:761px){
+ body.co-the #dau{display:block;position:sticky;top:0;z-index:6;background:var(--bg);border-bottom:1px solid var(--bd);padding:0 18px}
+ #dau>#nutMenu,#dau>#dauTen{display:none}body.co-the #the{display:block}
+ .the-ds button{height:44px;padding:0 12px;border-bottom:2px solid transparent}.the-ds button.on{color:var(--fg);font-weight:650;border-bottom-color:var(--ac)}
+ body.co-the .top{top:45px}
+}
+@media (max-width:760px){
+ body.co-the #the{display:block;flex:0 0 calc(100% + 20px);width:calc(100% + 20px);min-width:0;margin:-4px -10px 0;overflow:hidden}
+ .the-ds{gap:6px;padding:0 10px 8px}
+ .the-ds button{font-size:13.5px;padding:9px 12px;border-radius:9px;background:var(--bg)}.the-ds button.on{background:var(--acbg);color:var(--ac);font-weight:650}
+}
+
 /* ---------- Trang chu sieu gon (trang_nhanh.py) ---------- */
 .nh-wrap{max-width:720px;margin:0 auto}
 .nh-hero{background:linear-gradient(145deg,var(--card),color-mix(in srgb,var(--acbg) 35%,var(--card)));padding:18px}
