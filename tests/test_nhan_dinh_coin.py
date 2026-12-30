@@ -4,14 +4,16 @@ import json, os, sys, tempfile, unittest
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(GOC, 'giao_dien'))
+import doan_nen_4h as D4  # noqa: E402
 import ho_so_coin as HS  # noqa: E402
 import mau_infographic as MI  # noqa: E402
 import top_100 as T1  # noqa: E402
+import nen_cap_btc as NC  # noqa: E402
 import nguyen_nhan as NN  # noqa: E402
 import nhan_dinh_coin as N  # noqa: E402
 
 NOW = 1798570800000          # 29/12/2026 19:00 UTC
-BUOC = {'1M': 30 * 24, '1w': 168, '1d': 24, '12h': 12, '4h': 4, '1h': 1, '15m': .25, '5m': 1 / 12, '1m': 1 / 60}
+BUOC = {'1M': 30 * 24, '1w': 168, '1d': 24, '12h': 12, '4h': 4, '2h': 2, '1h': 1, '30m': .5, '15m': .25, '5m': 1 / 12, '1m': 1 / 60}
 
 
 def nen(iv, n, doc=0.001, g=100.0):
@@ -281,6 +283,92 @@ class TestTop100(unittest.TestCase):
             self.assertIsNone(HS.luu_tep('X.md', lambda: s, os.path.join(t, 'khong', 'co')))
 
 
+class TestNenCap(unittest.TestCase):
+    def setUp(self):
+        NC._DEM.clear()
+        NC._MA.update(luc=0, ds=set())
+
+    def test_ghep_dung_moc(self):
+        """Tuan bat dau 00:00 UTC thu Hai; bo nen dau; cao / thap / dong dung."""
+        t2 = 1798416000000                       # 28/12/2026 00:00 UTC, thu Hai
+        n = 12 * N.GIO
+        ds = [(t2 - n, 1, 9, 0.5, 2), (t2, 2, 5, 1, 3), (t2 + n, 3, 4, 2, 2.5)]
+        self.assertEqual(NC.ghep(ds, *(NC.KHUNG['1w'][i] for i in (0, 3))), [(t2, [2, 5, 1, 2.5])])
+
+    def test_ti_so(self):
+        """Coin va BTC cung tang nhu nhau -> coin/BTC dung yen; chi lay thoi diem ca hai cung co."""
+        A = {i * 300000: [10 + i, 99, 1, 11 + i] for i in range(48)}
+        B = {t: [x[0] * 100, 1, 1, x[3] * 100] for t, x in A.items() if t}
+        cap, usdt = NC.dung(A, B, '1h')
+        self.assertEqual([x[1:5] for x in cap], [[0.01] * 4] * 3)
+        self.assertEqual(usdt[0][:5], [N.GIO, 22, 99, 1, 34])
+
+    def test_moi_khung(self):
+        for k in NC.KHUNG:
+            self.assertLessEqual(NC.KHUNG[k][2], 1500)
+            r = NC.lay('zec', k, get)
+            self.assertEqual((r['sym'], len(r['btc']), len(r['usdt'])), ('ZECUSDT', NC.HIEN, NC.HIEN), k)
+            self.assertTrue(all(x[3] <= min(x[1], x[4]) <= max(x[1], x[4]) <= x[2] and x[5] for x in r['btc']), k)
+        self.assertIs(NC.lay('ZEC', '1h', None), NC.lay('ZEC', '1h', None))      # lay tu bo nho dem, khong goi mang
+
+    def test_btc_va_nhap_sai(self):
+        self.assertIsNone(NC.lay('BTC', '4h', get)['btc'])
+        self.assertEqual(NC.lay('pepe', '4h', get)['ten'], '1000PEPE')
+        for c, k in (('KHONGCO', '4h'), ('', '4h'), ('ZEC', '3m')):
+            with self.assertRaises(ValueError):
+                NC.lay(c, k, get)
+
+
+class TestDoan4h(unittest.TestCase):
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self._cu, D4.DB = D4.DB, os.path.join(self._t.name, 'd4.sqlite')
+
+    def tearDown(self):
+        D4.DB = self._cu
+        self._t.cleanup()
+
+    def test_xac_suat(self):
+        p = lambda g, con, s=1.0: D4.xac_suat(g, 100, 0.002, con, s)[0]
+        self.assertAlmostEqual(p(100, 8), 0.5)
+        self.assertAlmostEqual(p(100.4, 8) + D4.xac_suat(100, 100.4, 0.002, 8)[0], 1)          # doi xung xanh / do
+        self.assertLess(p(100.2, 12), p(100.2, 4))                                          # cung khoang cach, cang gan dong cang chac
+        self.assertLess(p(100.2, 4), p(100.4, 4))
+        self.assertLess(p(100.4, 8, .5), p(100.4, 8))
+        self.assertEqual((p(150, 0), p(50, 0)), (.99, .01))
+
+    def test_moc_gio(self):
+        ph = lambda m: D4.moc_gio(NOW // D4.H4 * D4.H4 + m * 60000, NOW // D4.H4 * D4.H4)
+        self.assertEqual([ph(x) for x in (0, 45, 50, 60, 95, 105, 125, 185, 225, 239)], [0, 0, 1, 1, 1, 0, 2, 3, 0, 0])
+
+    def test_ghi_va_cham(self):
+        """Ghi 1 lan moi moc, cham dung gia dong cua chinh nen do, khong cham nen chua dong."""
+        mo = 1798560000000
+        r = dict(sym='ZECUSDT', mo=mo, luc=mo + N.GIO, gia_mo=100, gia=101, p_goc=.7, p=.7, yeu_to={k: [1, ''] for k, _ in D4.YEU_TO})
+        self.assertTrue(D4.ghi(r))
+        self.assertFalse(D4.ghi(r))
+        self.assertFalse(D4.ghi(dict(r, luc=mo + 60000)))
+        k = lambda u: [[mo, 100, 103, 99, 102, 1, mo + D4.H4 - 1, 1, 1, 1, 1, 0]]
+        self.assertEqual(D4.cham(k, mo + 2 * N.GIO), 0)
+        self.assertEqual(D4.cham(k, mo + D4.H4 + 1000), 1)
+        t = D4.thanh_tich()
+        self.assertEqual((t['n'], t['dung'], t['yeu_to']['mua']), (1, 100, dict(n=1, dung=100)))
+        self.assertEqual(D4.he_so()['s'], 1.0)
+
+    def test_tu_sua(self):
+        """Noi 80% ma chi dung 60% -> do doc giam duoi 1; dung nhu da noi -> giu quanh 1; it mau -> khong sua."""
+        ds = lambda n, dung: [dict(x=100, gia=100, p=.8, p_goc=.8, yt={}, moc=1, dong=101 if i % 10 < dung else 99) for i in range(n)]
+        self.assertEqual(D4.he_so(ds(100, 6))['s'], 1.0)
+        self.assertLess(D4.he_so(ds(1000, 6))['s'], .6)
+        self.assertAlmostEqual(D4.he_so(ds(1000, 8))['s'], 1, delta=.02)
+
+    def test_tinh(self):
+        r = D4.tinh('ZECUSDT', get, NOW + 60000, 1.0)
+        self.assertEqual(set(r['yeu_to']), {k for k, _ in D4.YEU_TO})
+        self.assertTrue(0 < r['p'] < 1 and r['tu'] < r['gia'] < r['den'])
+        self.assertEqual(r['con_phut'], (r['mo'] + D4.H4 - NOW) // 60000 - 1)
+
+
 class TestInfographic(unittest.TestCase):
     def test_lap(self):
         with tempfile.TemporaryDirectory() as t:
@@ -290,7 +378,9 @@ class TestInfographic(unittest.TestCase):
                 ten, h = MI.lap(k['id'], db, get)
                 self.assertRegex(ten, r'^nhan_dinh_%s_\d{6}_\d{4}\.html$' % ma)
                 self.assertNotIn('<script', h)                       # tin ben ngoai phai duoc thoat ky tu
-                self.assertEqual(h.count('<section>'), 7)
+                self.assertEqual(h.count('<section>'), 9)
+                self.assertIn('Nến ZEC so với BTC' if ma == 'zec' else 'Nến 12 giờ', h)
+                self.assertIn('Nến 4 giờ đang chạy', h)
                 self.assertGreaterEqual(h.count('<rect '), 40)
                 self.assertEqual('So với BTC</h3>' in h, ma == 'zec')
                 self.assertIn(N.gia(k['gia']), h)
@@ -300,6 +390,39 @@ class TestInfographic(unittest.TestCase):
             def mat(u):
                 raise RuntimeError('mang')
             self.assertIn('Không có dữ liệu nến', MI.lap(k['id'], db, mat)[1])
+
+    def test_chi_lay_so_lieu_toi_luc_nhan_dinh(self):
+        url = []
+        g = MI._toi(lambda u: url.append(u) or [], 123)
+        g('/fapi/v1/klines?symbol=ZECUSDT&interval=1h&limit=5')
+        g('/fapi/v1/ticker/24hr?symbol=ZECUSDT')
+        self.assertEqual(url, ['/fapi/v1/klines?symbol=ZECUSDT&interval=1h&limit=5&endTime=123', '/fapi/v1/ticker/24hr?symbol=ZECUSDT'])
+        k = dict(sym='ZECUSDT', ten='ZEC', luc=NOW - 5 * N.GIO + 600000)
+        c = MI.lay_cap(k, get)
+        self.assertLessEqual(c['toi'], k['luc'])                 # nen 1 gio dang chay luc nhan dinh khong duoc ghep vao
+        self.assertTrue(c['btc'] and all(x[0] < k['luc'] for x in c['btc']))
+        self.assertIn('ZEC/BTC', MI.the_cap(k, c))
+        b = MI.lay_cap(dict(k, sym='BTCUSDT', ten='BTC'), get)
+        self.assertIsNone(b['btc'])
+        self.assertIn('BTC/USDT', MI.the_cap(dict(k, sym='BTCUSDT', ten='BTC'), b))
+
+    def test_duong_trung_binh_ngoai_khung(self):
+        nen = [[i * N.GIO, 10, 11, 9, 10] for i in range(10)]
+        h = MI.bieu_do(nen, None, [50, 50, 10, 10, None, 10, 10, 10, 10, 10])
+        d = h.split('stroke="#ffd84d"')[0].rsplit('<path d="', 1)[1]
+        self.assertTrue(d.startswith('M'))                       # diem dau ngoai khung hinh: van bat dau bang M
+        self.assertEqual(d.count('M'), 2)
+
+    def test_nen_4h(self):
+        k = dict(sym='ZECUSDT', ten='ZEC', luc=NOW + 60000, gia=123.0)
+        r = MI.lay_4h(k, get, s=1.0)
+        self.assertEqual(r['gia'], 123.0)                        # gia dung luc nhan dinh, khong phai gia ve sau
+        self.assertIsNotNone(r['dong'])                          # nen da dong -> co ket qua that
+        h = MI.the_4h(k, r)
+        self.assertIn('Khoảng giá đóng (70%)', h)
+        self.assertIn('Kết quả thật', h)
+        self.assertNotIn('None', h)
+        self.assertIn('Không lấy được: mạng', MI.the_4h(k, 'mạng'))
 
 
 class TestSuKien(unittest.TestCase):

@@ -94,13 +94,14 @@ def main():
             loi.append(loi_mang)
             log.error(loi_mang)
         else:
-            if not _dang_test():                    # OI + long/short 100 coin (truoc du bao de so lieu gan dau gio); tien trinh rieng, loi khong lam hong lan cap nhat
-                try:
-                    r = subprocess.run([sys.executable, '-X', 'utf8', str(GOC / 'giao_dien' / 'top_100.py'), '--gio'], capture_output=True, stdin=subprocess.DEVNULL, timeout=600,
-                                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-                    log.info('OI 100 coin: %s', 'xong' if r.returncode == 0 else 'LOI ' + r.stderr.decode('utf-8', 'replace')[-300:])
-                except Exception:
-                    log.exception('OI 100 coin loi')
+            if not _dang_test():                    # truoc du bao de so lieu gan dau gio; tien trinh rieng, loi khong lam hong lan cap nhat
+                for ten, tep in (('Doan nen 4 gio', 'doan_nen_4h.py'), ('OI 100 coin', 'top_100.py')):
+                    try:
+                        r = subprocess.run([sys.executable, '-X', 'utf8', str(GOC / 'giao_dien' / tep), '--gio'], capture_output=True, stdin=subprocess.DEVNULL, timeout=600,
+                                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                        log.info('%s: %s', ten, 'xong' if r.returncode == 0 else 'LOI ' + r.stderr.decode('utf-8', 'replace')[-300:])
+                    except Exception:
+                        log.exception('%s loi', ten)
             id_tu = VH.id_du_bao_cuoi(str(cfg.db_path))
             with dh.boc(pipeline, BUOC_PIPELINE), dh.buoc('hourly_job (tong)'):
                 VH.thu_lai(lambda: pipeline.hourly_job(cfg, db), ten='hourly_job')

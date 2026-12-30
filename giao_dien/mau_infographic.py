@@ -4,9 +4,14 @@ BTC_FORECAST - INFOGRAPHIC 1 COIN (30/12/2026): 1 tep HTML doc lap, xem tot tren
 
 Giao dien theo mau anh Thanh chon (docs/mau_infographic_nhan_dinh.html): nen xanh dam, 2 o gia, cac khoi trang tieu de xanh tim.
 Khac mau goc: moi so lay tu ban nhan dinh da luu, bieu do la NEN THAT cua Binance (khong ve minh hoa), co ghi gio lay so lieu.
+31/12/2026 them 2 the nhu trang Nhan dinh coin: nen coin so voi BTC (12 gio) va nen 4 gio dang chay.
+Ca hai chi dung so lieu TOI LUC NHAN DINH (endTime), khong lay gia ve sau, de tep xuat lai luc nao cung giong nhau.
 """
+import math, time
 from html import escape as e
 
+import doan_nen_4h as D4
+import nen_cap_btc as NC
 import nhan_dinh_coin as N
 
 CSS = '''
@@ -27,6 +32,8 @@ p,li{line-height:1.48}p{margin:7px 0}ul{padding-left:20px;margin:7px 0}li{margin
 .metric b.n{display:block;font-size:20px;margin:4px 0}.metric small{color:var(--muted);line-height:1.4}.metric h3{margin:6px 0}
 section .er{color:#c92137}section .ok{color:#087d50}.mu{color:var(--muted)}
 .bang{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:9px 7px;border:1px solid #d4deeb;text-align:left}th{background:#e8eff9}
+.px{display:flex;height:12px;border-radius:6px;overflow:hidden;background:#d8364b;margin:10px 0 4px}.px i{background:#1aa36f;border-right:2px solid #fff}.px2{display:flex;justify-content:space-between;font-size:13px}
+.kl{font-size:20px;font-weight:800;margin:4px 0 2px}
 .pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#ffe2e6;color:#b51f35;font-weight:700;font-size:12px}.pill.g{background:#d9f6e9;color:#087d50}
 footer{text-align:center;color:#c6d2e4;font-size:12px;line-height:1.5;padding:12px}
 @media(max-width:520px){.wrap{padding:9px}.prices{gap:7px}.price{padding:10px}section{padding:12px}h2{font-size:17px}table{font-size:13px}th,td{padding:7px 5px}.cot{grid-template-columns:1fr}}
@@ -57,21 +64,30 @@ def tieu_de(k):
     return s
 
 
-def bieu_do(nen, moc):
-    """nen: [[t, mo, cao, thap, dong]] 1 gio, cu -> moi. Nen that; duong net dut = ho tro / khang cu gan nhat neu nam trong khung hinh."""
+def ti(v):
+    """Ti so nho (gia coin / gia BTC): giu khoang 4 chu so co nghia, vd 0,00001156."""
+    if not v:
+        return '–'
+    return ('%.*f' % (max(2, min(10, 3 - math.floor(math.log10(abs(v))))), v)).replace('.', ',')
+
+
+def bieu_do(nen, moc, ma=None, dd=N.gia):
+    """nen: [[t, mo, cao, thap, dong]] cu -> moi. Nen that; duong net dut = ho tro / khang cu gan nhat neu nam trong khung hinh;
+    ma: trung binh dong (cung do dai, None = chua du nen) ve net vang; dd: ham dinh dang gia."""
     if len(nen) < 5:
         return '<div>Không có dữ liệu nến để vẽ.</div>'
-    W, H, T, D, P = 420, 250, 14, 28, 66            # rong, cao, le tren / duoi / phai (cot gia)
     cao, thap = max(x[2] for x in nen), min(x[3] for x in nen)
+    W, H, T, D = 420, 250, 14, 28                   # rong, cao, le tren / duoi
+    P = max(66, 9 * max(len(dd(cao)), len(dd(thap))) + 8)   # cot gia rong theo do dai nhan
     le = (cao - thap or cao * 0.01) * 0.06
     lo, hi = thap - le, cao + le
     y = lambda v: T + (hi - v) / (hi - lo) * (H - T - D)
     b = (W - P) / len(nen)
-    s = ['<svg viewBox="0 0 %d %d" role="img" aria-label="Biểu đồ nến 1 giờ, cao nhất %s, thấp nhất %s, giá cuối %s">' % (W, H, N.gia(cao), N.gia(thap), N.gia(nen[-1][4]))]
+    s = ['<svg viewBox="0 0 %d %d" role="img" aria-label="Biểu đồ nến, cao nhất %s, thấp nhất %s, giá cuối %s">' % (W, H, dd(cao), dd(thap), dd(nen[-1][4]))]
     for i in range(5):
         v = lo + (hi - lo) * i / 4
         s.append('<path d="M0 %.1fH%d" stroke="#29415f"/>' % (y(v), W - P))
-    for z, m in ((moc['kc'], '#ff8a96'), (moc['ht'], '#4fe0a6')):
+    for z, m in ((moc['kc'], '#ff8a96'), (moc['ht'], '#4fe0a6')) if moc else ():
         for q in z[:1]:
             v = q['tu'] if m == '#ff8a96' else q['den']
             if lo <= v <= hi:
@@ -79,14 +95,24 @@ def bieu_do(nen, moc):
     for i, (_, o, h, l, c) in enumerate(nen):
         x, m = (i + 0.5) * b, '#2ebd85' if c >= o else '#ff596c'
         s.append('<path d="M%.1f %.1fV%.1f" stroke="%s"/><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>' % (x, y(h), y(l), m, x - b * 0.34, y(max(o, c)), b * 0.68, max(1.2, abs(y(o) - y(c))), m))
+    d, but = [], False                                # but = dang ve lien; diem thieu / ngoai khung hinh thi nhac but
+    for i, v in enumerate(ma or []):
+        if v is None or not lo <= v <= hi:
+            but = False
+            continue
+        d.append('%s%.1f %.1f' % ('L' if but else 'M', (i + 0.5) * b, y(v)))
+        but = True
+    d = ' '.join(d)
+    if d:
+        s.append('<path d="%s" fill="none" stroke="#ffd84d" stroke-width="1.6"/>' % d)
     chu = []                                          # nhan gia: gia cuoi uu tien, bo nhan bi de len nhau
     for v, m in ((nen[-1][4], '#ffd84d'), (cao, '#fff'), (thap, '#fff')):
         if all(abs(y(v) - y(u)) >= 14 for u in chu):
             chu.append(v)
-            s.append('<text x="%d" y="%.1f" fill="%s" font-size="14" font-weight="700">%s</text>' % (W - P + 6, y(v) + 4, m, N.gia(v)))
+            s.append('<text x="%d" y="%.1f" fill="%s" font-size="14" font-weight="700">%s</text>' % (W - P + 6, y(v) + 4, m, dd(v)))
     for f in (0, 0.36, 0.72):
         i = int(f * len(nen))
-        s.append('<text x="%.1f" y="%d" fill="#cbd7e8" font-size="12">%s</text>' % (i * b + 2, H - 8, N.gio(nen[i][0])))
+        s.append('<text x="%.1f" y="%d" fill="#cbd7e8" font-size="12">%s</text>' % (i * b + 2, H - 8, N.gio(nen[i][0], '%d/%m' if len(nen) > 1 and nen[1][0] - nen[0][0] >= 12 * N.GIO else '%H:%M %d/%m')))
     return ''.join(s) + '</svg>'
 
 
@@ -188,8 +214,94 @@ def _tong_hop(k):
     return h
 
 
-def dung(k, nen):
-    """Ban nhan dinh (N.xem) + nen 1 gio that -> HTML day du."""
+# ------------------------------------------------------------------ 2 the giong trang Nhan dinh coin
+NHO = {'5m': 300000, '30m': 1800000, '1h': N.GIO, '2h': 2 * N.GIO, '12h': 12 * N.GIO}
+KHUNG_CAP = '12h'
+
+
+def _toi(get, luc):
+    """get chi tra nen bat dau truoc luc nhan dinh."""
+    return lambda u: get(u + '&endTime=%d' % luc if 'klines' in u and 'endTime' not in u else u)
+
+
+def lay_cap(k, get=N.M._get, khung=KHUNG_CAP):
+    """Nen coin/BTC (va coin/USDT) toi luc nhan dinh. Chi ghep nen nho DA DONG truoc luc do -> khong lan gia ve sau."""
+    g, luc = _toi(get, k['luc']), k['luc']
+    dai = NHO[NC.KHUNG[khung][1]]
+    xong = lambda d: {t: v for t, v in d.items() if t + dai <= luc}
+    B = xong(NC._tho(N.BTC, khung, g))
+    A = B if k['sym'] == N.BTC else xong(NC._tho(k['sym'], khung, g))
+    cap, usdt = NC.dung(A, B, khung)
+    return dict(khung=khung, btc=None if k['sym'] == N.BTC else cap, usdt=usdt, toi=max(A) + dai if A else luc)
+
+
+def lay_4h(k, get=N.M._get, s=None):
+    """Nen 4 gio dang chay TAI LUC NHAN DINH: nen toi luc do, gia = gia luc nhan dinh."""
+    def g(u):
+        r = _toi(get, k['luc'])(u)
+        if 'interval=15m' in u and r:                 # nen 15 phut cuoi chua dong: lay dung gia luc nhan dinh
+            r = [list(x) for x in r]
+            c = k['gia']
+            r[-1][2], r[-1][3], r[-1][4] = max(float(r[-1][2]), c), min(float(r[-1][3]), c), c
+        return r
+    if s is None:
+        try:
+            s = D4.he_so()['s']
+        except Exception:                             # noqa: BLE001 - chua co so cham: giu xac suat goc
+            s = 1.0
+    r = D4.tinh(k['sym'], g, k['luc'], s)
+    r['s'] = s
+    try:                                              # nen da dong sau luc xuat tep: ghi ket qua that de doi chieu
+        x = get('/fapi/v1/klines?symbol=%s&interval=4h&startTime=%d&limit=1' % (k['sym'], r['mo']))
+        if x and int(x[0][0]) == r['mo'] and int(x[0][6]) < time.time() * 1000:
+            r['dong'] = float(x[0][4])
+    except RuntimeError:
+        pass
+    return r
+
+
+def the_cap(k, c):
+    if not c:
+        return '<p>Không lấy được nến so với BTC.</p>'
+    la = c['btc'] is not None
+    v = c['btc'] if la else c['usdt']
+    if len(v) < 5:
+        return '<p>Không đủ nến để vẽ.</p>'
+    ten = '%s/BTC' % k['ten'] if la else '%s/USDT' % k['ten']
+    xanh = sum(x[4] >= x[1] for x in v)
+    cuoi, ma = v[-1][4], v[-1][5]
+    dd = ti if la else N.gia
+    tom = '%s qua %d nến · %d nến xanh, %d nến đỏ%s' % (_pt((cuoi / v[0][1] - 1) * 100), len(v), xanh, len(v) - xanh,
+                                                     '' if ma is None else ' · đang %s trung bình 25 nến' % ('trên' if cuoi >= ma else 'dưới'))
+    chu = ('Giá so với BTC = giá %s chia giá BTC trên Binance Futures; đi lên là mạnh hơn BTC. Râu nến là gần đúng, không nên dùng làm mốc giá. ' % e(k['ten']) if la else
+           'BTC không có cặp so với chính nó, nên vẽ giá USDT. ')
+    return ('<div class="chart"><b>%s · nến 12 giờ, %d nến tới %s</b>%s<div>%s<br>Nét vàng: trung bình 25 nến; nến cuối chỉ tính tới lúc nhận định. %s</div></div>' % (
+        e(ten), len(v), N.gio(c['toi']), bieu_do([x[:5] for x in v], None, [x[5] for x in v], dd), tom, chu))
+
+
+def the_4h(k, r):
+    if isinstance(r, str):
+        return '<p>Không lấy được: %s</p>' % e(r)
+    p = r['p'] * 100
+    x = p >= 50
+    q = p if x else 100 - p
+    kl = 'Gần như 50 – 50, chưa đoán được' if q < 55 else 'Khả năng đóng <span class="%s">%s %s%%</span>' % ('ok' if x else 'er', 'xanh' if x else 'đỏ', N.so(q, 0))
+    con = '%s%d phút' % ('%d giờ ' % (r['con_phut'] // 60) if r['con_phut'] >= 60 else '', r['con_phut'] % 60)
+    o = [_o('Mở lúc %s' % N.gio(r['mo']), N.gia(r['gia_mo'])), _o('Giá lúc nhận định', N.gia(r['gia'])), _o('So với giá mở', N.pt(r['doi'], 2), '', _lop(r['doi'])),
+         _o('Còn lại', con), _o('Khoảng giá đóng (70%)', '%s – %s' % (N.gia(r['tu']), N.gia(r['den'])))]
+    if r.get('dong') is not None:
+        d = r['dong'] >= r['gia_mo']
+        o.append(_o('Kết quả thật', 'Đóng %s' % ('xanh' if d else 'đỏ'), 'Giá đóng %s: %s.' % (N.gia(r['dong']), 'đúng' if d == x else 'sai') if q >= 55 else 'Giá đóng %s.' % N.gia(r['dong']), 'ok' if d else 'er'))
+    cu = ', '.join('%s%% sau %d giờ' % (N.so(t, 0), g) for g, t in D4.CU)
+    return ('<p class="kl">%s</p><div class="px" role="img" aria-label="Xanh %s%%, đỏ %s%%"><i style="width:%.1f%%"></i></div><div class="px2"><span>Xanh %s%%</span><span>Đỏ %s%%</span></div>'
+            '<div class="grid" style="margin-top:10px">%s</div><p class="mu" style="font-size:13px">Ước lượng từ khoảng cách tới giá mở, biên độ gần đây và thời gian còn lại. '
+            'Nến mới chạy thì chưa đoán được nhiều: trên dữ liệu cũ đoán đúng %s. RSI, động lượng, mẫu nến không được tính vào vì đo trên dữ liệu cũ không làm đoán đúng hơn. '
+            'Đoán đúng màu nến không có nghĩa là vào lệnh lúc này có lãi.</p>') % (
+        kl, N.so(p, 0), N.so(100 - p, 0), p, N.so(p, 0), N.so(100 - p, 0), ''.join(o), cu)
+
+
+def dung(k, nen, cap=None, d4='chưa tính'):
+    """Ban nhan dinh (N.xem) + nen 1 gio that (+ nen so voi BTC, nen 4 gio dang chay) -> HTML day du."""
     d24, b24 = k['doi']['24h'], k['btc']['24h']
     gia_o = lambda ten, v, d: '<div class="price %s"><small>%s</small><strong>%s</strong><span>%s · 24 giờ</span></div>' % (_lop(d), e(ten), N.gia(v), N.pt(d))
     xh = ''.join('<tr><td>%s</td><td class="%s">%s</td><td>%s</td><td>%s</td></tr>' % (ten, _lop(x['huong']), ('▲ Tăng' if x['huong'] > 0 else '▼ Giảm') + (' từ ' + N.gio(x['doi'], '%d/%m' if iv == '1d' else '%H:%M %d/%m') if x['doi'] else ''),
@@ -200,6 +312,8 @@ def dung(k, nen):
     khoi = [('Kết luận', _tong_hop(k)),
             ('Diễn biến giá', '<div class="chart"><b>%s/USDT · nến 1 giờ, %d giờ gần nhất</b>%s<div>Nét đứt: kháng cự (đỏ) và hỗ trợ (xanh) gần nhất. Khối lượng 24 giờ: %s; cao / thấp 24 giờ: %s / %s.</div></div>' % (
                 e(k['ten']), len(nen), bieu_do(nen, k['moc']), N.usd(t['kl24']), N.gia(t['cao24']), N.gia(t['thap24']))),
+            ('Nến %s so với BTC' % e(k['ten']) if k['sym'] != N.BTC else 'Nến 12 giờ', the_cap(k, cap)),
+            ('Nến 4 giờ đang chạy', the_4h(k, d4)),
             ('Xu hướng đa khung thời gian', '<div class="bang"><table><thead><tr><th>Khung</th><th>Trạng thái</th><th>Mốc đổi chiều</th><th>RSI6</th></tr></thead><tbody>%s</tbody></table></div>%s' % (xh, ss)),
             ('Phân tích nến', _nen(k)), ('Dòng tiền phái sinh', _dong_tien(k)), ('Mốc giá và kịch bản', _moc(k)), ('Sự kiện trọng yếu', _su_kien(k))]
     td = tieu_de(k)
@@ -222,4 +336,12 @@ def lap(i, db=None, get=N.M._get, so_nen=48):
             nen[-1] = [m[0], m[1], max([c, m[1]] + [float(x[2]) for x in m5]), min([c, m[1]] + [float(x[3]) for x in m5]), c]
     except RuntimeError:
         nen = []
-    return 'nhan_dinh_%s_%s.html' % (k['ten'].lower(), N.gio(k['luc'], '%y%m%d_%H%M')), dung(k, nen)
+    try:
+        cap = lay_cap(k, get)
+    except (RuntimeError, ValueError, KeyError):
+        cap = None
+    try:
+        d4 = lay_4h(k, get)
+    except (RuntimeError, ValueError, KeyError, IndexError) as x:
+        d4 = str(x) or 'lỗi số liệu'
+    return 'nhan_dinh_%s_%s.html' % (k['ten'].lower(), N.gio(k['luc'], '%y%m%d_%H%M')), dung(k, nen, cap, d4)

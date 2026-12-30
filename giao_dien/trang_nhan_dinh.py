@@ -4,8 +4,10 @@ BTC_FORECAST - TRANG "NHAN DINH COIN" (30/12/2026): bam 1 nut -> nhan dinh 1 coi
 """
 import threading, time
 
+import doan_nen_4h as D4
 import ho_so_coin as HS
 import mau_infographic as MI
+import nen_cap_btc as NC
 import nguyen_nhan as NN
 import nhan_dinh_coin as N
 
@@ -116,6 +118,9 @@ HTML = r'''
 .nd-p{margin:0 0 8px;line-height:1.55}#ndAi summary{cursor:pointer;color:var(--mu);font-size:13px;margin:6px 0}
 .nd-tl{display:flex;height:8px;width:90px;border-radius:4px;overflow:hidden;background:var(--er);margin:6px 0 0 auto}.nd-tl i{background:var(--ok);display:block}
 .nd-nk{cursor:pointer}.nd-nk:hover td{background:var(--bg)}.nd-nk.on td{background:var(--acbg)}
+.nd-cap text{font-size:11px;fill:var(--mu)}.nd-cap svg{display:block;width:100%;touch-action:pan-y}#ndCapTT{min-height:38px;margin:8px 0 4px;font-variant-numeric:tabular-nums}
+.nd-px{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--er);margin:8px 0 6px}.nd-px i{background:var(--ok);border-right:2px solid var(--card)}
+.nd-seg{display:flex;flex-wrap:wrap;gap:8px}.nd-seg .seg button:disabled{opacity:.4}
 #ndMa{width:150px;text-transform:uppercase}#ndMa::placeholder{text-transform:none}
 @media(max-width:760px){.nd-b th,.nd-b td{padding:8px 6px}#ndMa{flex:1;width:auto;min-width:0}}
 </style>
@@ -125,11 +130,23 @@ HTML = r'''
       <form class="row" onsubmit="ndChay();return false">
         <input id="ndMa" list="ndDs" placeholder="Mã coin" aria-label="Mã coin" autocomplete="off" maxlength="20" value="BTC"><datalist id="ndDs"></datalist>
         <button class="btn pri" id="ndNut" type="submit">Nhận định</button>
+        <button class="btn" type="button" onclick="ndCap($('#ndMa').value)">Xem nến</button>
         <button class="btn" type="button" onclick="$('#ndTheNk').scrollIntoView()">Xem nhật ký</button>
         <span class="mu sm" id="ndTT"></span>
       </form>
       <div class="chips" id="ndNhanh" style="margin-top:10px"></div>
     </div>
+    <div class="card">
+      <h2 id="ndCapTen">Nến coin so với BTC</h2>
+      <div class="nd-seg">
+        <div class="seg" id="ndCapLo"><button type="button" data-k="btc" class="on" onclick="ndCapL='btc';ndCapVe()">So với BTC</button><button type="button" data-k="usdt" onclick="ndCapL='usdt';ndCapVe()">USDT</button></div>
+        <div class="seg" id="ndCapKh"><button type="button" data-k="1h" onclick="ndCapK='1h';ndCap()">1 giờ</button><button type="button" data-k="4h" onclick="ndCapK='4h';ndCap()">4 giờ</button><button type="button" data-k="12h" class="on" onclick="ndCapK='12h';ndCap()">12 giờ</button><button type="button" data-k="1d" onclick="ndCapK='1d';ndCap()">Ngày</button><button type="button" data-k="1w" onclick="ndCapK='1w';ndCap()">Tuần</button></div>
+      </div>
+      <div class="mu sm" id="ndCapTT">Đang tải nến…</div>
+      <div class="nd-cap" id="ndCapSvg"></div>
+      <div class="mu sm" style="margin-top:6px">Rỗng là tăng, đặc là giảm, đường vàng là trung bình 25 nến; nến cuối chưa đóng. Giá so với BTC = giá coin chia giá BTC trên Binance Futures; râu nến là gần đúng, không nên dùng làm mốc giá.</div>
+    </div>
+    <div class="card"><h2 id="ndD4Ten">Nến 4 giờ đang chạy</h2><div id="ndD4"><div class="mu sm">Đang tính…</div></div></div>
     <div id="ndKq"></div>
     <div class="card" id="ndTheNk" style="scroll-margin-top:90px">
       <h2>Nhật ký nhận định<span class="sp"></span><select id="ndLoc" aria-label="Lọc theo coin" onchange="ndNhatKy()" style="width:auto"><option value="">Tất cả coin</option></select></h2>
@@ -183,11 +200,57 @@ async function ndTraNn(i){
 const ndH3=t=>'<div class="nd-h3">'+t+'</div>';
 const ndKhong=t=>'<div class="mu sm">'+t+'</div>';
 const ND_K=[['1d','Ngày'],['12h','12 giờ'],['4h','4 giờ'],['1h','1 giờ'],['15m','15 phút']],ND_D=[['1h','1 giờ'],['4h','4 giờ'],['24h','24 giờ'],['7d','7 ngày'],['30d','30 ngày']];
+let ndCapC='',ndCapK='12h',ndCapL='btc',ndCapD=null,ndCapL0=0,ndCapHen=null;
+const ND_CK=[['1h','1 giờ'],['4h','4 giờ'],['12h','12 giờ'],['1d','Ngày'],['1w','Tuần']];
+const ndTi=v=>v==null?'–':ndSo(v,Math.max(2,Math.min(10,3-Math.floor(Math.log10(v)))));
+async function ndCap(c,im){
+ if(c)ndCapC=c.trim().toUpperCase();if(!ndCapC)return;const l=++ndCapL0;
+ $$('#ndCapKh button').forEach(b=>b.classList.toggle('on',b.dataset.k==ndCapK));
+ if(!im)$('#ndCapTT').textContent='Đang lấy nến '+ndCapC+'…';
+ if(c||im)ndD4(ndCapC,im);
+ try{const d=await api('/api/mr/nhan-dinh?lenh=nen_cap&coin='+encodeURIComponent(ndCapC)+'&khung='+ndCapK);if(l!=ndCapL0)return;ndCapD=d;ndCapVe()}
+ catch(e){if(l!=ndCapL0)return;if(!im){ndCapD=null;$('#ndCapSvg').innerHTML='';$('#ndCapTen').textContent='Nến '+ndCapC}$('#ndCapTT').innerHTML='<span class="er">'+esc(e.message)+'</span>'}
+ if(!ndCapHen)ndCapHen=setInterval(()=>{if(!document.hidden&&trang==='nhan-dinh'&&!$('#ndCapSvg').matches(':hover'))ndCap('',1)},60000)}
+async function ndD4(c,im){
+ const e=$('#ndD4');if(!im){$('#ndD4Ten').textContent='Nến 4 giờ đang chạy: '+c;e.innerHTML='<div class="mu sm">Đang tính…</div>'}
+ let r;try{r=await api('/api/mr/nhan-dinh?lenh=doan_4h&coin='+encodeURIComponent(c))}catch(x){if(c==ndCapC&&!im)e.innerHTML='<div class="er sm">'+esc(x.message)+'</div>';return}
+ if(c!=ndCapC)return;const p=r.p*100,x=p>=50,q=x?p:100-p,t=r.tt,co=t.n>0,mo=e.querySelector('details')&&e.querySelector('details').open;
+ $('#ndD4Ten').textContent='Nến 4 giờ đang chạy: '+r.ten;
+ e.innerHTML='<p class="nd-kl">'+(q<55?'Gần như 50 – 50, chưa đoán được':'Khả năng đóng <span class="'+(x?'ok':'er')+'">'+(x?'xanh':'đỏ')+' '+ndSo(q,0)+'%</span>')+'</p>'
+ +'<div class="nd-px" role="img" aria-label="Xanh '+ndSo(p,0)+'%, đỏ '+ndSo(100-p,0)+'%"><i style="width:'+p+'%"></i></div><div class="row sm" style="justify-content:space-between"><span>Xanh '+ndSo(p,0)+'%</span><span>Đỏ '+ndSo(100-p,0)+'%</span></div>'
+ +'<div class="nd-o" style="margin-top:10px">'+ndO('Mở lúc '+ndGio(r.mo),ndGia(r.gia_mo))+ndO('Giá hiện tại',ndGia(r.gia))+ndO('So với giá mở','<b class="'+ndMau(r.doi)+'">'+ndPt(r.doi,2)+'</b>')+ndO('Còn lại',(r.con_phut>=60?Math.floor(r.con_phut/60)+' giờ ':'')+r.con_phut%60+' phút')+ndO('Khoảng giá đóng (70%)',ndGia(r.tu)+' – '+ndGia(r.den))+'</div>'
+ +'<p class="mu sm">Ước lượng từ khoảng cách tới giá mở, biên độ gần đây và thời gian còn lại. Nến mới chạy thì chưa đoán được nhiều: trên dữ liệu cũ đoán đúng '+r.cu.map(y=>ndSo(y[1],0)+'% sau '+y[0]+' giờ').join(', ')+'. Đoán đúng màu nến không có nghĩa là vào lệnh lúc này có lãi.</p>'
+ +'<details'+(mo?' open':'')+'><summary class="mu sm" style="cursor:pointer">RSI, động lượng, mẫu nến và thành tích tự chấm</summary>'
+ +ndH3('Các yếu tố đang theo dõi')+ndBang(['Yếu tố','Nghiêng','Tự chấm'],r.ten_yt.map(([m,n])=>{const y=r.yeu_to[m],z=t.yeu_to[m];return'<tr><td class="xd">'+esc(n)+'<div class="mu">'+esc(y[1])+'</div></td><td>'+ndHuong(y[0])+'</td><td>'+(z&&z.n?ndSo(z.dung,0)+'% / '+z.n+' lần':'<span class="mu">chưa có</span>')+'</td></tr>'}))
+ +'<p class="mu sm">Các yếu tố này chưa được tính vào xác suất, vì đo trên dữ liệu cũ chúng không làm đoán đúng hơn. Phần mềm ghi lại và chấm xem phần còn lại của nến có đi đúng hướng không; khoảng 50% là không có tác dụng.</p>'
+ +ndH3('Thành tích thật (tất cả coin đang ghi)')+(co?ndBang(['Phần mềm nói','Số lần','Trung bình nói','Thực tế đúng'],t.bac.map(b=>'<tr><td>'+b.tu+' – '+b.den+'%</td><td>'+b.n+'</td><td>'+ndSo(b.noi,0)+'%</td><td><b>'+ndSo(b.that,0)+'%</b></td></tr>')):ndKhong('Chưa có nến nào được chấm. Phần mềm ghi mỗi giờ và chấm khi nến đóng.'))
+ +'<p class="mu sm">'+(r.sua.n<r.sua.can?'Tự sửa độ tin cậy sẽ bật khi đủ '+r.sua.can+' lần chấm (hiện có '+r.sua.n+').':'Đã tự sửa độ tin cậy theo '+ndSo(r.sua.n,0)+' lần chấm: hệ số '+ndSo(r.sua.s,2)+' (dưới 1 là bớt tự tin, trên 1 là tự tin hơn).')+'</p></details>'}
+function ndCapVe(){
+ const d=ndCapD;if(!d)return;const L=d.btc?ndCapL:'usdt',v=d[L],n=v.length,g=L=='btc'?ndTi:ndGia,e=$('#ndCapSvg'),t=$('#ndCapTT');
+ $$('#ndCapLo button').forEach(b=>{b.classList.toggle('on',b.dataset.k==L);b.disabled=b.dataset.k=='btc'&&!d.btc});
+ $('#ndCapTen').textContent='Nến '+d.ten+'/'+(L=='btc'?'BTC':'USDT');
+ if(n<2){e.innerHTML='';t.textContent='Chưa đủ lịch sử ở khung này.';return}
+ const W=Math.max(280,e.clientWidth||320),H=W>600?320:250,R=L=='btc'?86:62,B=20,T=6,b=(W-R)/n,ng=d.khung=='1d'||d.khung=='1w';
+ let hi=Math.max(...v.map(x=>Math.max(x[2],x[5]||0))),lo=Math.min(...v.map(x=>Math.min(x[3],x[5]||x[3])));const le=(hi-lo)*.04||hi*.01;hi+=le;lo-=le;
+ const y=q=>T+(hi-q)/(hi-lo)*(H-T-B),X=i=>(i+.5)*b,nam=x=>ng?ndGio(x,1)+'/'+String(new Date(x).getFullYear()).slice(2):ndGio(x);let s='';
+ for(let i=0;i<4;i++){const q=lo+(hi-lo)*(i+.5)/4;s+='<line x1="0" x2="'+(W-R)+'" y1="'+y(q)+'" y2="'+y(q)+'" style="stroke:var(--bd)"/><text x="'+(W-R+6)+'" y="'+(y(q)+4)+'">'+g(q)+'</text>'}
+ v.forEach((x,i)=>{const tg=x[4]>=x[1],m='var(--'+(tg?'ok':'er')+')',a=y(Math.max(x[1],x[4])),z=y(Math.min(x[1],x[4])),w=Math.max(1.5,b-1.5);
+  s+='<g style="stroke:'+m+';fill:'+(tg?'none':m)+'"'+(i==n-1?' opacity=".6"':'')+'><path d="M'+X(i)+' '+y(x[2])+'V'+a+'M'+X(i)+' '+z+'V'+y(x[3])+'"/><rect x="'+(X(i)-w/2)+'" y="'+a+'" width="'+w+'" height="'+Math.max(1,z-a)+'"/></g>'});
+ s+='<polyline fill="none" style="stroke:var(--wa)" stroke-width="1.5" points="'+v.map((x,i)=>x[5]?X(i)+','+y(x[5]):'').filter(Boolean).join(' ')+'"/>';
+ [0,n>>1,n-1].forEach((i,j)=>{if(j!=1||n>20)s+='<text x="'+(j==0?0:j==1?X(i):W-R)+'" y="'+(H-4)+'" text-anchor="'+['start','middle','end'][j]+'">'+nam(v[i][0])+'</text>'});
+ e.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" height="'+H+'" role="img" aria-label="'+esc($('#ndCapTen').textContent)+'">'+s+'<line class="kc" y1="0" y2="'+(H-B)+'" visibility="hidden" style="stroke:var(--mu)" stroke-dasharray="3 3"/></svg>';
+ const da=v.slice(0,-1),c=v[n-1],tm=ndPtM((c[4]/v[0][1]-1)*100)+' qua '+n+' nến · '+da.filter(x=>x[4]>x[1]).length+' nến xanh, '+da.filter(x=>x[4]<x[1]).length+' nến đỏ'+(c[5]?' · đang '+(c[4]>=c[5]?'trên':'dưới')+' trung bình 25 nến':'')+' · cập nhật '+ndGio(d.luc);
+ t.innerHTML=tm;const sv=e.firstChild,kc=sv.querySelector('.kc');
+ sv.onpointermove=sv.onpointerdown=ev=>{const i=Math.floor((ev.clientX-sv.getBoundingClientRect().left)/b);if(i<0||i>=n)return;const x=v[i];kc.setAttribute('x1',X(i));kc.setAttribute('x2',X(i));kc.setAttribute('visibility','visible');
+  t.innerHTML=nam(x[0])+' · '+ndPtM((x[4]/x[1]-1)*100,2)+' · mở '+g(x[1])+' · cao '+g(x[2])+' · thấp '+g(x[3])+' · đóng '+g(x[4])+(i==n-1?' (chưa đóng)':'')};
+ sv.onpointerleave=()=>{kc.setAttribute('visibility','hidden');t.innerHTML=tm}}
+addEventListener('resize',()=>{if(ndCapD&&trang==='nhan-dinh')ndCapVe()});
 async function ndMo(){
  if(!ndDaMo){ndDaMo=true;api('/api/mr/nhan-dinh?lenh=ds_coin').then(d=>{$('#ndDs').innerHTML=d.ds.map(x=>'<option value="'+esc(x)+'">').join('')}).catch(()=>{ndDaMo=false})}
  const d=await ndNhatKy();
  if(!ndCur&&d&&d.ds.length)ndXem(d.ds[0].id,true);
- else if(!ndCur)$('#ndKq').innerHTML='<div class="card"><div class="empty"><b>Chưa có nhận định nào</b>Nhập mã coin rồi bấm Nhận định.</div></div>'}
+ else if(ndCur)ndCap('',1);
+ else{ndCap('BTC');$('#ndKq').innerHTML='<div class="card"><div class="empty"><b>Chưa có nhận định nào</b>Nhập mã coin rồi bấm Nhận định.</div></div>'}}
 async function ndChay(ma){
  if(ma)$('#ndMa').value=ma;const c=$('#ndMa').value.trim();if(!c){$('#ndMa').focus();return}
  const n=$('#ndNut'),t=$('#ndTT');if(n.disabled)return;n.disabled=true;t.textContent='Đang lấy số liệu '+c.toUpperCase()+'…';
@@ -216,7 +279,7 @@ function ndSuKien(k){const sk=k.su_kien,b=!!k.hon;
   +ndH3('Tin gần đây')+(sk.tin.length?sk.tin.map(x=>'<div class="nd-n sm"><a href="'+esc(x.link)+'" target="_blank" rel="noopener noreferrer">'+esc(x.tieu_de)+'</a> <span class="mu">'+esc(x.nguon)+' · '+ndGio(x.t)+'</span></div>').join('')+'<div class="mu sm" style="margin-top:6px">Tiêu đề lấy tự động từ Google News. Phần mềm không chấm tốt hay xấu và không đưa vào điểm.</div>':ndKhong('Không thấy tin trong 7 ngày.'))
   +ndH3('Sắp tới')+sk.sap_toi.map(x=>'<div class="nd-n sm"><b>'+esc(x.ten)+'</b> <span class="mu">'+ndGio(x.t)+' · còn '+(x.con_gio>=48?Math.floor(x.con_gio/24)+' ngày':ndSo(x.con_gio,1)+' giờ')+'</span></div>').join('')}
 function ndVe(k){ndCur=k.id;const t=k.thong_tin,p=k.phai_sinh,tq=k.tq,sl=k.so_lenh&&k.so_lenh.length?k.so_lenh[k.so_lenh.length-1]:null,nho=x=>' <small class="mu">'+x+'</small>';
- $('#ndMa').value=k.ten;
+ $('#ndMa').value=k.ten;if(ndCapC!=k.ten||!ndCapD)ndCap(k.ten);
  let h='<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="mu sm">'+esc(k.sym)+' · '+ndGio(k.luc)+'</span>'+ndNg(k.nghieng)+'</div><p class="nd-kl">'+esc(k.ket_luan[0])+'</p><ul class="nd-ds">'+k.ket_luan.slice(1).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';
  if((k.canh_bao||[]).length)h+='<div class="card" style="border-left:4px solid var(--wa)"><b>Cần thận trọng</b><ul class="nd-ds">'+k.canh_bao.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';
  h+='<div class="card"><div class="row"><b>Infographic</b><span class="mu sm" style="flex:1;min-width:140px">Một trang gọn để xem hoặc gửi trên điện thoại.</span><button class="btn sm" onclick="ndInfo('+k.id+')">Xem</button><button class="btn sm" onclick="ndInfo('+k.id+',\''+esc(k.ten)+'\')">Tải về</button></div></div>';
@@ -259,5 +322,5 @@ function ndXoa(i){hoi('Xóa bản nhận định?','Dòng này sẽ mất khỏi
 '''
 
 TRANG = dict(ma='nhan-dinh', ten='Nhận định coin', icon=ICON, thu_tu=12, html=HTML, js=JS, khi_mo='ndMo()',
-             get={'ds_coin': api_ds_coin, 'nhat_ky': api_nhat_ky, 'xem': lambda q: N.xem(q.get('id') or 0), 'ai_tt': api_ai_tt, 'infographic': api_infographic},
+             get={'ds_coin': api_ds_coin, 'nhat_ky': api_nhat_ky, 'xem': lambda q: N.xem(q.get('id') or 0), 'ai_tt': api_ai_tt, 'doan_4h': lambda q: D4.xem(q.get('coin')), 'nen_cap': lambda q: NC.lay(q.get('coin'), q.get('khung') or '12h'), 'infographic': api_infographic},
              post={'chay': api_chay, 'ai': lambda d: api_ai(d), 'nguyen_nhan': api_nguyen_nhan, 'drive': api_drive, 'ghi_chu': api_ghi_chu, 'xoa': api_xoa}, post_admin=True)
