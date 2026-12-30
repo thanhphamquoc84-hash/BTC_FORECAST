@@ -49,7 +49,8 @@ def ten_coin(sym, gia, mo=_mo):
     """Ten day du theo CoinGecko; ma trung nhieu token nen chi nhan token co gia khop Binance (lech <= 15%). Khong chac -> ''."""
     ma = N._goc(sym)
     if ma in N.TEN_COIN:
-        return N.TEN_COIN[ma].split(' ')[0]
+        t = N.TEN_COIN[ma]
+        return t if t.endswith(' Protocol') else t.split(' ')[0]       # 'NEAR' mot minh la tu tieng Anh thuong gap
     he = float((re.match(r'1000000|1000', sym) or [1])[0]) if re.match(r'1000', sym) else 1.0
     try:
         ds = json.loads(mo('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&include_tokens=all&symbols=' + urllib.parse.quote(ma.lower())))
@@ -67,7 +68,7 @@ def _chu(b):
 
 def tim_bai(ma, ten, luc, mo=_mo):
     """Bai bao trong NGAY ngay quanh luc nhan dinh, co noi dung nhac dung coin."""
-    khoa = re.compile(r'(?<![A-Za-z0-9])%s(?![A-Za-z0-9])' % re.escape(ten or ma), re.I if ten else 0)
+    khoa = N.mau_ten(ma, ten) if ten.upper().startswith(ma + ' PROTOCOL') else re.compile(r'(?<![A-Za-z0-9])%s(?![A-Za-z0-9])' % re.escape(ten or ma), re.I if ten else 0)
     ung, thay = [], set()
     for q in ('"%s" %s' % (ten or ma, ma if ten else 'crypto token'), '"%s" crypto why' % (ten or ma)):
         try:

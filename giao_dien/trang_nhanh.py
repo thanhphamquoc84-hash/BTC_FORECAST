@@ -40,8 +40,16 @@ def _dinh_dang_gio(ts_ms):
     return time.strftime('%H:%M %d/%m', time.localtime(sec))
 
 
-def api_tong_quan(q):
-    goc = GOC
+def _luc_ban_tin(bt30):
+    """Gio (ms) cua luot ban tin 30 phut ('YYYYMMDDHHMM'), 0 neu khong doc duoc."""
+    try:
+        return time.mktime(time.strptime(str(bt30.get('luot')), '%Y%m%d%H%M')) * 1000
+    except (ValueError, OverflowError):
+        return 0
+
+
+def api_tong_quan(q, goc=None):
+    goc = goc or GOC
     wl = _doc_watchlist(goc)
     if 'BTCUSDT' not in wl:
         wl = ['BTCUSDT'] + wl
@@ -82,9 +90,9 @@ def api_tong_quan(q):
         finally:
             c.close()
 
-    # 2. Doc gia moi nhat tu ban_tin_30.json neu co (moi hon nen 1h)
+    # 2. Gia tu ban_tin_30.json chi dung khi MOI HON lan du bao (ban tin Telegram tat -> tep dung lai, gia cu)
     bt30 = _doc_json(os.path.join(goc, 'data', 'ban_tin_30.json')) or {}
-    bt30_coin = bt30.get('coin') or {}
+    bt30_coin, bt30_luc = bt30.get('coin') or {}, _luc_ban_tin(bt30)
 
     # 3. Doc xu huong hien tai
     xh_raw = _doc_json(os.path.join(goc, 'reports', 'xu_huong_hien_tai.json')) or {}
@@ -102,7 +110,10 @@ def api_tong_quan(q):
     for sym in wl:
         f1d = (fc_by_sym.get(sym) or {}).get('1d')
         f1w = (fc_by_sym.get(sym) or {}).get('1w')
-        gia = (bt30_coin.get(sym) or {}).get('gia') or (f1d or f1w or {}).get('gia')
+        db_gia = f1d or f1w or {}
+        gia = db_gia.get('gia')
+        if gia is None or bt30_luc > (db_gia.get('ts') or 0):
+            gia = (bt30_coin.get(sym) or {}).get('gia') or gia
         if gia is None:
             continue
         bien_do_1d = None

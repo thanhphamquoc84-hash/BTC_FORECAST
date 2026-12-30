@@ -11,7 +11,7 @@ import nguyen_nhan as NN  # noqa: E402
 import nhan_dinh_coin as N  # noqa: E402
 
 NOW = 1798570800000          # 29/12/2026 19:00 UTC
-BUOC = {'1M': 30 * 24, '1w': 168, '1d': 24, '4h': 4, '1h': 1, '15m': .25, '5m': 1 / 12, '1m': 1 / 60}
+BUOC = {'1M': 30 * 24, '1w': 168, '1d': 24, '12h': 12, '4h': 4, '1h': 1, '15m': .25, '5m': 1 / 12, '1m': 1 / 60}
 
 
 def nen(iv, n, doc=0.001, g=100.0):
@@ -68,6 +68,9 @@ class TestTinh(unittest.TestCase):
             db = os.path.join(t, 'a.sqlite')
             k = N.chay('zec', get=get, tin=lambda s: [dict(t=NOW, tieu_de='Zcash', nguon='x', link='https://news.google.com/a')], db=db)
             self.assertEqual(k['nghieng'], 'tang')
+            self.assertTrue(k['xu_huong']['12h'] and k['nen']['12h'] and k['dem']['12h'])
+            self.assertIn('Khung 12 giờ', N.so_lieu_cho_ai(k))
+            self.assertFalse([y for y in k['yeu_to'] if '12 giờ' in y['ten']])       # chi de xem, thang diem khong doi
             self.assertGreater(k['hon']['7d'], 0)
             self.assertEqual(k['thieu'], [])
             for z in k['moc']['ht']:
@@ -150,6 +153,16 @@ class TestCanhBao(unittest.TestCase):
             self.assertIn(s, ' '.join(r))
         self.assertEqual(N.canh_bao(json.loads(json.dumps(k))), r)
 
+    def test_khung_12_gio_nguoc_huong(self):
+        k, x, _ = self._k()
+        k['xu_huong']['12h'] = x()
+        self.assertEqual(N.canh_bao(k), [])
+        k['xu_huong']['12h'] = x(huong=-1, st=104)
+        r = N.canh_bao(k)
+        self.assertEqual(len(r), 1)
+        self.assertIn('12 giờ đang giảm', r[0])
+        self.assertIn('trên khoảng 104', r[0])
+
     def test_moc_doi_dung_nguong(self):
         ds = [dict(t=i, o=0, h=200 - i + 1.0, l=200 - i - 1.0, c=200.0 - i, dong=i) for i in range(60)]
         ds[-1].update(h=175.0, c=174.0)
@@ -175,6 +188,14 @@ class TestNguyenNhan(unittest.TestCase):
     def test_chi_mo_dia_chi_cong_khai(self):
         for u in ('http://example.com/', 'https://127.0.0.1/', 'https://localhost/', 'https://192.168.1.1/', 'file:///c:/x', 'https://[::1]/', 'https://8.8.8.8:8766/'):
             self.assertFalse(NN._cong_khai(u), u)
+
+    def test_ma_trung_tu_tieng_anh(self):
+        for ma, co, khong in (('NEAR', ('NEAR jumps 5%', 'Near Protocol upgrade'), ('Shooting near Las Vegas', 'Near the river')),
+                              ('HOME', ('HOME token rallies',), ('Late home sales',)), ('SUI', ('Sui outage', 'SUI falls'), ('Hara-kiri sui',)), ('ZEC', ('zcash halving', 'ZEC up'), ('Aztec',))):
+            m = N.mau_ten(ma, N.TEN_COIN.get(ma, ''))
+            self.assertTrue(all(m.search(x) for x in co), ma)
+            self.assertFalse([x for x in khong if m.search(x)], ma)
+        self.assertEqual(NN.ten_coin('NEARUSDT', 2.3, None), 'NEAR Protocol')
 
     def test_ten_coin_phai_khop_gia(self):
         mo = lambda u: json.dumps([dict(name='Banana Gun', current_price=3.9, market_cap=1), dict(name='Banana', current_price=0.01, market_cap=9)]).encode()

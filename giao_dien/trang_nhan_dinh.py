@@ -182,7 +182,7 @@ async function ndTraNn(i){
  ndNnTT(i,'Google AI chưa trả lời, hãy thử lại.')}
 const ndH3=t=>'<div class="nd-h3">'+t+'</div>';
 const ndKhong=t=>'<div class="mu sm">'+t+'</div>';
-const ND_K=[['1d','Ngày'],['4h','4 giờ'],['1h','1 giờ'],['15m','15 phút']],ND_D=[['1h','1 giờ'],['4h','4 giờ'],['24h','24 giờ'],['7d','7 ngày'],['30d','30 ngày']];
+const ND_K=[['1d','Ngày'],['12h','12 giờ'],['4h','4 giờ'],['1h','1 giờ'],['15m','15 phút']],ND_D=[['1h','1 giờ'],['4h','4 giờ'],['24h','24 giờ'],['7d','7 ngày'],['30d','30 ngày']];
 async function ndMo(){
  if(!ndDaMo){ndDaMo=true;api('/api/mr/nhan-dinh?lenh=ds_coin').then(d=>{$('#ndDs').innerHTML=d.ds.map(x=>'<option value="'+esc(x)+'">').join('')}).catch(()=>{ndDaMo=false})}
  const d=await ndNhatKy();
@@ -200,14 +200,14 @@ function ndMauNen(x,m){
  return'<div class="nd-n"><b>'+esc(x.ten)+'</b> · '+ndHuong(x.huong)+' <span class="mu sm">'+ndGio(x.t,m=='1d')+' · '+esc(x.xu_huong)+(x.vi_tri?' · '+esc(x.vi_tri):'')+'</span><p class="sm">'+esc(x.y_nghia)+(x.huong?' Trạng thái: '+esc(x.ten_tt)+'.':'')+'</p>'
   +(x.huong?'<p class="sm mu">Xác nhận khi nến đóng '+(x.huong>0?'trên ':'dưới ')+ndGia(x.xac_nhan)+', bị phủ định khi đóng '+(x.huong>0?'dưới ':'trên ')+ndGia(x.phu_dinh)+'. '+ndDo(x.do)+'</p>':'')+'</div>'}
 function ndNen(k){
- return ND_K.slice(0,3).map(([m,t])=>{const n=k.nen[m];let s=ndH3('Nến '+t.toLowerCase());if(!n)return s+ndKhong('Chưa đủ lịch sử.');
+ return ND_K.slice(0,4).filter(x=>x[0] in k.nen).map(([m,t])=>{const n=k.nen[m];let s=ndH3('Nến '+t.toLowerCase());if(!n)return s+ndKhong('Chưa đủ lịch sử.');
   const h=n.hinh_thanh,q=n.ke_tiep;
   s+=n.mau.length?n.mau.map(x=>ndMauNen(x,m)).join(''):'<div class="nd-n sm">3 nến đã đóng gần nhất không tạo mẫu nào.</div>';
   if(h)s+='<div class="nd-n sm"><b>Đang hình thành</b> <span class="mu">còn '+(h.con_phut>=60?Math.floor(h.con_phut/60)+' giờ '+h.con_phut%60+' phút':h.con_phut+' phút')+' mới đóng</span><p>Nến đang chạy '+ndPtM(h.doi,2)+'. '+(h.mau.length?'Nếu đóng ở giá này sẽ thành '+h.mau.map(x=>'<b>'+esc(x.ten)+'</b>'+(x.huong?' ('+(x.huong>0?'tăng':'giảm')+')':'')).join(', ')+'; hình dạng còn đổi tới khi đóng.':'Chưa thành mẫu nào.')+'</p></div>';
   if(q)s+='<div class="nd-n sm"><b>Dự báo nến kế tiếp</b><p>Sau '+(Math.abs(q.chuoi)>=4?'từ 4':Math.abs(q.chuoi))+' nến '+(q.chuoi>0?'xanh':'đỏ')+(Math.abs(q.chuoi)>1?' liên tiếp':'')+', nến sau xanh '+ndSo(q.p,0)+'% ('+q.n+' lần; bình thường '+ndSo(q.p0,0)+'%): <b>'+esc(q.chu)+'</b>. Biên độ thường gặp: '+ndGia(q.thap)+' – '+ndGia(q.cao)+' <span class="mu">(mỗi phía 90% số nến không vượt)</span>.</p></div>';
   return s}).join('')}
 function ndDem(k){
- return ndBang(['Khung','10 nến','30 nến','100 nến','Tỷ lệ xanh','Đang có','Dài nhất xanh / đỏ','Thân TB xanh / đỏ'],[['1M','Tháng'],['1w','Tuần'],['1d','Ngày'],['4h','4 giờ'],['1h','1 giờ']].map(([m,n])=>{
+ return ndBang(['Khung','10 nến','30 nến','100 nến','Tỷ lệ xanh','Đang có','Dài nhất xanh / đỏ','Thân TB xanh / đỏ'],[['1M','Tháng'],['1w','Tuần'],['1d','Ngày'],['12h','12 giờ'],['4h','4 giờ'],['1h','1 giờ']].filter(x=>x[0] in k.dem).map(([m,n])=>{
   const x=k.dem[m];if(!x)return'<tr><td>'+n+'</td><td colspan="7" class="tr mu">Chưa đủ lịch sử</td></tr>';
   const o=v=>{const y=x.dem.find(z=>z.n==v);return y?'<span class="ok">'+y.xanh+'</span> / <span class="er">'+y.do+'</span>':'–'},c=x.dem[x.dem.length-1]||x.ca,tl=c.xanh/Math.max(1,c.xanh+c.do)*100;
   return'<tr><td>'+n+'</td><td>'+o(10)+'</td><td>'+o(30)+'</td><td>'+o(100)+'</td><td>'+ndSo(tl,0)+'%<div class="nd-tl"><i style="width:'+tl+'%"></i></div></td><td class="'+ndMau(x.chuoi)+'">'+(x.chuoi?Math.abs(x.chuoi)+(x.chuoi>0?' xanh':' đỏ'):'–')+'</td><td>'+x.dai_xanh+' / '+x.dai_do+'</td><td>'+ndSo(x.than_xanh,1)+'% / '+ndSo(x.than_do,1)+'%</td></tr>'}))}
@@ -224,7 +224,7 @@ function ndVe(k){ndCur=k.id;const t=k.thong_tin,p=k.phai_sinh,tq=k.tq,sl=k.so_le
  h+=ndThe('Google AI và tổng hợp','<div id="ndAi"></div>');
  h+=ndThe('Nguyên nhân biến động','<div id="ndNn"></div>');
  h+=ndThe('1. Thông tin','<div class="nd-o">'+ndO('Giá (USD)',ndGia(t.gia))+ndO('Cao / thấp 24 giờ',ndGia(t.cao24)+' / '+ndGia(t.thap24))+ndO('Khối lượng 24 giờ (USD)',ndUsd(t.kl24))+ndO('Cao nhất '+(t.so_ngay>=1500?'4 năm':t.so_ngay+' ngày'),ndGia(t.dinh)+nho(new Date(t.dinh_t).toLocaleDateString('vi-VN')+' · '+ndPt((t.gia/t.dinh-1)*100,0)))+ndO('Thấp nhất 90 ngày',ndGia(t.day90)+nho(ndGio(t.day90_t,1)))+ndO('Giá trị OI (USD)',ndUsd(t.oi_usd))+ndO('Funding',t.funding==null?'–':ndSo(t.funding,4)+'%')+'</div>');
- h+=ndThe('2. Xu hướng',ndBang(['Khung','SuperTrend','Mốc đổi chiều','Từ lúc','RSI6 / RSI14','MA25','Biên độ 1 nến'],ND_K.map(([m,n])=>{const x=k.xu_huong[m];return x?'<tr><td>'+n+'</td><td><b>'+ndHuong(x.huong)+'</b></td><td>'+ndGia(x.st)+'</td><td>'+(x.doi?ndGio(x.doi,m=='1d'):'–')+'</td><td>'+ndSo(x.rsi6,0)+' / '+ndSo(x.rsi14,0)+'</td><td>'+ndGia(x.ma25)+'</td><td>'+ndSo(x.atr_pt,1)+'%</td></tr>':'<tr><td>'+n+'</td><td colspan="6" class="tr mu">Chưa đủ lịch sử</td></tr>'}))
+ h+=ndThe('2. Xu hướng',ndBang(['Khung','SuperTrend','Mốc đổi chiều','Từ lúc','RSI6 / RSI14','MA25','Biên độ 1 nến'],ND_K.filter(x=>x[0] in k.xu_huong).map(([m,n])=>{const x=k.xu_huong[m];return x?'<tr><td>'+n+'</td><td><b>'+ndHuong(x.huong)+'</b></td><td>'+ndGia(x.st)+'</td><td>'+(x.doi?ndGio(x.doi,m=='1d'):'–')+'</td><td>'+ndSo(x.rsi6,0)+' / '+ndSo(x.rsi14,0)+'</td><td>'+ndGia(x.ma25)+'</td><td>'+ndSo(x.atr_pt,1)+'%</td></tr>':'<tr><td>'+n+'</td><td colspan="6" class="tr mu">Chưa đủ lịch sử</td></tr>'}))
   +ndH3('Cách tính điểm: '+(k.diem>0?'+':'')+ndSo(k.diem,1)+' trên thang ±'+ndSo(k.toi_da,1))+'<div class="sm">'+k.yeu_to.map(y=>esc(y.ten)+' <b class="'+ndMau(y.huong)+'">'+(y.huong>0?'+':'')+ndSo(y.huong*y.w,1)+'</b>').join(' · ')+'</div>');
  h+=ndThe('3. Sức mạnh so với BTC',k.hon?ndBang(['Khung',esc(k.ten),'BTC','Hơn / kém BTC'],ND_D.map(([m,n])=>'<tr><td>'+n+'</td><td>'+ndPtM(k.doi[m])+'</td><td>'+ndPtM(k.btc[m])+'</td><td><b>'+ndPtM(k.hon[m])+'</b></td></tr>'))
   +(tq&&tq['30']?'<div class="sm mu" style="margin-top:8px">30 ngày qua: tương quan với BTC '+ndSo(tq['30'].r)+'; BTC đổi 1% thì '+esc(k.ten)+' thường đổi khoảng '+ndSo(tq['30'].beta,1)+'%.'+(tq['90']?' 90 ngày: '+ndSo(tq['90'].r)+' và '+ndSo(tq['90'].beta,1)+'%.':'')+'</div>':'')
