@@ -29,15 +29,16 @@ class KhoGia:
 class BiMat(unittest.TestCase):
     def setUp(self):
         self.cu, BM._KHO = BM._KHO, KhoGia()
+        self.tep, BM.TEP_TAT = BM.TEP_TAT, os.path.join(os.path.dirname(__file__), 'khong_co.json')      # khong phu thuoc cong tac that
 
     def tearDown(self):
-        BM._KHO = self.cu
+        BM._KHO, BM.TEP_TAT = self.cu, self.tep
 
     def test_luu_doc_xoa(self):
         self.assertEqual(BM.doc(), (None, None))
         self.assertEqual(BM.luu(TK, ' 123456789 '), '9065…eovk')
         self.assertEqual(BM.doc(), (TK, '123456789'))
-        self.assertEqual(BM.trang_thai(), dict(da_luu=True, che='9065…eovk', chat_id='123456789', loi=''))
+        self.assertEqual(BM.trang_thai(), dict(da_luu=True, che='9065…eovk', chat_id='123456789', loi='', tat=False))
         self.assertTrue(BM.xoa())
         self.assertFalse(BM.xoa())
         self.assertFalse(BM.trang_thai()['da_luu'])

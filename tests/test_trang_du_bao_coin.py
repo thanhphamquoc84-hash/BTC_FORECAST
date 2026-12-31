@@ -40,10 +40,11 @@ class TrangCoin(unittest.TestCase):
         with open(os.path.join(C.GOC, 'lavita_bi_mat.py'), 'w') as f:
             f.write('def nap_va_che():\n    return None\n')
         self.kho_cu, C.BM._KHO = C.BM._KHO, KhoGia()
+        self.tep_cu, C.BM.TEP_TAT = C.BM.TEP_TAT, os.path.join(os.path.dirname(__file__), 'khong_co.json')      # khong phu thuoc cong tac that
         C._V.update(proc=None, ten='', log='', bat_dau=0, ket_thuc=0, ma_thoat=None, dung=False)
 
     def tearDown(self):
-        C.BM._KHO = self.kho_cu
+        C.BM._KHO, C.BM.TEP_TAT = self.kho_cu, self.tep_cu
         C.GOC = self.goc_cu
         shutil.rmtree(self.g, ignore_errors=True)
 

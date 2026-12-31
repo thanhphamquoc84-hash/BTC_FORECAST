@@ -12,7 +12,7 @@ import trang_khang_cu_ho_tro as KCHT  # noqa: E402
 class TestTrangKhangCuHoTro(unittest.TestCase):
     def test_hop_dong_va_menu(self):
         K.chuan_bi()
-        self.assertEqual(K.nhom_cua('khang-cu-ho-tro')[2], 'Thị trường')
+        self.assertEqual(K.nhom_cua('khang-cu-ho-tro')[2], 'Phân tích coin')
         self.assertIn('id="p-khang-cu-ho-tro"', K.HTML)
         self.assertIn('data-p="khang-cu-ho-tro"', K.HTML)
         self.assertIn('khoi_tao', KCHT.TRANG['get'])

@@ -11,6 +11,7 @@ Thu tu uu tien khi chay btc_forecast: Credential Manager -> bien moi truong / .e
   che_nhat_ky(tk)  : moi dong nhat ky / stdout / stderr co token -> thay bang ban che (requests in URL .../bot<token>/...).
 Token KHONG bao gio duoc tra ve trinh duyet, ghi file, ghi nhat ky hay dua vao Git: ngoai doc() chi dung che().
 """
+import json
 import logging
 import os
 import re
@@ -85,6 +86,22 @@ class _KhoWindows:
         return True
 
 
+TEP_TAT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'telegram.json')
+TB_TAT = 'Đang tắt gửi Telegram cho toàn phần mềm (data/telegram.json, "bat": false).'
+
+
+def tg_tat():
+    """Cong tac chung (31/12/2026): True = khong gui gi len Telegram. Moi ham gui deu hoi cho nay. Khong co tep -> dang bat.
+    Bat lai: sua data/telegram.json thanh {"bat": true}; lich 10 phut tu chay lai bot."""
+    try:
+        with open(TEP_TAT, encoding='utf-8-sig') as f:
+            return json.load(f).get('bat') is False
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError, AttributeError):       # tep hong -> chon phia khong gui
+        return True
+
+
 _KHO = None      # test thay bang kho gia (co ghi/doc/xoa)
 
 
@@ -140,7 +157,7 @@ def trang_thai():
         loi = ''
     except Exception as e:                     # pragma: no cover - doc() da bat OSError
         token, chat, loi = None, None, str(e)
-    return dict(da_luu=bool(token), che=che(token), chat_id=chat or '', loi=loi)
+    return dict(da_luu=bool(token), che=che(token), chat_id=chat or '', loi=loi, tat=tg_tat())
 
 
 def nap_env(env=None):

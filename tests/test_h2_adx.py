@@ -155,7 +155,7 @@ class Trang(unittest.TestCase):
         import trang_adx as TA
         import xu_huong as XH
         K.chuan_bi()
-        self.assertEqual(K.nhom_cua('adx')[2], 'Thị trường')
+        self.assertEqual(K.nhom_cua('adx')[2], 'Phân tích coin')
         self.assertLess(K.HTML.index('data-p="xu-huong"'), K.HTML.index('data-p="adx"'))
         self.assertIn('id="p-adx"', K.HTML)
         g, bay_gio = tao_goc()

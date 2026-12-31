@@ -9,7 +9,7 @@ Khong bat trung: cai nao dang chay thi de nguyen. Bot treo (tien trinh con nhung
 Nhat ky: logs\tu_bat.log (chi ghi khi co viec). Go: xoa tac vu LAVITA_COIN_TU_BAT trong Task Scheduler.
 Chay tay:  .venv\Scripts\python.exe lavita_tu_bat.py [--xem]   (--xem: chi bao tinh trang, khong bat gi)
 """
-import ctypes, os, socket, subprocess, sys, time
+import ctypes, json, os, socket, subprocess, sys, time
 
 GOC = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))      # goc repo (file nay nam trong lavita\<nhom>\)
 CONG = 8766
@@ -71,6 +71,17 @@ def _bat(lenh, goc, log_ten):
                             env=dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1')).pid
 
 
+def tg_tat(goc):
+    """Cong tac chung data/telegram.json: {"bat": false} -> khong bat bot. Tep hong -> coi nhu tat."""
+    try:
+        with open(os.path.join(goc, 'data', 'telegram.json'), encoding='utf-8-sig') as f:
+            return json.load(f).get('bat') is False
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError, AttributeError):
+        return True
+
+
 def kiem(goc=None, chi_xem=False, cong=cong_mo, bot=bot_tt, bat=_bat):
     """-> ds dong da lam / tinh trang."""
     goc = goc or GOC
@@ -83,6 +94,9 @@ def kiem(goc=None, chi_xem=False, cong=cong_mo, bot=bot_tt, bat=_bat):
             ra.append('giao dien: KHONG chay' + ('' if py else ' (khong thay Python)'))
         else:
             ra.append('giao dien: da bat lai (pid %s)' % bat([py, os.path.join('giao_dien', 'khung.py'), '--khong_mo'], goc, 'giao_dien_tu_bat.log'))
+    if tg_tat(goc):
+        ra.append('bot: tat theo data\\telegram.json')
+        return ra
     tt = bot(goc)
     if tt == 'chay':
         ra.append('bot: dang chay')

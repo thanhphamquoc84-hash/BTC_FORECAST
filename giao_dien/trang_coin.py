@@ -532,6 +532,8 @@ def tg_xoa(d):
 
 def tg_thu(d):
     _can_venv()
+    if BM.tg_tat():
+        raise RuntimeError(BM.TB_TAT)
     if not BM.trang_thai()['da_luu']:
         raise RuntimeError('Chưa lưu token Telegram – nhập token + chat_id rồi bấm Lưu.')
     return _bat_dau('Gửi thử Telegram', [[_py(), 'lavita_run.py', 'testtg']])
@@ -726,8 +728,8 @@ document.addEventListener('click',async e=>{
   const u=URL.createObjectURL(new Blob([r.html],{type:'text/html'}));window.open(u,'_blank')}catch(x){toast(x.message,1)}return}
  const b=e.target.closest('[data-cn]');if(!b)return;
  try{await api('/api/mr/'+CNM,{lenh:b.dataset.cn,ma:b.dataset.ma||'',chi_coin:$('#cnOnly').value}).then(r=>toast(r.thong_bao||'Đã gửi'));cnTai()}catch(x){toast(x.message,1)}});
-function cnVeTG(t,env){t=t||{};$('#cnTG').innerHTML=t.da_luu?`<b style="color:var(--ok)">đã lưu</b> · token <code>${esc(t.che)}</code> · chat_id <code>${esc(t.chat_id)}</code>`:
- '<span style="color:var(--wa)">chưa lưu</span>'+(env?' · đang dùng file .env cũ (nên lưu vào đây rồi xóa .env)':'')+(t.loi?' · '+esc(t.loi):'')}
+function cnVeTG(t,env){t=t||{};$('#cnTG').innerHTML=(t.tat?'<b style="color:var(--er)">ĐANG TẮT GỬI</b> · ':'')+(t.da_luu?`<b style="color:var(--ok)">đã lưu</b> · token <code>${esc(t.che)}</code> · chat_id <code>${esc(t.chat_id)}</code>`:
+ '<span style="color:var(--wa)">chưa lưu</span>'+(env?' · đang dùng file .env cũ (nên lưu vào đây rồi xóa .env)':'')+(t.loi?' · '+esc(t.loi):''))}
 $('#cnTGLuu').onclick=async()=>{const tk=$('#cnTGTok').value.trim(),ch=$('#cnTGChat').value.trim();if(!tk||!ch){toast('Nhập token và chat_id',1);return}
  try{const r=await api('/api/mr/'+CNM,{lenh:'tg_luu',token:tk,chat_id:ch});$('#cnTGTok').value='';toast(r.thong_bao);cnVeTG(r.tg)}catch(x){toast(x.message,1)}};
 $('#cnTGXoa').onclick=async()=>{if(!confirm('Xóa token Telegram khỏi Credential Manager? Lịch sẽ không gửi Telegram nữa.'))return;

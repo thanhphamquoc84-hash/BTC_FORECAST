@@ -173,6 +173,11 @@ def _lay_token():
 
 def gui_telegram(text, _mo=None):
     """True neu gui duoc. Loi: chi ghi ten loai loi (thong bao loi urllib co the chua URL co token)."""
+    if _mo is None:                                  # cong tac chung data/telegram.json
+        import lavita_bi_mat
+        if lavita_bi_mat.tg_tat():
+            ghi('telegram', viec='bo_qua', ly_do='đang tắt')
+            return False
     tk, chat = _lay_token()
     if not (tk and chat):
         ghi('telegram', viec='bo_qua', ly_do='chưa lưu token')

@@ -268,6 +268,8 @@ def tai(q):
 
 def gui_tg(d):
     """Gui PDF qua Telegram (sendDocument). Token chi doc trong Credential Manager, khong tra ve / ghi nhat ky."""
+    if T.BM.tg_tat():
+        raise RuntimeError(T.BM.TB_TAT)
     p = _tep_hop_le(d.get('ten'))
     token, chat = T.BM.doc()
     if not token or not chat:

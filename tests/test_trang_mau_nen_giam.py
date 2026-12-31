@@ -13,7 +13,7 @@ import trang_mau_nen_giam as MNG  # noqa: E402
 class TestTrangMauNenGiam(unittest.TestCase):
     def test_hop_dong_va_menu(self):
         K.chuan_bi()
-        self.assertEqual(K.nhom_cua('mau-nen-giam')[2], 'Thị trường')
+        self.assertEqual(K.nhom_cua('mau-nen-giam')[2], 'Phân tích coin')
         self.assertIn('id="p-mau-nen-giam"', K.HTML)
         self.assertIn('data-p="mau-nen-giam"', K.HTML)
         self.assertEqual(MNG.TRANG['ma'], 'mau-nen-giam')

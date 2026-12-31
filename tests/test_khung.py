@@ -54,17 +54,16 @@ class TestKhung(unittest.TestCase):
         # moi muc menu theo ke hoach, dung thu tu; moi muc co <section id="p-...">
         menu = [m[1] for m in K.muc_menu()]
         self.assertEqual(menu, ['nhanh',
-                                'coin', 'chi-tiet', 'nhan-dinh', 'manh-hon-btc', 'top-100', 'xu-huong', 'boi-canh', 'adx', 'vung-gia', 'khang-cu-ho-tro',
-                                'nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam',
-                                'quyet-dinh', 'tu-van-tn', 'tinh-huong', 'chien-luoc', 'cong-cu',
-                                'san-binance', 'chi-so-binance', 'ro-long-short', 'canh-bao-tm', 'canh-bao',
-                                'tai-pdf', 'bao-cao-tuan', 'y-nghia', 'tu-dien', 'hoi-dap', 'nghien-cuu',
-                                'cai-dat', 'van-hanh', 'suc-khoe', 'chi-so', 'nguoi-dung'])
-        # menu ben chi co 13 trang; trang nhieu the -> co dai the con; ma tab dien thoai deu ton tai
+                                'coin', 'chi-tiet', 'manh-hon-btc', 'top-100', 'chi-so-binance', 'boi-canh', 'tinh-huong',
+                                'nhan-dinh', 'xu-huong', 'adx', 'vung-gia', 'khang-cu-ho-tro', 'nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam',
+                                'quyet-dinh', 'cong-cu', 'tu-van-tn', 'chien-luoc', 'ro-long-short', 'canh-bao-tm', 'canh-bao', 'san-binance',
+                                'tai-pdf', 'bao-cao-tuan', 'suc-khoe', 'chi-so', 'nghien-cuu', 'y-nghia', 'tu-dien', 'hoi-dap',
+                                'cai-dat', 'van-hanh', 'nguoi-dung'])
+        # menu ben chi co 16 trang; trang nhieu the -> co dai the con; ma tab dien thoai deu ton tai
         nav = d[d.index('<nav id="nav">'):d.index('</nav>')]
-        self.assertEqual([x[0] for x in K.TRANG_GOP], ['Trang chủ', 'Bảng giá', 'Nhận định coin', 'Xu hướng', 'Mốc giá', 'Nến & AI', 'Quyết định', 'Binance',
-                                                       'Rổ Long/Short', 'Cảnh báo', 'Báo cáo', 'Hướng dẫn', 'Hệ thống'])
-        self.assertEqual(nav.count('<a data-g='), 13)
+        self.assertEqual([x[0] for x in K.TRANG_GOP], ['Trang chủ', 'Bảng giá', 'Dòng tiền', 'Bối cảnh', 'Nhận định coin', 'Xu hướng', 'Mốc giá', 'Nến & AI',
+                                                       'Quyết định', 'Chiến lược', 'Cảnh báo', 'Tài khoản Binance', 'Báo cáo', 'Kiểm chứng', 'Hướng dẫn', 'Hệ thống'])
+        self.assertEqual(nav.count('<a data-g='), 16)
         self.assertEqual(d.count('class="the-ds"'), sum(1 for x in K.TRANG_GOP if len(x[2]) > 1))
         self.assertLessEqual({x[1] for x in K.TRANG_GOP} - {None}, {t[0] for t in K.TAB_DT})
         for ma in menu:

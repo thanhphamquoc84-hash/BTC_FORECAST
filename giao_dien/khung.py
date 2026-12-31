@@ -40,27 +40,31 @@ KHE = {   # cho cam co dinh tren menu: neu module chua co -> trang "chua cai"
                      icon=SVG % '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
 }
 
-# CAU TRUC MENU DUY NHAT (29/12/2026; 30/12 them 'Nhan dinh coin'): 13 trang; cac trang cu thanh THE CON trong trang moi. Dia chi cu (#adx, #canh-bao...) van mo dung the.
+# CAU TRUC MENU DUY NHAT (29/12/2026; 31/12 xep lai theo viec can lam): 16 trang, 35 the; cac trang cu thanh THE CON trong trang moi. Dia chi cu (#adx, #canh-bao...) van mo dung the.
 # Menu ben (may tinh), 4 tab day + dai the (dien thoai) deu sinh tu bang nay.
 # (ten nhom, [(ten trang, ma tab dien thoai | None = nam trong 'Them', [ma cac the con; the dau = mac dinh])])
 CAU_TRUC_MENU = [
     ('Tổng quan', [
         ('Trang chủ', 'nha', ['nhanh'])]),
-    ('Thị trường', [
+    ('Thị trường', [                                                              # ca thi truong dang the nao, coin nao manh
         ('Bảng giá', 'tt', ['coin', 'chi-tiet']),
-        ('Nhận định coin', 'tt', ['nhan-dinh', 'manh-hon-btc', 'top-100']),
-        ('Xu hướng', 'tt', ['xu-huong', 'boi-canh', 'adx']),
-        ('Mốc giá', 'tt', ['vung-gia', 'khang-cu-ho-tro']),
-        ('Nến & AI', 'nen', ['nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam'])]),
+        ('Dòng tiền', 'tt', ['manh-hon-btc', 'top-100', 'chi-so-binance']),
+        ('Bối cảnh', 'tt', ['boi-canh', 'tinh-huong'])]),
+    ('Phân tích coin', [                                                          # soi ky 1 coin
+        ('Nhận định coin', 'pt', ['nhan-dinh']),
+        ('Xu hướng', 'pt', ['xu-huong', 'adx']),
+        ('Mốc giá', 'pt', ['vung-gia', 'khang-cu-ho-tro']),
+        ('Nến & AI', 'pt', ['nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam'])]),
     ('Giao dịch', [
-        ('Quyết định', 'gd', ['quyet-dinh', 'tu-van-tn', 'tinh-huong', 'chien-luoc', 'cong-cu']),
-        ('Binance', 'gd', ['san-binance', 'chi-so-binance']),
-        ('Rổ Long/Short', 'gd', ['ro-long-short']),
-        ('Cảnh báo', None, ['canh-bao-tm', 'canh-bao'])]),
-    ('Tiện ích', [
+        ('Quyết định', 'gd', ['quyet-dinh', 'cong-cu']),
+        ('Chiến lược', 'gd', ['tu-van-tn', 'chien-luoc', 'ro-long-short']),
+        ('Cảnh báo', 'gd', ['canh-bao-tm', 'canh-bao']),
+        ('Tài khoản Binance', 'gd', ['san-binance'])]),
+    ('Báo cáo & hệ thống', [
         ('Báo cáo', None, ['tai-pdf', 'bao-cao-tuan']),
-        ('Hướng dẫn', None, ['y-nghia', 'tu-dien', 'hoi-dap', 'nghien-cuu']),
-        ('Hệ thống', None, ['cai-dat', 'van-hanh', 'suc-khoe', 'chi-so', 'nguoi-dung'])]),
+        ('Kiểm chứng', None, ['suc-khoe', 'chi-so', 'nghien-cuu']),               # phan mem dung bao nhieu
+        ('Hướng dẫn', None, ['y-nghia', 'tu-dien', 'hoi-dap']),
+        ('Hệ thống', None, ['cai-dat', 'van-hanh', 'nguoi-dung'])]),
 ]
 NHOM_MENU = [(ten, [m for _, _, ds in trs for m in ds]) for ten, trs in CAU_TRUC_MENU]
 TRANG_GOP = [(ten, tab, ds, nhom) for nhom, trs in CAU_TRUC_MENU for ten, tab, ds in trs]
@@ -68,11 +72,11 @@ TEN_MENU = {'coin': 'Bảng giá & Dự báo', 'canh-bao': 'Cảnh báo tự đ�
 # Dien thoai: thanh day 4 tab + 'Them' (ma tab, ten, icon)
 TAB_DT = [('nha', 'Trang chủ', '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>'),
           ('tt', 'Thị trường', '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>'),
-          ('nen', 'Nến & AI', '<path d="M7 4v16"/><rect x="5" y="8" width="4" height="6" rx="1"/><path d="M17 4v16"/><rect x="15" y="10" width="4" height="7" rx="1"/>'),
+          ('pt', 'Phân tích', '<path d="M7 4v16"/><rect x="5" y="8" width="4" height="6" rx="1"/><path d="M17 4v16"/><rect x="15" y="10" width="4" height="7" rx="1"/>'),
           ('gd', 'Giao dịch', '<path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>')]
 # Ten ngan tren the con (ten trang da noi ro chu de)
 TEN_NGAN = {'coin': 'Bảng dự báo', 'xu-huong': 'Đa khung', 'nen-truc-tiep': 'Trực tiếp & AI', 'mau-nen-tang': 'Mẫu nến tăng', 'mau-nen-giam': 'Mẫu nến giảm',
-            'san-binance': 'Tài khoản', 'chi-so-binance': 'Chỉ số', 'canh-bao-tm': 'Tự động', 'canh-bao': 'Tự đặt', 'tai-pdf': 'Báo cáo PDF'}
+            'chi-so-binance': 'Chỉ số Binance', 'boi-canh': 'Tâm lý & chỉ số', 'canh-bao-tm': 'Tự động', 'canh-bao': 'Tự đặt', 'tai-pdf': 'Báo cáo PDF'}
 ICON_TIM = SVG % '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'
 NHOM_KHAC = 'Khác'
 

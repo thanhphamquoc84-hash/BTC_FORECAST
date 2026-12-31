@@ -240,6 +240,8 @@ def _bao_telegram_user_moi(email, ten):
             sys.path.insert(0, GOC)
         try:
             import lavita_bi_mat as BM
+            if BM.tg_tat():                              # cong tac chung data/telegram.json
+                return
             tk, cid = BM.doc()
         except Exception:
             tk, cid = '', ''

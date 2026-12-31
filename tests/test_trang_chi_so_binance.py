@@ -105,7 +105,7 @@ class TestChiSoBinance(unittest.TestCase):
         import khung as K
         K.chuan_bi()
         self.assertIn('id="p-chi-so-binance"', K.HTML)
-        self.assertIn(('Binance', 'gd', ['san-binance', 'chi-so-binance'], 'Giao dịch'), K.TRANG_GOP)
+        self.assertIn(('Dòng tiền', 'tt', ['manh-hon-btc', 'top-100', 'chi-so-binance'], 'Thị trường'), K.TRANG_GOP)
 
 
 if __name__ == '__main__':

@@ -444,6 +444,8 @@ BO_QUA = []          # cac tin bi bo qua gan day (chat id + ten nguoi gui)
 
 def gui_anh_tg(tk, chat, anh, chu='', _mo=None):
     """sendPhoto (multipart tu viet, chi thu vien chuan)."""
+    if _mo is None and _tg_tat():
+        raise RuntimeError('Telegram đang tắt')
     bien = '----lavita%d' % int(time.time() * 1000)
     phan = b''
     for k, v in (('chat_id', str(chat)), ('caption', chu[:1000])):
@@ -456,6 +458,8 @@ def gui_anh_tg(tk, chat, anh, chu='', _mo=None):
 
 def gui_tep_tg(tk, chat, du_lieu, ten, chu='', im_lang=False, _mo=None):
     """sendDocument (multipart tu viet, chi thu vien chuan)."""
+    if _mo is None and _tg_tat():
+        raise RuntimeError('Telegram đang tắt')
     bien = '----lavita%d' % int(time.time() * 1000)
     phan = b''
     for k, v in (('chat_id', str(chat)), ('caption', chu[:1000]), ('disable_notification', 'true' if im_lang else 'false')):
@@ -546,9 +550,17 @@ def nhip(goc):
         pass
 
 
+def _tg_tat():
+    import lavita_bi_mat
+    return lavita_bi_mat.tg_tat()
+
+
 def vong_lap(goc=None):
     goc = goc or GOC
     import lavita_van_hanh as VH
+    if _tg_tat():
+        print('Telegram dang tat (data/telegram.json). Khong chay bot.')
+        return 0
     tk, chat = VH._lay_token()
     if not (tk and chat):
         print('Chua luu token / chat id Telegram (trang Cai dat / Chay). Khong chay bot.')
@@ -567,6 +579,9 @@ def vong_lap(goc=None):
     print('Bot Telegram dang chay (chi doc). Dong cua so nay de tat.')
     lan_gs = 0
     while True:
+        if _tg_tat():
+            print(time.strftime('%H:%M'), 'Telegram da tat - bot dung.')
+            return 0
         nhip(goc)                                      # nhip song cho lavita_tu_bat.py (biet bot con chay)
         try:
             r = _goi(tk, 'getUpdates', dict(offset=tt.get('offset'), timeout=50, allowed_updates=['message']), 70)
@@ -611,6 +626,8 @@ def vong_lap(goc=None):
 
 def kiem_ket_noi():
     """Thu token (getMe) + gui 1 tin thu. Khong in token."""
+    if _tg_tat():
+        return 'Telegram đang tắt (data/telegram.json).'
     import lavita_van_hanh as VH
     tk, chat = VH._lay_token()
     if not (tk and chat):

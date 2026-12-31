@@ -155,6 +155,9 @@ def _telegram():
 
 
 def gui_telegram(text):
+    import lavita_bi_mat
+    if lavita_bi_mat.tg_tat():                          # cong tac chung data/telegram.json
+        return False
     tk, chat = _telegram()
     if not (tk and chat):
         return False

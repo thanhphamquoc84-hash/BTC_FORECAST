@@ -186,7 +186,7 @@ class Trang(unittest.TestCase):
         import trang_nghien_cuu as TN
         import xu_huong as XH
         K.chuan_bi()
-        self.assertEqual(K.nhom_cua('nghien-cuu')[2], 'Tiện ích')
+        self.assertEqual(K.nhom_cua('nghien-cuu')[2], 'Báo cáo & hệ thống')
         self.assertIn('id="p-nghien-cuu"', K.HTML)
         goi = []
         cu = dict(XH._G)

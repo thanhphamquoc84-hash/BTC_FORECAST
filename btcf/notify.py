@@ -49,6 +49,14 @@ def _split(text: str) -> list[str]:
 
 
 def send_telegram(cfg: Config, text: str) -> bool:
+    try:
+        from lavita_bi_mat import tg_tat
+        tat = tg_tat()
+    except ImportError:
+        tat = False
+    if tat:                                  # công tắc chung data/telegram.json
+        log.info("Telegram đang tắt - không gửi")
+        return False
     if not cfg.telegram_enabled:
         print("\n----- [Telegram chưa cấu hình — in ra màn hình] -----\n" + text + "\n-----")
         return False

@@ -210,7 +210,7 @@ class HienTaiTrangBot(unittest.TestCase):
         with open(CN.__file__, encoding='utf-8') as f:
             self.assertIn("__import__('lavita_moc_gia').moi_gio(", f.read())
         import khung as K
-        self.assertEqual(K.nhom_cua('vung-gia')[2], 'Thị trường')
+        self.assertEqual(K.nhom_cua('vung-gia')[2], 'Phân tích coin')
         import lavita_tu_dien as TD
         for ma in ('vung_dong_tk', 'xs_cham', 'ho_tro_khang_cu'):
             self.assertIn(ma, TD.THEO_MA)
