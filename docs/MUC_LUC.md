@@ -2,6 +2,8 @@
 
 Tham khảo, không phải khuyến nghị đầu tư. Phần mềm đọc dữ liệu thị trường công khai; riêng trang **Binance › Tài khoản** nối tài khoản Binance Futures của anh (mặc định testnet, tắt đặt lệnh – bật trong `.env`).
 
+**Người mới tiếp nhận:** đọc quy tắc thực hiện và nhật ký ở [NHAT_KY_CONG_VIEC.md](NHAT_KY_CONG_VIEC.md).
+
 ## 1. Tôi muốn… thì xem ở đâu
 
 | Tôi muốn | Trang (menu) | Lệnh bot |
