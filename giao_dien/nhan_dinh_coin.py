@@ -137,8 +137,12 @@ def lay_tin(sym, mo=None, now=None):
     return sorted((x for x in ra if 0 <= now - x['t'] <= 8 * 24 * GIO), key=lambda x: -x['t'])[:8]
 
 
-def lay(sym, get=M._get, tin=lay_tin):
-    """Tat ca so lieu 1 coin. Nen la bat buoc; phan khac thieu thi ghi vao 'thieu'."""
+def lay(sym, get=M._get, tin=lay_tin, tg=None):
+    """Tat ca so lieu 1 coin. Nen la bat buoc; phan khac thieu thi ghi vao 'thieu'.
+    tg: ham doc tin Telegram; mac dinh chi doc khi dung nguon tin that (tin=lay_tin), test truyen tin gia thi khong goi mang."""
+    if tg is None and tin is lay_tin:
+        import tin_telegram as TG       # noqa: E402
+        tg = TG.tin_coin
     viec = {iv: (lambda iv=iv, n=n: _nen(get, sym, iv, n)) for iv, n in SO_NEN.items()}
     viec['m5'] = lambda: _nen(get, sym, '5m', 290)
     viec['btc_m5'] = lambda: _nen(get, BTC, '5m', 290)
@@ -147,6 +151,8 @@ def lay(sym, get=M._get, tin=lay_tin):
     phu = dict(phai_sinh=lambda: M.phai_sinh(sym, get), premium=lambda: get('/fapi/v1/premiumIndex?symbol=' + sym),
                ngay=lambda: get('/fapi/v1/ticker/24hr?symbol=' + sym),
                so_lenh=lambda: M.do_sau(get('/fapi/v1/depth?symbol=%s&limit=1000' % sym)), tin=lambda: tin(sym))
+    if tg:
+        phu['tin_tg'] = lambda: tg(sym)
     D = dict(sym=sym, luc=int(time.time() * 1000), thieu=[])
     with ThreadPoolExecutor(6) as ex:
         f = {k: ex.submit(h) for k, h in {**viec, **phu}.items()}
@@ -157,8 +163,11 @@ def lay(sym, get=M._get, tin=lay_tin):
                 D[k] = f[k].result()
             except Exception as e:      # noqa: BLE001 - thieu 1 phan van nhan dinh phan con lai
                 D[k] = None
-                D['thieu'].append(dict(phai_sinh='OI và long/short', premium='funding', ngay='số liệu 24 giờ', so_lenh='sổ lệnh', tin='tin tức')[k])
+                D['thieu'].append(dict(phai_sinh='OI và long/short', premium='funding', ngay='số liệu 24 giờ', so_lenh='sổ lệnh', tin='tin tức', tin_tg='tin Telegram')[k])
                 print('nhan_dinh_coin: thieu %s: %s' % (k, e), file=sys.stderr)
+    tg_ds = D.pop('tin_tg', None)
+    if tg_ds:       # tin Telegram gop vao danh sach tin, moi nhat truoc
+        D['tin'] = sorted((D['tin'] or []) + tg_ds, key=lambda x: -x['t'])[:12]
     return D
 
 
