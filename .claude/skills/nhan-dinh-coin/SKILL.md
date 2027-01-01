@@ -38,3 +38,6 @@ Tóm tắt ngắn trong chat: kết luận đậm, các khung (có 12 giờ), d�
 
 ## 5. Chấm đúng / sai
 Trang Nhận định coin tự chấm sau 24 giờ và 7 ngày. "Lẫn lộn" không chấm. Mỗi coin chỉ tính một lần trong 24 giờ, vì các lần sát nhau là cùng một kết quả. Khi nói về thành tích phải nêu số mẫu.
+
+## 6. Rút bài học
+Sau khi trả lời xong phần nhận định, làm theo skill `rut-bai-hoc`: đọc sổ, ghi tối đa 2 nhận xét kiểm được bằng số, không có gì mới thì bỏ qua.

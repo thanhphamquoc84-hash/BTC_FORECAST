@@ -54,10 +54,10 @@ class TestKhung(unittest.TestCase):
         # moi muc menu theo ke hoach, dung thu tu; moi muc co <section id="p-...">
         menu = [m[1] for m in K.muc_menu()]
         self.assertEqual(menu, ['nhanh',
-                                'coin', 'chi-tiet', 'manh-hon-btc', 'top-100', 'chi-so-binance', 'boi-canh', 'tinh-huong',
+                                'coin', 'chi-tiet', 'manh-hon-btc', 'manh-11-khung', 'top-100', 'chi-so-binance', 'boi-canh', 'tinh-huong',
                                 'nhan-dinh', 'tin-phan-tich', 'xu-huong', 'adx', 'vung-gia', 'khang-cu-ho-tro', 'nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam',
                                 'quyet-dinh', 'cong-cu', 'tu-van-tn', 'chien-luoc', 'ro-long-short', 'canh-bao-tm', 'canh-bao', 'san-binance',
-                                'bao-cao-btc', 'tai-pdf', 'bao-cao-tuan', 'suc-khoe', 'chi-so', 'nghien-cuu', 'y-nghia', 'tu-dien', 'hoi-dap',
+                                'bao-cao-dinh-ky', 'bao-cao-btc', 'tai-pdf', 'bao-cao-tuan', 'suc-khoe', 'chi-so', 'nghien-cuu', 'y-nghia', 'tu-dien', 'hoi-dap',
                                 'cai-dat', 'van-hanh', 'nguoi-dung'])
         # menu ben chi co 16 trang; trang nhieu the -> co dai the con; ma tab dien thoai deu ton tai
         nav = d[d.index('<nav id="nav">'):d.index('</nav>')]

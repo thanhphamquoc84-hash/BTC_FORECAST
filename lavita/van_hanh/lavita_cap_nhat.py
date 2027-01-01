@@ -137,6 +137,12 @@ def main():
                 except Exception:
                     log.exception('Boi canh loi')
                 __import__('lavita_ban_tin').moi_gio(str(GOC), log=log.info)   # D4: ban tin sang / tuan qua Telegram (moi ngay 1 lan, tu bat loi)
+                try:                                # bao cao gio + bao cao ngay (sau du bao de co vung gia moi); tien trinh rieng, khong gui Telegram
+                    r = subprocess.run([sys.executable, '-X', 'utf8', str(GOC / 'giao_dien' / 'bao_cao_dinh_ky.py'), '--lich'], capture_output=True, stdin=subprocess.DEVNULL, timeout=600,
+                                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                    log.info('Bao cao gio / ngay: %s', 'xong' if r.returncode == 0 else 'LOI ' + r.stderr.decode('utf-8', 'replace')[-300:])
+                except Exception:
+                    log.exception('Bao cao gio / ngay loi')
         dh.moc('boi canh, ban tin')
         import lavita_kiem_du_lieu as KD
         kiem = _buoc(log, loi, 'Kiem du lieu', KD.kiem, str(cfg.db_path))

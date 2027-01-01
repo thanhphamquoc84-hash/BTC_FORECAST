@@ -30,7 +30,7 @@ function dongBo() {
     if (!goc.hasNext()) throw new Error('Chưa thấy thư mục ' + THU_MUC + ' trong Drive của tôi');
     const muc = goc.next(), nho = PropertiesService.getScriptProperties(), tep = muc.getFiles();
     while (tep.hasNext()) {
-      const f = tep.next(), m = f.getName().match(/^(HO_SO_[A-Z0-9]+|CAU_HOI_NGHIEN_CUU|BANG_100_COIN|BAO_CAO_BTC)\.md$/);
+      const f = tep.next(), m = f.getName().match(/^(HO_SO_[A-Z0-9]+|CAU_HOI_NGHIEN_CUU|BANG_100_COIN|BAO_CAO_BTC|BAO_CAO_NGAY)\.md$/);
       if (!m) continue;
       const luc = String(f.getLastUpdated().getTime());
       if (nho.getProperty(m[1]) === luc) continue;
