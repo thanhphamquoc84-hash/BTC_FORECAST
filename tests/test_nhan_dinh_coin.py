@@ -60,6 +60,13 @@ class TestTinh(unittest.TestCase):
         self.assertEqual((d['chuoi'], d['dai_xanh'], d['dai_do'], d['ca']), (2, 6, 3, dict(xanh=8, do=3)))
         self.assertEqual(d['dem'], [dict(n=10, xanh=7, do=3)])
 
+    def test_chuoi_khop_giua_dem_va_ke_tiep(self):
+        # 5 nen do lien tiep: ca hai phan deu ra -5; nhom thong ke van cat o 4 (truoc day ke_tiep tra -4)
+        ds = [dict(o=1, c=2, h=2.1, l=0.9), dict(o=2, c=1, h=2.1, l=0.9)] * 30 + [dict(o=2, c=1, h=2.1, l=0.9)] * 5
+        self.assertEqual(N.dem_nen(ds)['chuoi'], -6)   # nen cuoi cua cap (2->1) cung do: 1 + 5
+        q = N.nen_ke_tiep(ds)
+        self.assertEqual((q['chuoi'], q['nhom']), (N.dem_nen(ds)['chuoi'], -4))
+
     def test_doc_xac_suat(self):
         self.assertEqual(N._doc(0.9, 0.5, 10)[0], 'it')          # it mau khong duoc ket luan du ty le cao
         self.assertEqual(N._doc(0.55, 0.5, 200)[0], 'thuong')

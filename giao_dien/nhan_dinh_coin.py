@@ -257,9 +257,10 @@ def nen_ke_tiep(ds):
     chuoi, k = [], 0
     for i, m in enumerate(mau):
         k = k + 1 if i and m == mau[i - 1] else 1
-        chuoi.append(m * min(k, 4))
+        chuoi.append(m * min(k, 4))  # nhom thong ke: tu 4 nen tro len gop mot nhom cho du mau
     if not chuoi[-1]:
         return None
+    that = mau[-1] * k  # chuoi that, khop voi dem_nen
     sau = [mau[i + 1] for i in range(len(ds) - 1) if chuoi[i] == chuoi[-1]]
     p0 = mau.count(1) / len(mau)
     p = sau.count(1) / len(sau) if sau else None
@@ -267,7 +268,7 @@ def nen_ke_tiep(ds):
     g = ds[-200:]
     cao, thap = q([x['h'] / x['o'] - 1 for x in g], 0.9), q([x['l'] / x['o'] - 1 for x in g], 0.1)
     ma, chu = _doc(p, p0, len(sau)) if sau else ('it', 'chưa từng gặp')
-    return dict(chuoi=chuoi[-1], n=len(sau), p=None if p is None else p * 100, p0=p0 * 100, doc=ma, chu=chu, cao=ds[-1]['c'] * (1 + cao), thap=ds[-1]['c'] * (1 + thap))
+    return dict(chuoi=that, nhom=chuoi[-1], n=len(sau), p=None if p is None else p * 100, p0=p0 * 100, doc=ma, chu=chu, cao=ds[-1]['c'] * (1 + cao), thap=ds[-1]['c'] * (1 + thap))
 
 
 def nen_khung(ds, now, so_gio):
