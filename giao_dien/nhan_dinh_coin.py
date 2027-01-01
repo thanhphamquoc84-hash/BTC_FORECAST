@@ -137,12 +137,17 @@ def lay_tin(sym, mo=None, now=None):
     return sorted((x for x in ra if 0 <= now - x['t'] <= 8 * 24 * GIO), key=lambda x: -x['t'])[:8]
 
 
-def lay(sym, get=M._get, tin=lay_tin, tg=None):
+def lay(sym, get=M._get, tin=lay_tin, tg=None, pt=None):
     """Tat ca so lieu 1 coin. Nen la bat buoc; phan khac thieu thi ghi vao 'thieu'.
-    tg: ham doc tin Telegram; mac dinh chi doc khi dung nguon tin that (tin=lay_tin), test truyen tin gia thi khong goi mang."""
-    if tg is None and tin is lay_tin:
-        import tin_telegram as TG       # noqa: E402
-        tg = TG.tin_coin
+    tg: tin Telegram; pt: bai trang phan tich / ca nhan / bao thuat lai. Mac dinh chi doc khi dung nguon tin that
+    (tin=lay_tin); test truyen tin gia thi khong goi mang."""
+    if tin is lay_tin:
+        if tg is None:
+            import tin_telegram as TG       # noqa: E402
+            tg = TG.tin_coin
+        if pt is None:
+            import nguon_phan_tich as PT    # noqa: E402
+            pt = PT.tin_coin
     viec = {iv: (lambda iv=iv, n=n: _nen(get, sym, iv, n)) for iv, n in SO_NEN.items()}
     viec['m5'] = lambda: _nen(get, sym, '5m', 290)
     viec['btc_m5'] = lambda: _nen(get, BTC, '5m', 290)
@@ -153,6 +158,8 @@ def lay(sym, get=M._get, tin=lay_tin, tg=None):
                so_lenh=lambda: M.do_sau(get('/fapi/v1/depth?symbol=%s&limit=1000' % sym)), tin=lambda: tin(sym))
     if tg:
         phu['tin_tg'] = lambda: tg(sym)
+    if pt:
+        phu['tin_pt'] = lambda: pt(sym)
     D = dict(sym=sym, luc=int(time.time() * 1000), thieu=[])
     with ThreadPoolExecutor(6) as ex:
         f = {k: ex.submit(h) for k, h in {**viec, **phu}.items()}
@@ -163,11 +170,17 @@ def lay(sym, get=M._get, tin=lay_tin, tg=None):
                 D[k] = f[k].result()
             except Exception as e:      # noqa: BLE001 - thieu 1 phan van nhan dinh phan con lai
                 D[k] = None
-                D['thieu'].append(dict(phai_sinh='OI và long/short', premium='funding', ngay='số liệu 24 giờ', so_lenh='sổ lệnh', tin='tin tức', tin_tg='tin Telegram')[k])
+                D['thieu'].append(dict(phai_sinh='OI và long/short', premium='funding', ngay='số liệu 24 giờ', so_lenh='sổ lệnh', tin='tin tức', tin_tg='tin Telegram', tin_pt='bài phân tích và cá nhân')[k])
                 print('nhan_dinh_coin: thieu %s: %s' % (k, e), file=sys.stderr)
-    tg_ds = D.pop('tin_tg', None)
-    if tg_ds:       # tin Telegram gop vao danh sach tin, moi nhat truoc
-        D['tin'] = sorted((D['tin'] or []) + tg_ds, key=lambda x: -x['t'])[:12]
+    them = (D.pop('tin_tg', None) or []) + (D.pop('tin_pt', None) or [])
+    if them:        # gop tin Telegram / bai phan tich vao danh sach tin, bo trung tieu de, moi nhat truoc
+        ds, thay = [], set()
+        for x in sorted((D['tin'] or []) + them, key=lambda x: -x['t']):
+            khoa = re.sub(r'\W+', '', x['tieu_de'].lower())[:60]
+            if khoa not in thay:
+                thay.add(khoa)
+                ds.append(x)
+        D['tin'] = ds[:15]
     return D
 
 

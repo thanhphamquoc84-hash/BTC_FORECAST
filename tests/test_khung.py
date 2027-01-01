@@ -55,7 +55,7 @@ class TestKhung(unittest.TestCase):
         menu = [m[1] for m in K.muc_menu()]
         self.assertEqual(menu, ['nhanh',
                                 'coin', 'chi-tiet', 'manh-hon-btc', 'top-100', 'chi-so-binance', 'boi-canh', 'tinh-huong',
-                                'nhan-dinh', 'xu-huong', 'adx', 'vung-gia', 'khang-cu-ho-tro', 'nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam',
+                                'nhan-dinh', 'tin-phan-tich', 'xu-huong', 'adx', 'vung-gia', 'khang-cu-ho-tro', 'nen-truc-tiep', 'mau-nen-tang', 'mau-nen-giam',
                                 'quyet-dinh', 'cong-cu', 'tu-van-tn', 'chien-luoc', 'ro-long-short', 'canh-bao-tm', 'canh-bao', 'san-binance',
                                 'bao-cao-btc', 'tai-pdf', 'bao-cao-tuan', 'suc-khoe', 'chi-so', 'nghien-cuu', 'y-nghia', 'tu-dien', 'hoi-dap',
                                 'cai-dat', 'van-hanh', 'nguoi-dung'])

@@ -186,7 +186,7 @@ def _su_kien(k):
     h = '<h3>Biến động lớn</h3><ul>%s</ul>' % ''.join('<li>Nến %s %s: %s%s, khối lượng %s lần trung bình.</li>' % (
         x['khung'].lower(), N.gio(x['t'], '%d/%m' if ng(x) else '%H:%M %d/%m'), _pt(x['doi']), '' if x['btc'] is None else ' (BTC %s)' % N.pt(x['btc']), N.so(x['kl'], 1)) for x in s['bien_co'][:5]) if s['bien_co'] else ''
     if s['tin']:
-        h += '<h3>Tin gần đây</h3><ul>%s</ul><p class="mu" style="font-size:13px">Tiêu đề tự động từ Google News và kênh Telegram, chưa kiểm chứng.</p>' % ''.join('<li>%s <span class="mu">(%s, %s)</span></li>' % (e(x['tieu_de']), e(x['nguon']), N.gio(x['t'], '%d/%m')) for x in s['tin'][:5])
+        h += '<h3>Tin gần đây</h3><ul>%s</ul><p class="mu" style="font-size:13px">Tiêu đề tự động từ Google News, Telegram, trang phân tích và blog cá nhân, chưa kiểm chứng.</p>' % ''.join('<li>%s <span class="mu">(%s, %s)</span></li>' % (e(x['tieu_de']), e(x['nguon']), N.gio(x['t'], '%d/%m')) for x in s['tin'][:5])
     h = _nguyen_nhan(k) + h
     st = [x for x in s['sap_toi'] if 'funding' not in x['ten']][:4]
     return h + ('<h3>Sắp tới</h3><ul>%s</ul>' % ''.join('<li><b>%s</b>: %s</li>' % (e(x['ten']), N.gio(x['t'])) for x in st) if st else '')
